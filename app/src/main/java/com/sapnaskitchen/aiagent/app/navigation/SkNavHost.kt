@@ -169,6 +169,17 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
             composable<Route.Conversations> { ConversationsScreen(onOpen = { nav.navigate(Route.ConversationDetail(it)) }) }
             composable<Route.ConversationDetail> { ConversationDetailScreen(onBack = back) }
             composable<Route.Kitchen> { KitchenScreen(onOpenOrder = { nav.navigate(Route.OrderDetail(it)) }) }
+            composable<Route.AiSimulator> { com.sapnaskitchen.aiagent.features.aisim.AiSimulatorScreen(onBack = back) }
+            composable<Route.Customers> {
+                com.sapnaskitchen.aiagent.features.customers.CustomersScreen(onBack = back, onOpen = { nav.navigate(Route.CustomerDetail(it)) })
+            }
+            composable<Route.CustomerDetail> {
+                com.sapnaskitchen.aiagent.features.customers.CustomerDetailScreen(
+                    onBack = back,
+                    onOpenOrder = { nav.navigate(Route.OrderDetail(it)) },
+                    onOpenChat = { nav.navigate(Route.ConversationDetail(it)) },
+                )
+            }
             composable<Route.More> {
                 MoreScreen(
                     onPorter = { nav.navigate(Route.Porter) },
@@ -176,6 +187,8 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onReports = { nav.navigate(Route.Reports) },
                     onSettings = { nav.navigate(Route.Settings) },
                     onAbout = { nav.navigate(Route.About) },
+                    onCustomers = { nav.navigate(Route.Customers) },
+                    onAiTest = { nav.navigate(Route.AiSimulator) },
                 )
             }
             composable<Route.Porter> {

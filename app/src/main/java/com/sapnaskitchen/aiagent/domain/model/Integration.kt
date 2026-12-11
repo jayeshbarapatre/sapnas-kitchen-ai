@@ -32,8 +32,11 @@ data class IntegrationConfig(
     val whatsAppBusinessAccountId: String = "",
     val whatsAppGraphApiVersion: String = DEFAULT_GRAPH_VERSION,
     val porterBaseUrl: String = DEFAULT_PORTER_BASE_URL,
+    /** Chat model used for message understanding. Editable by the owner. */
+    val openAiModel: String = DEFAULT_OPENAI_MODEL,
 ) {
     companion object {
+        const val DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
         const val DEFAULT_GRAPH_VERSION = "v23.0"
         const val DEFAULT_PORTER_BASE_URL = "https://pfe-apigw.porter.in"
     }

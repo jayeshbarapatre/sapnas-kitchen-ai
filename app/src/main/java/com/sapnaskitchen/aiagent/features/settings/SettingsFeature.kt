@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
@@ -102,11 +104,15 @@ fun MoreScreen(
     onReports: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
+    onCustomers: () -> Unit = {},
+    onAiTest: () -> Unit = {},
 ) {
     SkScreen(title = "More") { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.screen)) {
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
                 SettingsRow("Porter deliveries", subtitle = "Book riders and track handovers", icon = Icons.Default.LocalShipping, onClick = onPorter)
+                SettingsRow("Customers", subtitle = "Profiles, drop addresses and order history", icon = Icons.Default.People, onClick = onCustomers)
+                SettingsRow("AI test chat", subtitle = "Try the AI agent safely — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
                 SettingsRow("Menu", subtitle = "Dishes, prices and availability", icon = Icons.Default.RestaurantMenu, onClick = onMenu)
                 SettingsRow("Reports", subtitle = "Sales and order summaries", icon = Icons.Default.BarChart, onClick = onReports)
             }

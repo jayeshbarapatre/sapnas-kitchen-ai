@@ -27,4 +27,7 @@ sealed interface Route {
     @Serializable data object Backup : Route
     @Serializable data object AuditLog : Route
     @Serializable data object About : Route
+    @Serializable data object Customers : Route
+    @Serializable data class CustomerDetail(val customerId: Long) : Route
+    @Serializable data object AiSimulator : Route
 }
