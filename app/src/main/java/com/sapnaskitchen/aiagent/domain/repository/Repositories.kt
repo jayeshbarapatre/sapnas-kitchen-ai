@@ -158,6 +158,7 @@ interface ConversationRepository {
     suspend fun setTakeover(conversationId: Long, takeover: Boolean)
     suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long)
     suspend fun setNotificationTitle(conversationId: Long, title: String?)
+    suspend fun setAgentState(conversationId: Long, state: String)
 }
 
 interface EventRepository {

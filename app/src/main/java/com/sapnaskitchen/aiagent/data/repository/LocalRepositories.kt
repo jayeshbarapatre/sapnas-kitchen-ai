@@ -161,7 +161,7 @@ internal fun ConversationEntity.toDomain() = Conversation(
     lastMessageAt = lastMessageAt, unreadCount = unreadCount, createdAt = createdAt, aiEnabled = aiEnabled,
     manualTakeover = manualTakeover, takeoverAt = takeoverAt,
     sendLockHolder = safeEnum(sendLockHolder, SendLockHolder.NONE), sendLockUntil = sendLockUntil,
-    notificationTitle = notificationTitle,
+    notificationTitle = notificationTitle, agentState = agentState,
 )
 
 private fun MessageEntity.toDomain() = Message(
@@ -523,6 +523,7 @@ class ConversationRepositoryImpl @Inject constructor(
     override suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long) =
         dao.setSendLock(conversationId, holder.name, until)
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = dao.setNotificationTitle(conversationId, title)
+    override suspend fun setAgentState(conversationId: Long, state: String) = dao.setAgentState(conversationId, state)
 }
 
 // ---------- Events ----------

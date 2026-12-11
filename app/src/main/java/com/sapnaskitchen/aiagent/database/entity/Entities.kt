@@ -212,6 +212,8 @@ data class ConversationEntity(
     @ColumnInfo(defaultValue = "'NONE'") val sendLockHolder: String = "NONE",
     @ColumnInfo(defaultValue = "0") val sendLockUntil: Long = 0,
     val notificationTitle: String? = null,
+    /** v4: serialized AI agent session (order being collected). Empty = none. */
+    @ColumnInfo(defaultValue = "''") val agentState: String = "",
 )
 
 @Serializable

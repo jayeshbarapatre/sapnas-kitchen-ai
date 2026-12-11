@@ -27,6 +27,17 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import com.sapnaskitchen.aiagent.automation.AgentOutcome
+import com.sapnaskitchen.aiagent.automation.ChatActions
+import com.sapnaskitchen.aiagent.automation.InboxResult
+import com.sapnaskitchen.aiagent.core.time.Clock
+import com.sapnaskitchen.aiagent.coreui.components.SecondaryButton
+import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
+import com.sapnaskitchen.aiagent.domain.model.MessageSource
+import com.sapnaskitchen.aiagent.domain.model.OutgoingState
+import com.sapnaskitchen.aiagent.domain.model.SendLockHolder
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -144,7 +155,7 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.screen)) {
             InfoBanner(
-                "WhatsApp messages are not synced yet. Use threads to keep internal notes and open chats in WhatsApp.",
+                "Messages appear here when WhatsApp capture is on (Settings → WhatsApp automation). Replies are sent by you in WhatsApp.",
                 StatusTone.Info, icon = Icons.Default.Chat,
             )
             Spacer(Modifier.size(Spacing.sm))
@@ -153,7 +164,7 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
                 state.loading -> LoadingState()
                 state.all.isEmpty() -> EmptyState(
                     Icons.Default.Forum, "No conversations yet",
-                    "Customer threads are created from orders or with the + Customer button. Automatic WhatsApp sync arrives in a later phase.",
+                    "Threads are created from captured WhatsApp messages, from orders, or with the + Customer button.",
                 )
                 state.visible.isEmpty() -> EmptyState(Icons.Default.SearchOff, "No match", "Try another name or number.")
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm), contentPadding = PaddingValues(top = Spacing.sm, bottom = 96.dp)) {
@@ -194,8 +205,11 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ Detail
 
-data class ConversationDetailUi(val conversation: Conversation, val messages: List<Message>, val globalAi: AiStatus) {
-    val aiWillReply: Boolean get() = globalAi == AiStatus.ACTIVE && conversation.aiEnabled
+enum class Composer(val label: String) { REPLY("Reply"), CUSTOMER("Customer said"), NOTE("Note") }
+
+data class ConversationDetailUi(val conversation: Conversation, val messages: List<Message>, val globalAi: AiStatus, val now: Long) {
+    val aiWillReply: Boolean get() = globalAi == AiStatus.ACTIVE && conversation.aiEnabled && !conversation.manualTakeover
+    val phoneKnown: Boolean get() = PhoneValidator.normalizeIndianMobile(conversation.customerPhone) != null
 }
 
 @HiltViewModel
@@ -204,16 +218,44 @@ class ConversationDetailViewModel @Inject constructor(
     private val repository: ConversationRepository,
     settingsRepository: SettingsRepository,
     private val audit: AuditRepository,
+    private val actions: ChatActions,
+    private val clock: Clock,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<Route.ConversationDetail>().conversationId
 
     val state = combine(repository.observeConversation(id), repository.observeMessages(id), settingsRepository.settings) { c, m, s ->
-        if (c == null) LoadState.Missing else LoadState.Ready(ConversationDetailUi(c, m, s.aiStatus))
+        if (c == null) LoadState.Missing else LoadState.Ready(ConversationDetailUi(c, m, s.aiStatus, clock.now()))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+    private val _handoff = Channel<Pair<Long, String>>(Channel.BUFFERED)
+    val handoff = _handoff.receiveAsFlow()
 
     init { viewModelScope.launch { repository.markRead(id) } }
 
-    fun addNote(text: String) = viewModelScope.launch { if (text.isNotBlank()) repository.addNote(id, text) }
+    fun submit(mode: Composer, text: String) = viewModelScope.launch {
+        if (text.isBlank()) return@launch
+        when (mode) {
+            Composer.NOTE -> repository.addNote(id, text)
+            Composer.REPLY -> actions.ownerReply(id, text)?.let { _handoff.send(it to text.trim()) }
+            Composer.CUSTOMER -> _messages.send(when (val r = actions.addCustomerMessage(id, text)) {
+                is InboxResult.Stored -> when (val a = r.agent) {
+                    is AgentOutcome.Drafted -> "Saved. AI drafted a reply — review it before sending."
+                    is AgentOutcome.Skipped -> "Saved. AI did not reply: ${a.reason}."
+                    is AgentOutcome.Failed -> "Saved. AI failed: ${a.reason}"
+                }
+                else -> "Saved."
+            })
+        }
+    }
+
+    fun say(text: String) = viewModelScope.launch { _messages.send(text) }
+    fun ownerTyping() = viewModelScope.launch { actions.ownerTyping(id) }
+    fun handedOff(messageId: Long) = viewModelScope.launch { actions.markHandedOff(messageId) }
+    fun discard(messageId: Long) = viewModelScope.launch { actions.discard(messageId) }
+    fun takeOver() = viewModelScope.launch { actions.takeOver(id) }
+    fun resumeAi() = viewModelScope.launch { actions.resumeAi(id) }
 
     fun setChatAi(enabled: Boolean) = viewModelScope.launch {
         repository.setAiEnabled(id, enabled)
@@ -226,15 +268,23 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var draft by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf(Composer.REPLY) }
     val ready = (state as? LoadState.Ready<ConversationDetailUi>)?.value
     val listState = rememberLazyListState()
-    LaunchedEffect(ready?.messages?.size) { ready?.messages?.size?.takeIf { it > 0 }?.let { listState.animateScrollToItem(it - 1) } }
+    LaunchedEffect(ready?.messages?.size) { ready?.messages?.size?.takeIf { it > 0 }?.let { listState.animateScrollToItem(it + 1) } }
+    fun handOff(messageId: Long, text: String) {
+        val phone = ready?.conversation?.customerPhone ?: return
+        if (ExternalApps.openWhatsAppChat(context, phone, text)) vm.handedOff(messageId)
+        else vm.say("WhatsApp could not be opened on this phone. The draft is kept — nothing was sent.")
+    }
+    LaunchedEffect(Unit) { vm.handoff.collect { (mid, text) -> handOff(mid, text) } }
     SkScreen(
         title = ready?.conversation?.customerName?.ifBlank { null } ?: "Conversation",
-        subtitle = ready?.conversation?.customerPhone?.let(PhoneValidator::display),
+        subtitle = ready?.conversation?.let { if (ready.phoneKnown) PhoneValidator.display(it.customerPhone) else "Number not known" },
         onBack = onBack,
+        messages = vm.messages,
         actions = {
-            if (ready != null) {
+            if (ready != null && ready.phoneKnown) {
                 IconButton(onClick = { ExternalApps.openWhatsAppChat(context, ready.conversation.customerPhone) }) {
                     Icon(Icons.Default.OpenInNew, "Open in WhatsApp")
                 }
@@ -243,11 +293,22 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
         bottomBar = {
             if (ready != null) {
                 Surface(tonalElevation = 3.dp) {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                        SkTextField(draft, { draft = it }, "Internal note (not sent)", modifier = Modifier.weight(1f), singleLine = false)
-                        Spacer(Modifier.width(Spacing.sm))
-                        FilledIconButton(onClick = { vm.addNote(draft); draft = "" }, enabled = draft.isNotBlank()) {
-                            Icon(Icons.AutoMirrored.Filled.Send, "Save note")
+                    Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Composer.entries.forEach { c -> FilterChip(selected = mode == c, onClick = { mode = c }, label = { Text(c.label) }) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val hint = when (mode) {
+                                Composer.REPLY -> if (ready.phoneKnown) "Your reply (opens WhatsApp to send)" else "Reply (number unknown — copy manually)"
+                                Composer.CUSTOMER -> "Paste what the customer wrote"
+                                Composer.NOTE -> "Internal note (not sent)"
+                            }
+                            SkTextField(draft, { if (mode == Composer.REPLY && draft.isEmpty() && it.isNotEmpty()) vm.ownerTyping(); draft = it },
+                                hint, modifier = Modifier.weight(1f), singleLine = false)
+                            Spacer(Modifier.width(Spacing.sm))
+                            FilledIconButton(onClick = { vm.submit(mode, draft); draft = "" }, enabled = draft.isNotBlank()) {
+                                Icon(Icons.AutoMirrored.Filled.Send, "Save ${mode.label}")
+                            }
                         }
                     }
                 }
@@ -263,50 +324,70 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
                 contentPadding = PaddingValues(Spacing.screen),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
+                val c = s.value.conversation
                 item {
                     Card2(contentPadding = PaddingValues(Spacing.sm)) {
                         ToggleRow(
-                            "AI for this chat", s.value.conversation.aiEnabled, vm::setChatAi,
+                            "AI for this chat", c.aiEnabled, vm::setChatAi,
                             subtitle = when {
                                 s.value.globalAi == AiStatus.PAUSED -> "Global AI is PAUSED — overrides this switch. AI will not reply."
-                                s.value.aiWillReply -> "AI may reply here (reply engine arrives in a later phase)."
+                                c.manualTakeover -> "You have taken over. AI stays silent until you resume it."
+                                s.value.aiWillReply -> "AI drafts replies for your review. Nothing is sent automatically."
                                 else -> "AI will not reply in this chat."
                             },
                         )
+                        Row(Modifier.padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            if (c.manualTakeover) SecondaryButton("Resume AI", { vm.resumeAi() })
+                            else SecondaryButton("Take over chat", { vm.takeOver() })
+                        }
                     }
                 }
-                item {
-                    InfoBanner(
-                        "Notes stay on this phone. Tap the open icon to message the customer in WhatsApp yourself.",
-                        StatusTone.Info,
-                    )
+                if (c.lockHeldBy(s.value.now) != SendLockHolder.NONE) item {
+                    InfoBanner(if (c.lockHeldBy(s.value.now) == SendLockHolder.OWNER) "You are replying — AI is holding off." else "AI is preparing a draft…", StatusTone.Info)
+                }
+                if (!s.value.phoneKnown) item {
+                    InfoBanner("This chat came from a saved contact name, so the number is unknown. AI will not create orders here.", StatusTone.Warning)
                 }
                 if (s.value.messages.isEmpty()) {
-                    item { EmptyState(Icons.Default.Chat, "No notes yet", "Add an internal note below, e.g. delivery instructions or preferences.") }
+                    item { EmptyState(Icons.Default.Chat, "No messages yet", "Captured WhatsApp messages appear here. You can also paste what the customer wrote.") }
                 }
-                items(s.value.messages, key = { it.id }) { MessageBubble(it) }
+                items(s.value.messages, key = { it.id }) { m ->
+                    MessageBubble(m, onSend = { handOff(m.id, m.body) }.takeIf { s.value.phoneKnown }, onDiscard = { vm.discard(m.id) })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun MessageBubble(m: Message) {
+private fun MessageBubble(m: Message, onSend: (() -> Unit)?, onDiscard: () -> Unit) {
     val outgoing = m.direction != MessageDirection.INCOMING
-    val bg = when (m.direction) {
-        MessageDirection.NOTE -> MaterialTheme.colorScheme.tertiaryContainer
-        MessageDirection.OUTGOING -> MaterialTheme.colorScheme.primaryContainer
-        MessageDirection.INCOMING -> MaterialTheme.colorScheme.surfaceContainerHigh
+    val bg = when {
+        m.direction == MessageDirection.NOTE -> MaterialTheme.colorScheme.tertiaryContainer
+        m.outgoingState == OutgoingState.DISCARDED -> MaterialTheme.colorScheme.surfaceContainer
+        m.author == MessageAuthor.AI -> MaterialTheme.colorScheme.secondaryContainer
+        m.direction == MessageDirection.OUTGOING -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
         Column(
             Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = Spacing.md, vertical = Spacing.sm),
         ) {
-            if (m.direction == MessageDirection.NOTE) {
-                Text("Internal note", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            val label = when {
+                m.direction == MessageDirection.NOTE -> "Internal note"
+                m.direction == MessageDirection.OUTGOING -> "${m.author.label} · ${m.outgoingState.label}"
+                m.source != MessageSource.APP -> m.source.label
+                else -> null
             }
+            if (label != null) Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(m.body, style = MaterialTheme.typography.bodyMedium)
             Text(formatRelative(m.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (m.direction == MessageDirection.OUTGOING && m.outgoingState == OutgoingState.DRAFT) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (onSend != null) TextButton(onClick = onSend) { Text("Send via WhatsApp") }
+                    TextButton(onClick = onDiscard) { Text("Discard") }
+                }
+            }
         }
     }
 }

@@ -46,7 +46,7 @@ import javax.inject.Singleton
         AutomationEventEntity::class,
         AuditLogEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class SkDatabase : RoomDatabase() {
@@ -187,6 +187,13 @@ abstract class SkDatabase : RoomDatabase() {
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_messages_externalKey` ON `messages` (`externalKey`)")
             }
         }
+
+        /** v4: AI agent session per conversation. Additive only. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE conversations ADD COLUMN agentState TEXT NOT NULL DEFAULT ''")
+            }
+        }
     }
 }
 
@@ -197,7 +204,7 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): SkDatabase =
         Room.databaseBuilder(context, SkDatabase::class.java, SkDatabase.NAME)
-            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3)
+            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4)
             .build()
 
     @Provides fun menuDao(db: SkDatabase) = db.menuDao()

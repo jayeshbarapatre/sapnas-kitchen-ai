@@ -144,6 +144,7 @@ fun SettingsScreen(
     onAuditLog: () -> Unit,
     onAbout: () -> Unit,
     onSetup: () -> Unit,
+    onAutomation: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -161,6 +162,7 @@ fun SettingsScreen(
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
                 SettingsRow("API configuration", subtitle = "OpenAI, Google Maps, WhatsApp, Porter", icon = Icons.Default.Key, onClick = onApiConfig)
                 SettingsRow("Integration health", subtitle = "Verified connection status", icon = Icons.Default.MonitorHeart, onClick = onIntegrationHealth)
+                SettingsRow("WhatsApp automation", subtitle = "Message capture, READY commands, AI model", icon = Icons.Default.Science, onClick = onAutomation)
             }
             SectionHeader("Privacy & security")
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {

@@ -169,6 +169,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
             composable<Route.Conversations> { ConversationsScreen(onOpen = { nav.navigate(Route.ConversationDetail(it)) }) }
             composable<Route.ConversationDetail> { ConversationDetailScreen(onBack = back) }
             composable<Route.Kitchen> { KitchenScreen(onOpenOrder = { nav.navigate(Route.OrderDetail(it)) }) }
+            composable<Route.AutomationSettings> { com.sapnaskitchen.aiagent.features.settings.AutomationSettingsScreen(onBack = back) }
             composable<Route.AiSimulator> { com.sapnaskitchen.aiagent.features.aisim.AiSimulatorScreen(onBack = back) }
             composable<Route.Customers> {
                 com.sapnaskitchen.aiagent.features.customers.CustomersScreen(onBack = back, onOpen = { nav.navigate(Route.CustomerDetail(it)) })
@@ -208,6 +209,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onAuditLog = { nav.navigate(Route.AuditLog) },
                     onAbout = { nav.navigate(Route.About) },
                     onSetup = { nav.navigate(Route.Setup) },
+                    onAutomation = { nav.navigate(Route.AutomationSettings) },
                 )
             }
             composable<Route.BusinessProfile> { BusinessProfileScreen(onBack = back) }

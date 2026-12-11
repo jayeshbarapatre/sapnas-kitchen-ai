@@ -92,6 +92,8 @@ abstract class AppBindsModule {
     @Binds abstract fun customers(impl: CustomerRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.CustomerRepository
     @Binds abstract fun events(impl: EventRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.EventRepository
     @Binds abstract fun backup(impl: BackupRepositoryImpl): BackupRepository
+    @Binds abstract fun liveModel(impl: com.sapnaskitchen.aiagent.ai.OpenAiLanguageModel): com.sapnaskitchen.aiagent.ai.LanguageModel
+    @Binds abstract fun notifier(impl: com.sapnaskitchen.aiagent.automation.AndroidOwnerNotifier): com.sapnaskitchen.aiagent.automation.OwnerNotifier
 
     @Binds @IntoSet abstract fun openAiTester(impl: OpenAiConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun mapsTester(impl: MapsConnectionTester): ConnectionTester

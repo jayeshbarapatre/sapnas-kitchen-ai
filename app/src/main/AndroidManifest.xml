@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Only to pause AI and flag uncertain bookings after a reboot. Never opens the kitchen or resumes AI. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -54,7 +56,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Prepared for WhatsApp capture in a later phase; reads nothing in this version. -->
+        <!-- Reads WhatsApp notifications only when the owner grants access AND enables capture in the app. -->
         <service
             android:name=".integrations.whatsapp.WhatsAppNotificationListener"
             android:exported="false"
@@ -64,6 +66,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".automation.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- WorkManager is initialised on demand with the Hilt worker factory. -->
         <provider

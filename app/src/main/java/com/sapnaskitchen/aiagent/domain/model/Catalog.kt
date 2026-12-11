@@ -68,6 +68,7 @@ enum class OutgoingState(val label: String) {
     DRAFT("Draft — not sent"),
     HANDED_TO_WHATSAPP("Opened in WhatsApp — sending not confirmed"),
     SIMULATED("Simulation only — not sent"),
+    DISCARDED("Discarded — not sent"),
 }
 
 data class Conversation(
@@ -88,6 +89,8 @@ data class Conversation(
     val sendLockUntil: Long = 0,
     /** Display name seen in WhatsApp notifications (may differ from the stored name). */
     val notificationTitle: String? = null,
+    /** Serialized AI agent session; empty when none. */
+    val agentState: String = "",
 ) {
     fun lockHeldBy(now: Long): SendLockHolder = if (now < sendLockUntil) sendLockHolder else SendLockHolder.NONE
 }

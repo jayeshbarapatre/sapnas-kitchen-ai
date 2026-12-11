@@ -87,16 +87,31 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun full_chain_1_to_3_opens_with_room() {
+    fun migration_3_to_4_adds_agent_state_and_keeps_chats() {
+        val name = "migration-34.db"
+        helper.createDatabase(name, 3).apply {
+            execSQL("INSERT INTO conversations (id,customerPhone,customerName,lastMessagePreview,lastMessageAt,unreadCount,createdAt,aiEnabled,manualTakeover,sendLockHolder,sendLockUntil) VALUES (1,'+919876543210','Asha','hi',777,2,700,1,1,'OWNER',99)")
+            execSQL("INSERT INTO messages (id,conversationId,direction,body,createdAt,author,source,outgoingState) VALUES (1,1,'INCOMING','hi',701,'CUSTOMER','NOTIFICATION','NONE')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 4, true, SkDatabase.MIGRATION_3_4)
+        db.query("SELECT agentState, manualTakeover, sendLockHolder, unreadCount FROM conversations WHERE id = 1").use {
+            it.moveToFirst(); assertEquals("", it.getString(0)); assertEquals(1, it.getInt(1)); assertEquals("OWNER", it.getString(2)); assertEquals(2, it.getInt(3))
+        }
+        db.query("SELECT COUNT(*) FROM messages").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+    }
+
+    @Test
+    fun full_chain_1_to_4_opens_with_room() {
         val name = "chain.db"
         helper.createDatabase(name, 1).apply {
             execSQL("INSERT INTO orders (id,orderNumber,customerId,customerName,customerPhone,deliveryAddress,status,source,subtotalPaise,deliveryFeePaise,totalPaise,notes,estimatedDeliveryMinutes,createdAt,updatedAt) VALUES (1,'SK-1',NULL,'Asha','+919876543210','Addr','CONFIRMED','MANUAL',50000,0,50000,'',180,100,100)")
             close()
         }
-        helper.runMigrationsAndValidate(name, 3, true, SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3).close()
+        helper.runMigrationsAndValidate(name, 4, true, SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4).close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(ctx, SkDatabase::class.java, name)
-            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3).build()
+            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4).build()
         runTest {
             val o = room.orderDao().get(1)!!
             assertEquals("CONFIRMED", o.order.status)

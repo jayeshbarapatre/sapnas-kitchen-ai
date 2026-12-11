@@ -319,6 +319,9 @@ interface ConversationDao {
     @Query("UPDATE conversations SET sendLockHolder = :holder, sendLockUntil = :until WHERE id = :id")
     suspend fun setSendLock(id: Long, holder: String, until: Long)
 
+    @Query("UPDATE conversations SET agentState = :state WHERE id = :id")
+    suspend fun setAgentState(id: Long, state: String)
+
     @Query("UPDATE conversations SET notificationTitle = :title WHERE id = :id")
     suspend fun setNotificationTitle(id: Long, title: String?)
 

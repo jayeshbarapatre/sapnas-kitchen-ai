@@ -243,6 +243,7 @@ class FakeConversations(private val clock: Clock = TestClock()) : ConversationRe
     override suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long) =
         edit(conversationId) { it.copy(sendLockHolder = holder, sendLockUntil = until) }
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = edit(conversationId) { it.copy(notificationTitle = title) }
+    override suspend fun setAgentState(conversationId: Long, state: String) = edit(conversationId) { it.copy(agentState = state) }
 
     private fun edit(id: Long, f: (Conversation) -> Conversation) = conversations.update { l -> l.map { if (it.id == id) f(it) else it } }
 }
