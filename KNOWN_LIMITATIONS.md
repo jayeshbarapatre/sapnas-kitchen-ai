@@ -1,0 +1,31 @@
+# Known limitations
+
+These are deliberate, or are caused by what official APIs allow.
+
+## WhatsApp
+1. **The app never sends messages itself.** AI and owner replies are drafts. **Send via WhatsApp** opens the chat with the text filled in, and you press send. The app cannot know whether you sent it, so it shows "Opened in WhatsApp — sending not confirmed".
+2. **Capture depends on notifications.** If notifications are muted, previews are hidden, the chat is open on screen, or Android stops the reader, messages are missed. Use **Customer said** in the chat to paste them in.
+3. **Saved contacts show a name, not a number.** A chat from a saved contact has no phone number, so the AI will not create an order there and hands the chat to you. Unsaved customers work fully.
+4. **Not tested against real WhatsApp notifications.** This could not be done on the emulator; see TEST_REPORT.md. Test on the real phone before relying on it.
+5. Group chats, voice notes, images and location pins are not read. A location pin shows up only as the notification's text.
+6. The Cloud API fields can be tested but are not used for sending.
+
+## AI
+7. The AI needs an OpenAI key, a successful test, and the owner to tap **Resume AI**. After a reboot it is paused again.
+8. The offline simulator uses simple keyword rules. It is for trying the flow and is not as good as the real model.
+9. There is no conversation memory beyond the current order (dishes, name, address, stage). Long or unusual conversations are handed to you.
+10. Delivery charges are not calculated. The summary says charges "will be confirmed by us".
+
+## Kitchen READY command
+11. The operator is recognised by the notification title: their number, or the contact name entered in settings. Anyone saved in your phone under that exact name would also be treated as the operator, so give the operator a unique contact name.
+12. If a phone number matches more than one order in the kitchen, nothing changes and you are alerted. Use the order number instead (for example "SK-0012 READY").
+
+## Delivery and Porter
+13. **Porter booking is manual.** The partner API's booking and payment flow could not be verified, so the app never books, cancels or pays for a rider. You book in the Porter app and record the CRN.
+14. Distance checks use straight-line distance, not road distance. Without coordinates, the service-radius check is skipped and you are told so.
+15. Google Geocoding results can be approximate. The app says so, and you must confirm with the customer.
+
+## General
+16. The final APK is **debug-signed**. Moving to a release-signed build later means uninstalling, so take an encrypted backup first.
+17. Data lives on one phone. Use **Backup & restore** to keep a copy. Backups do not include API keys, so re-enter them after a restore.
+18. Delivery estimates are approximate (default 180 minutes after confirmation) and are never promised.

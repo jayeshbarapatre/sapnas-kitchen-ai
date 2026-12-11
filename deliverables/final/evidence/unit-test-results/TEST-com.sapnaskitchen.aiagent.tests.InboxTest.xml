@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.InboxTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.087">
+  <properties/>
+  <testcase name="unknown-number contact never gets an order" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.035"/>
+  <testcase name="repeated notification is stored once" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.002"/>
+  <testcase name="parser" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.003"/>
+  <testcase name="operator READY marks the single matching order and never books delivery" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.011"/>
+  <testcase name="gates - paused AI, takeover and owner lock all stop the agent" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.005"/>
+  <testcase name="operator by contact name" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.003"/>
+  <testcase name="full whatsapp conversation creates one order only after yes and replies stay drafts" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.009"/>
+  <testcase name="capture off means nothing is stored" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.001"/>
+  <testcase name="ambiguous or unmatched READY changes nothing and alerts" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.006"/>
+  <testcase name="owner reply takes over and is a draft until handed to whatsapp" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.003"/>
+  <testcase name="commands disabled are ignored" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.001"/>
+  <testcase name="complaint escalates and alerts owner" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.003"/>
+  <testcase name="READY from a non-operator is just a customer message" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.002"/>
+  <testcase name="model failure produces no reply" classname="com.sapnaskitchen.aiagent.tests.InboxTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.OrderEngineTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.035">
+  <properties/>
+  <testcase name="same phone and items within 30 minutes is a possible duplicate unless the owner allows it" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.003"/>
+  <testcase name="old stored status names map onto the new lifecycle" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.0"/>
+  <testcase name="menu items used in orders are archived instead of deleted" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="unavailable, archived or unknown dishes are rejected" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="without customer confirmation the order waits and cannot be confirmed by the owner" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <testcase name="customer confirmation still respects owner approval rules and closed kitchen" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <testcase name="price changes never alter existing orders" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <testcase name="every status has a whitelisted transition set and terminal states have none" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.0"/>
+  <testcase name="priority request is recorded but never changes the ETA" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="failed booking allows a new attempt and each attempt snapshots this order's drop" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.005"/>
+  <testcase name="invalid transitions are rejected" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="cancelling records the reason and closes an open booking" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="ready orders without drop coordinates go to location validation first" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="edits are only allowed before confirmation and require the customer to confirm again" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.003"/>
+  <testcase name="drop outside the service radius blocks booking" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="prices always come from the local menu, never from the request" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.002"/>
+  <testcase name="kitchen capacity reached sends new orders to owner approval" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <testcase name="ETA is measured from confirmation, not from the enquiry" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <testcase name="straight line distance is plausible" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.0"/>
+  <testcase name="same request key never creates a second order" classname="com.sapnaskitchen.aiagent.tests.OrderEngineTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

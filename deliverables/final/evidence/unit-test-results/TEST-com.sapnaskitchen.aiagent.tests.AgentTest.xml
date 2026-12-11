@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.AgentTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:47" hostname="PSSPLAHM-JAYESH" time="0.441">
+  <properties/>
+  <testcase name="low confidence and complaints escalate to a human" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.064"/>
+  <testcase name="full english conversation submits only after explicit yes" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.03"/>
+  <testcase name="cancel clears the draft" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.0"/>
+  <testcase name="early delivery is recorded as a request and never promised" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.002"/>
+  <testcase name="menu matcher" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.001"/>
+  <testcase name="model-provided prices cannot leak - totals come from menu" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.002"/>
+  <testcase name="unavailable and unknown dishes are never added" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.001"/>
+  <testcase name="languages are detected" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.001"/>
+  <testcase name="eta reply is approximate and uses the configured minutes" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.001"/>
+  <testcase name="openai adapter sends schema and parses structured output" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.325"/>
+  <testcase name="openai failures are reported not faked" classname="com.sapnaskitchen.aiagent.tests.AgentTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

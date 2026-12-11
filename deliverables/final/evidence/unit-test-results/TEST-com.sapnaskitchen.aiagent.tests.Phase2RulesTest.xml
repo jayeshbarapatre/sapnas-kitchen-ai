@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.024">
+  <properties/>
+  <testcase name="manual review flag can be set and cleared" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.003"/>
+  <testcase name="closed kitchen keeps request pending even with auto-confirm" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.001"/>
+  <testcase name="order request while closed is accepted and flagged for manual review" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.001"/>
+  <testcase name="global pause overrides per-conversation switch" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.0"/>
+  <testcase name="configured but untested shows Configured, never Connected" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.003"/>
+  <testcase name="porter automation stays off until verified" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.013"/>
+  <testcase name="first install - AI paused, porter automation off" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.0"/>
+  <testcase name="reopening the kitchen does not confirm pending orders" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.002"/>
+  <testcase name="network failure shows Disconnected, provider rejection shows Error" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.0"/>
+  <testcase name="ai display state - not configured, paused, active" classname="com.sapnaskitchen.aiagent.tests.Phase2RulesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

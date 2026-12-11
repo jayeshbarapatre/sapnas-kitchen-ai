@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.SecurityScanTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.141">
+  <properties/>
+  <testcase name="no unofficial whatsapp libraries or private endpoints" classname="com.sapnaskitchen.aiagent.tests.SecurityScanTest" time="0.047"/>
+  <testcase name="manifest - no backup, no cleartext, only launcher exported" classname="com.sapnaskitchen.aiagent.tests.SecurityScanTest" time="0.01"/>
+  <testcase name="logging never includes secrets or message text" classname="com.sapnaskitchen.aiagent.tests.SecurityScanTest" time="0.03"/>
+  <testcase name="no hardcoded credentials in sources" classname="com.sapnaskitchen.aiagent.tests.SecurityScanTest" time="0.054"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

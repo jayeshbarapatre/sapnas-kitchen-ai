@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.UseCaseTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.021">
+  <properties/>
+  <testcase name="manual order below threshold is confirmed when kitchen is open" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.003"/>
+  <testcase name="order walks the full lifecycle and delivery follows" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.002"/>
+  <testcase name="saving a new key invalidates the previous verified status" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.001"/>
+  <testcase name="report summarises delivered revenue only" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.002"/>
+  <testcase name="invalid order is rejected with reasons" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.001"/>
+  <testcase name="owner control end to end - open, AI blocked, removing key pauses AI" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.009"/>
+  <testcase name="manual order is normalised and waits for approval by default" classname="com.sapnaskitchen.aiagent.tests.UseCaseTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

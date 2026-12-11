@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:03:48" hostname="PSSPLAHM-JAYESH" time="0.086">
+  <properties/>
+  <testcase name="network failure is reported, never success" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.029"/>
+  <testcase name="no key means failure without any network call" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.002"/>
+  <testcase name="use case records the real outcome" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.008"/>
+  <testcase name="maps OK status is success" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.006"/>
+  <testcase name="whatsapp reads phone number details" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.008"/>
+  <testcase name="whatsapp 200 without phone number is not treated as connected" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.006"/>
+  <testcase name="openai success on 200 and key sent as bearer header" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.005"/>
+  <testcase name="porter quote 2xx is success and key sent in header" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.007"/>
+  <testcase name="maps REQUEST_DENIED inside HTTP 200 is a failure" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.007"/>
+  <testcase name="porter requires pickup coordinates before calling" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.003"/>
+  <testcase name="openai invalid key reports failure with provider message" classname="com.sapnaskitchen.aiagent.tests.ConnectionTesterTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
