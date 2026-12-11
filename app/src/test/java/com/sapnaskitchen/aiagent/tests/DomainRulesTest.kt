@@ -122,16 +122,16 @@ class DomainRulesTest {
     // ---------------- Orders
 
     @Test fun `approval rules decide the initial order status`() {
-        assertEquals(OrderStatus.PENDING_APPROVAL, OrderRules.initialStatus(10_000, ApprovalPreferences()))
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, OrderRules.initialStatus(10_000, ApprovalPreferences()))
         val threshold = ApprovalPreferences(approveEveryOrder = false, approveOrdersAboveRupees = 500)
         assertEquals(OrderStatus.CONFIRMED, OrderRules.initialStatus(49_900, threshold))
-        assertEquals(OrderStatus.PENDING_APPROVAL, OrderRules.initialStatus(50_000, threshold))
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, OrderRules.initialStatus(50_000, threshold))
         assertEquals(OrderStatus.CONFIRMED, OrderRules.initialStatus(999_999, ApprovalPreferences(approveEveryOrder = false)))
     }
 
     @Test fun `order status transitions are strictly forward or cancel`() {
-        assertTrue(OrderStatus.PENDING_APPROVAL.canTransitionTo(OrderStatus.CONFIRMED))
-        assertFalse(OrderStatus.PENDING_APPROVAL.canTransitionTo(OrderStatus.READY))
+        assertTrue(OrderStatus.PENDING_OWNER_CONFIRMATION.canTransitionTo(OrderStatus.CONFIRMED))
+        assertFalse(OrderStatus.PENDING_OWNER_CONFIRMATION.canTransitionTo(OrderStatus.READY))
         assertTrue(OrderStatus.PREPARING.canTransitionTo(OrderStatus.CANCELLED))
         assertFalse(OrderStatus.DELIVERED.canTransitionTo(OrderStatus.CANCELLED))
         assertFalse(OrderStatus.CANCELLED.canTransitionTo(OrderStatus.CONFIRMED))

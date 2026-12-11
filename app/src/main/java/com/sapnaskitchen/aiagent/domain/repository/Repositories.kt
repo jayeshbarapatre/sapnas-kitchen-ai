@@ -3,7 +3,20 @@ package com.sapnaskitchen.aiagent.domain.repository
 import com.sapnaskitchen.aiagent.domain.model.AuditCategory
 import com.sapnaskitchen.aiagent.domain.model.AuditEntry
 import com.sapnaskitchen.aiagent.domain.model.ConnectionTestResult
+import com.sapnaskitchen.aiagent.domain.model.AutomationEvent
+import com.sapnaskitchen.aiagent.domain.model.AutomationEventStatus
 import com.sapnaskitchen.aiagent.domain.model.Conversation
+import com.sapnaskitchen.aiagent.domain.model.Customer
+import com.sapnaskitchen.aiagent.domain.model.CustomerAddress
+import com.sapnaskitchen.aiagent.domain.model.DeliveryStatus
+import com.sapnaskitchen.aiagent.domain.model.KitchenEvent
+import com.sapnaskitchen.aiagent.domain.model.KitchenEventType
+import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
+import com.sapnaskitchen.aiagent.domain.model.MessageDirection
+import com.sapnaskitchen.aiagent.domain.model.MessageSource
+import com.sapnaskitchen.aiagent.domain.model.OrderEvent
+import com.sapnaskitchen.aiagent.domain.model.OutgoingState
+import com.sapnaskitchen.aiagent.domain.model.SendLockHolder
 import com.sapnaskitchen.aiagent.domain.model.CredentialKey
 import com.sapnaskitchen.aiagent.domain.model.DashboardStats
 import com.sapnaskitchen.aiagent.domain.model.Delivery
@@ -53,35 +66,108 @@ interface OrderRepository {
     fun observeOrder(id: Long): Flow<Order?>
     fun observeOrdersWithStatus(statuses: List<OrderStatus>): Flow<List<Order>>
     fun observeOrdersCreatedSince(since: Long): Flow<List<Order>>
+    fun observeOrdersForPhone(phoneE164: String): Flow<List<Order>>
     fun observeDashboardStats(since: Long): Flow<DashboardStats>
+    fun observeEvents(orderId: Long): Flow<List<OrderEvent>>
+
+    /**
+     * Creates the order, its priced item snapshot, the customer (and drop address) record and the first timeline event
+     * in one transaction. [request] items must already be priced from the local menu.
+     */
     suspend fun createOrder(
         request: NewOrderRequest,
         initialStatus: OrderStatus,
         estimatedMinutes: Int,
         receivedWhileClosed: Boolean = false,
+        actor: String = "OWNER",
     ): Long
-    suspend fun setManualReview(id: Long, flag: Boolean)
+
     suspend fun getOrder(id: Long): Order?
-    suspend fun updateStatus(id: Long, status: OrderStatus)
-    suspend fun upsertDelivery(delivery: Delivery)
+    suspend fun findByRequestKey(key: String): Order?
+    suspend fun recentActiveForPhone(phoneE164: String, since: Long): List<Order>
+    suspend fun ordersForPhoneWithStatus(phoneE164: String, statuses: Collection<OrderStatus>): List<Order>
+    suspend fun ordersWithStatus(statuses: Collection<OrderStatus>): List<Order>
+
+    /** Writes the order's mutable fields (and items when [replaceItems]) plus an optional timeline event, atomically. */
+    suspend fun saveOrder(order: Order, replaceItems: Boolean = false, event: OrderEvent? = null)
+
+    suspend fun setManualReview(id: Long, flag: Boolean)
+
+    suspend fun addBooking(delivery: Delivery): Long
+    suspend fun updateBooking(delivery: Delivery)
+    suspend fun bookingsWithStatus(status: DeliveryStatus): List<Delivery>
+}
+
+interface CustomerRepository {
+    fun observeCustomers(query: String = ""): Flow<List<Customer>>
+    fun observeCustomer(id: Long): Flow<Customer?>
+    suspend fun findByPhone(phoneE164: String): Customer?
+
+    /** Returns the customer id for [phoneE164], creating the customer when missing. */
+    suspend fun ensureCustomer(phoneE164: String, name: String): Long
+    suspend fun updateProfile(id: Long, name: String, notes: String)
+    suspend fun getAddress(id: Long): CustomerAddress?
+    suspend fun saveAddress(address: CustomerAddress): Long
+    suspend fun deleteAddress(id: Long)
 }
 
 interface MenuRepository {
+    /** All items, including archived ones (sorted last). */
     fun observeMenu(): Flow<List<MenuItem>>
+    suspend fun getItems(ids: Collection<Long>): List<MenuItem>
     suspend fun upsert(item: MenuItem): Long
     suspend fun setAvailability(id: Long, available: Boolean)
-    suspend fun delete(id: Long)
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    /** Deletes an item never used in an order; otherwise archives it so order history keeps its meaning. */
+    suspend fun deleteOrArchive(id: Long): MenuRemoval
 }
+
+enum class MenuRemoval { DELETED, ARCHIVED, NOT_FOUND }
 
 interface ConversationRepository {
     fun observeConversations(): Flow<List<Conversation>>
     fun observeConversation(id: Long): Flow<Conversation?>
     fun observeMessages(conversationId: Long): Flow<List<Message>>
+    suspend fun getConversation(id: Long): Conversation?
+    suspend fun getMessages(conversationId: Long): List<Message>
+    suspend fun findByPhone(phoneE164: String): Conversation?
+    suspend fun findByTitle(title: String): List<Conversation>
+
     /** Returns existing conversation id for the phone number, or creates one. */
     suspend fun findOrCreate(phoneE164: String, name: String): Long
     suspend fun addNote(conversationId: Long, body: String)
+
+    /**
+     * Stores a message. Returns null when [externalKey] was already stored (duplicate notification) — nothing is written.
+     */
+    suspend fun addMessage(
+        conversationId: Long,
+        direction: MessageDirection,
+        author: MessageAuthor,
+        source: MessageSource,
+        body: String,
+        outgoingState: OutgoingState = OutgoingState.NONE,
+        externalKey: String? = null,
+        at: Long? = null,
+    ): Long?
+
+    suspend fun setOutgoingState(messageId: Long, state: OutgoingState)
     suspend fun markRead(conversationId: Long)
     suspend fun setAiEnabled(conversationId: Long, enabled: Boolean)
+    suspend fun setTakeover(conversationId: Long, takeover: Boolean)
+    suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long)
+    suspend fun setNotificationTitle(conversationId: Long, title: String?)
+}
+
+interface EventRepository {
+    fun observeKitchenEvents(limit: Int = 100): Flow<List<KitchenEvent>>
+    fun observeAutomationEvents(limit: Int = 200): Flow<List<AutomationEvent>>
+    suspend fun logKitchenEvent(type: KitchenEventType, source: String, details: String, orderId: Long? = null)
+
+    /** Records an automated input once. Returns its id, or null if [dedupeKey] was seen before (duplicate). */
+    suspend fun recordAutomationEvent(type: String, dedupeKey: String, summary: String): Long?
+    suspend fun updateAutomationEvent(id: Long, status: AutomationEventStatus, summary: String, orderId: Long? = null)
 }
 
 interface AuditRepository {
@@ -95,4 +181,4 @@ interface BackupRepository {
     suspend fun restore(encrypted: ByteArray, password: CharArray): BackupStats
 }
 
-data class BackupStats(val menuItems: Int, val orders: Int, val conversations: Int, val createdAt: Long)
+data class BackupStats(val menuItems: Int, val orders: Int, val conversations: Int, val createdAt: Long, val customers: Int = 0)

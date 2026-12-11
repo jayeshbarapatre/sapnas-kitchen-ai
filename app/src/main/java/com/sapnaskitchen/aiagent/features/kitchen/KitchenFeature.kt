@@ -37,7 +37,8 @@ import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
 import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
 import com.sapnaskitchen.aiagent.features.orders.OrderActions
 import com.sapnaskitchen.aiagent.features.orders.OrderCard
-import com.sapnaskitchen.aiagent.features.orders.advanceLabel
+import com.sapnaskitchen.aiagent.features.orders.PrimaryAction
+import com.sapnaskitchen.aiagent.features.orders.primaryStep
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -101,13 +102,14 @@ fun KitchenScreen(onOpenOrder: (Long) -> Unit, vm: KitchenViewModel = hiltViewMo
                             OrderCard(order, trailing = {
                                 Row {
                                     Text(
-                                        "Promise: ${formatMinutes(order.estimatedDeliveryMinutes)}",
+                                        order.estimatedDeliveryAt?.let { "Est. delivery ≈ " + com.sapnaskitchen.aiagent.core.format.formatTime(it) }
+                                            ?: "Estimate ≈ ${formatMinutes(order.estimatedDeliveryMinutes)} after confirmation",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                order.status.advanceLabel()?.let {
-                                    PrimaryButton(it, { vm.advance(order) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), icon = Icons.Default.Check)
+                                order.primaryStep()?.takeIf { it.action == PrimaryAction.TRANSITION || it.action == PrimaryAction.ADVANCE_TO_DELIVERY }?.let {
+                                    PrimaryButton(it.label, { vm.advance(order) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), icon = Icons.Default.Check)
                                 }
                             }) { onOpenOrder(order.id) }
                         }

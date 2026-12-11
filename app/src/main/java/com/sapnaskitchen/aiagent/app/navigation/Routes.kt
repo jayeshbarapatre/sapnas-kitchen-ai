@@ -10,6 +10,7 @@ sealed interface Route {
     @Serializable data object Orders : Route
     @Serializable data class OrderDetail(val orderId: Long) : Route
     @Serializable data object NewOrder : Route
+    @Serializable data class EditOrder(val orderId: Long) : Route
     @Serializable data object Conversations : Route
     @Serializable data class ConversationDetail(val conversationId: Long) : Route
     @Serializable data object Kitchen : Route

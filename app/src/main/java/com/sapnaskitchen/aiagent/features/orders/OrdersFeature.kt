@@ -50,10 +50,11 @@ import javax.inject.Inject
 
 enum class OrderFilter(val label: String, val matches: (Order) -> Boolean) {
     ACTIVE("Active", { it.status.isActive }),
-    PENDING("Needs approval", { it.status == OrderStatus.PENDING_APPROVAL }),
-    REVIEW("Manual review", { it.needsManualReview && it.status.isActive }),
+    PENDING("Needs approval", { it.status == OrderStatus.PENDING_OWNER_CONFIRMATION || it.status == OrderStatus.AWAITING_CONFIRMATION }),
+    REVIEW("Manual review", { it.needsAttention }),
     KITCHEN("In kitchen", { it.status in OrderStatus.kitchenQueue }),
-    DELIVERY("Delivery", { it.status == OrderStatus.OUT_FOR_DELIVERY }),
+    DELIVERY("Delivery", { it.status in OrderStatus.deliveryQueue }),
+    PRIORITY("Priority requests", { it.priorityRequested && it.status.isActive }),
     DONE("Delivered", { it.status == OrderStatus.DELIVERED }),
     CANCELLED("Cancelled", { it.status == OrderStatus.CANCELLED }),
     ALL("All", { true }),

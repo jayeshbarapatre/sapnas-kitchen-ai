@@ -24,6 +24,8 @@ data class MenuItemEntity(
     val prepTimeMinutes: Int,
     val createdAt: Long,
     val updatedAt: Long,
+    /** v3: archived instead of deleted once referenced by orders. */
+    @ColumnInfo(defaultValue = "0") val isArchived: Boolean = false,
 )
 
 @Serializable
@@ -40,10 +42,32 @@ data class CustomerEntity(
     val updatedAt: Long,
 )
 
+/** v3: a customer can have several drop addresses. Each belongs to exactly one customer. */
+@Serializable
+@Entity(
+    tableName = "customer_addresses",
+    foreignKeys = [ForeignKey(CustomerEntity::class, ["id"], ["customerId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("customerId")],
+)
+data class CustomerAddressEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long,
+    val label: String,
+    val address: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val isDefault: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
 @Serializable
 @Entity(
     tableName = "orders",
-    indices = [Index("status"), Index("createdAt"), Index(value = ["orderNumber"], unique = true)],
+    indices = [
+        Index("status"), Index("createdAt"), Index(value = ["orderNumber"], unique = true),
+        Index("customerPhone"), Index(value = ["requestKey"], unique = true),
+    ],
 )
 data class OrderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -65,6 +89,23 @@ data class OrderEntity(
     @ColumnInfo(defaultValue = "0") val needsManualReview: Boolean = false,
     /** v2: the request arrived while the kitchen was CLOSED / not set up. */
     @ColumnInfo(defaultValue = "0") val receivedWhileClosed: Boolean = false,
+    // ---- v3 (order engine) ----
+    val dropAddressId: Long? = null,
+    val dropLatitude: Double? = null,
+    val dropLongitude: Double? = null,
+    val customerConfirmedAt: Long? = null,
+    val ownerApprovedAt: Long? = null,
+    val confirmedAt: Long? = null,
+    val estimatedDeliveryAt: Long? = null,
+    val readyAt: Long? = null,
+    val deliveredAt: Long? = null,
+    val cancelledAt: Long? = null,
+    val cancelReason: String? = null,
+    @ColumnInfo(defaultValue = "0") val priorityRequested: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val priorityNote: String = "",
+    val conversationId: Long? = null,
+    /** Idempotency key for automated/AI-created orders. Unique when present. */
+    val requestKey: String? = null,
 )
 
 @Serializable
@@ -82,26 +123,78 @@ data class OrderItemEntity(
     val quantity: Int,
 )
 
+/** v3: one row per booking attempt (replaces the single-row v1/v2 `deliveries` table). */
 @Serializable
 @Entity(
-    tableName = "deliveries",
+    tableName = "delivery_bookings",
     foreignKeys = [ForeignKey(OrderEntity::class, ["id"], ["orderId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("orderId"), Index("status"), Index("bookedAt")],
 )
-data class DeliveryEntity(
-    @PrimaryKey val orderId: Long,
+data class DeliveryBookingEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    val attempt: Int,
     val mode: String,
     val status: String,
     val porterReference: String?,
     val driverName: String?,
     val driverPhone: String?,
     val farePaise: Long?,
+    val pickupAddress: String,
+    val dropAddress: String,
+    val dropLatitude: Double?,
+    val dropLongitude: Double?,
+    val paymentMode: String,
+    val failureReason: String?,
+    val createdAt: Long,
     val updatedAt: Long,
-    /** v2: when the rider was first booked. */
-    val bookedAt: Long? = null,
+    val bookedAt: Long?,
+)
+
+/** v3: status timeline of an order. */
+@Serializable
+@Entity(
+    tableName = "order_events",
+    foreignKeys = [ForeignKey(OrderEntity::class, ["id"], ["orderId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("orderId")],
+)
+data class OrderEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    val fromStatus: String?,
+    val toStatus: String,
+    val actor: String,
+    val note: String,
+    val at: Long,
+)
+
+/** v3: kitchen open/close and READY events. */
+@Serializable
+@Entity(tableName = "kitchen_events", indices = [Index("at"), Index("orderId")])
+data class KitchenEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val orderId: Long?,
+    val source: String,
+    val details: String,
+    val at: Long,
+)
+
+/** v3: every automated input (captured notification, kitchen command…) with a unique key for duplicate prevention. */
+@Serializable
+@Entity(tableName = "automation_events", indices = [Index(value = ["dedupeKey"], unique = true), Index("at")])
+data class AutomationEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val dedupeKey: String,
+    val status: String,
+    val summary: String,
+    val orderId: Long?,
+    val at: Long,
 )
 
 @Serializable
-@Entity(tableName = "conversations", indices = [Index(value = ["customerPhone"], unique = true)])
+@Entity(tableName = "conversations", indices = [Index(value = ["customerPhone"], unique = true), Index("notificationTitle")])
 data class ConversationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val customerPhone: String,
@@ -113,13 +206,19 @@ data class ConversationEntity(
     @ColumnInfo(defaultValue = "0") val createdAt: Long = 0,
     /** v2: per-conversation AI switch. The global AI pause always overrides it. */
     @ColumnInfo(defaultValue = "1") val aiEnabled: Boolean = true,
+    /** v3: manual takeover and send lock. */
+    @ColumnInfo(defaultValue = "0") val manualTakeover: Boolean = false,
+    val takeoverAt: Long? = null,
+    @ColumnInfo(defaultValue = "'NONE'") val sendLockHolder: String = "NONE",
+    @ColumnInfo(defaultValue = "0") val sendLockUntil: Long = 0,
+    val notificationTitle: String? = null,
 )
 
 @Serializable
 @Entity(
     tableName = "messages",
     foreignKeys = [ForeignKey(ConversationEntity::class, ["id"], ["conversationId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("conversationId")],
+    indices = [Index("conversationId"), Index(value = ["externalKey"], unique = true)],
 )
 data class MessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -127,6 +226,12 @@ data class MessageEntity(
     val direction: String,
     val body: String,
     val createdAt: Long,
+    /** v3 */
+    @ColumnInfo(defaultValue = "'NOTE'") val author: String = "NOTE",
+    @ColumnInfo(defaultValue = "'APP'") val source: String = "APP",
+    @ColumnInfo(defaultValue = "'NONE'") val outgoingState: String = "NONE",
+    /** Dedupe key for captured notifications. Unique when present. */
+    val externalKey: String? = null,
 )
 
 @Serializable
@@ -158,5 +263,5 @@ data class DashboardStatsRow(
 data class OrderWithDetails(
     @Embedded val order: OrderEntity,
     @Relation(parentColumn = "id", entityColumn = "orderId") val items: List<OrderItemEntity>,
-    @Relation(parentColumn = "id", entityColumn = "orderId") val delivery: DeliveryEntity?,
+    @Relation(parentColumn = "id", entityColumn = "orderId") val deliveries: List<DeliveryBookingEntity>,
 )

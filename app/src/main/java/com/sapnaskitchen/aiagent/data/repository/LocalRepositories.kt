@@ -1,40 +1,60 @@
 package com.sapnaskitchen.aiagent.data.repository
 
 import androidx.room.withTransaction
-import com.sapnaskitchen.aiagent.core.format.startOfDay
 import com.sapnaskitchen.aiagent.core.time.Clock
 import com.sapnaskitchen.aiagent.database.SkDatabase
 import com.sapnaskitchen.aiagent.database.dao.AuditDao
 import com.sapnaskitchen.aiagent.database.dao.ConversationDao
 import com.sapnaskitchen.aiagent.database.dao.CustomerDao
+import com.sapnaskitchen.aiagent.database.dao.CustomerRow
+import com.sapnaskitchen.aiagent.database.dao.EventDao
 import com.sapnaskitchen.aiagent.database.dao.MenuDao
 import com.sapnaskitchen.aiagent.database.dao.OrderDao
 import com.sapnaskitchen.aiagent.database.entity.AuditLogEntity
+import com.sapnaskitchen.aiagent.database.entity.AutomationEventEntity
 import com.sapnaskitchen.aiagent.database.entity.ConversationEntity
+import com.sapnaskitchen.aiagent.database.entity.CustomerAddressEntity
 import com.sapnaskitchen.aiagent.database.entity.CustomerEntity
-import com.sapnaskitchen.aiagent.database.entity.DeliveryEntity
+import com.sapnaskitchen.aiagent.database.entity.DeliveryBookingEntity
+import com.sapnaskitchen.aiagent.database.entity.KitchenEventEntity
 import com.sapnaskitchen.aiagent.database.entity.MenuItemEntity
 import com.sapnaskitchen.aiagent.database.entity.MessageEntity
 import com.sapnaskitchen.aiagent.database.entity.OrderEntity
+import com.sapnaskitchen.aiagent.database.entity.OrderEventEntity
 import com.sapnaskitchen.aiagent.database.entity.OrderItemEntity
 import com.sapnaskitchen.aiagent.database.entity.OrderWithDetails
 import com.sapnaskitchen.aiagent.domain.model.AuditCategory
 import com.sapnaskitchen.aiagent.domain.model.AuditEntry
+import com.sapnaskitchen.aiagent.domain.model.AutomationEvent
+import com.sapnaskitchen.aiagent.domain.model.AutomationEventStatus
 import com.sapnaskitchen.aiagent.domain.model.Conversation
+import com.sapnaskitchen.aiagent.domain.model.Customer
+import com.sapnaskitchen.aiagent.domain.model.CustomerAddress
 import com.sapnaskitchen.aiagent.domain.model.DashboardStats
 import com.sapnaskitchen.aiagent.domain.model.Delivery
 import com.sapnaskitchen.aiagent.domain.model.DeliveryBookingMode
+import com.sapnaskitchen.aiagent.domain.model.DeliveryPaymentMode
 import com.sapnaskitchen.aiagent.domain.model.DeliveryStatus
+import com.sapnaskitchen.aiagent.domain.model.KitchenEvent
+import com.sapnaskitchen.aiagent.domain.model.KitchenEventType
 import com.sapnaskitchen.aiagent.domain.model.MenuItem
 import com.sapnaskitchen.aiagent.domain.model.Message
+import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
 import com.sapnaskitchen.aiagent.domain.model.MessageDirection
+import com.sapnaskitchen.aiagent.domain.model.MessageSource
 import com.sapnaskitchen.aiagent.domain.model.NewOrderRequest
 import com.sapnaskitchen.aiagent.domain.model.Order
+import com.sapnaskitchen.aiagent.domain.model.OrderEvent
 import com.sapnaskitchen.aiagent.domain.model.OrderItem
 import com.sapnaskitchen.aiagent.domain.model.OrderSource
 import com.sapnaskitchen.aiagent.domain.model.OrderStatus
+import com.sapnaskitchen.aiagent.domain.model.OutgoingState
+import com.sapnaskitchen.aiagent.domain.model.SendLockHolder
 import com.sapnaskitchen.aiagent.domain.repository.AuditRepository
 import com.sapnaskitchen.aiagent.domain.repository.ConversationRepository
+import com.sapnaskitchen.aiagent.domain.repository.CustomerRepository
+import com.sapnaskitchen.aiagent.domain.repository.EventRepository
+import com.sapnaskitchen.aiagent.domain.repository.MenuRemoval
 import com.sapnaskitchen.aiagent.domain.repository.MenuRepository
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
 import kotlinx.coroutines.flow.Flow
@@ -47,8 +67,27 @@ import javax.inject.Singleton
 
 // ---------- Mapping ----------
 
-private inline fun <reified E : Enum<E>> safeEnum(name: String, fallback: E): E =
+internal inline fun <reified E : Enum<E>> safeEnum(name: String, fallback: E): E =
     runCatching { enumValueOf<E>(name) }.getOrDefault(fallback)
+
+internal fun DeliveryBookingEntity.toDomain() = Delivery(
+    id = id, orderId = orderId, attempt = attempt,
+    mode = safeEnum(mode, DeliveryBookingMode.MANUAL),
+    status = safeEnum(status, DeliveryStatus.NOT_BOOKED),
+    porterReference = porterReference, driverName = driverName, driverPhone = driverPhone, farePaise = farePaise,
+    updatedAt = updatedAt, bookedAt = bookedAt, pickupAddress = pickupAddress, dropAddress = dropAddress,
+    dropLatitude = dropLatitude, dropLongitude = dropLongitude,
+    paymentMode = safeEnum(paymentMode, DeliveryPaymentMode.NOT_RECORDED),
+    failureReason = failureReason, createdAt = createdAt,
+)
+
+internal fun Delivery.toEntity() = DeliveryBookingEntity(
+    id = id, orderId = orderId, attempt = attempt, mode = mode.name, status = status.name,
+    porterReference = porterReference, driverName = driverName, driverPhone = driverPhone, farePaise = farePaise,
+    pickupAddress = pickupAddress, dropAddress = dropAddress, dropLatitude = dropLatitude, dropLongitude = dropLongitude,
+    paymentMode = paymentMode.name, failureReason = failureReason, createdAt = createdAt, updatedAt = updatedAt,
+    bookedAt = bookedAt,
+)
 
 internal fun OrderWithDetails.toDomain() = Order(
     id = order.id,
@@ -56,7 +95,7 @@ internal fun OrderWithDetails.toDomain() = Order(
     customerName = order.customerName,
     customerPhone = order.customerPhone,
     deliveryAddress = order.deliveryAddress,
-    status = safeEnum(order.status, OrderStatus.PENDING_APPROVAL),
+    status = OrderStatus.fromStored(order.status),
     source = safeEnum(order.source, OrderSource.MANUAL),
     items = items.map { OrderItem(it.id, it.menuItemId, it.name, it.unitPricePaise, it.quantity) },
     subtotalPaise = order.subtotalPaise,
@@ -66,28 +105,71 @@ internal fun OrderWithDetails.toDomain() = Order(
     estimatedDeliveryMinutes = order.estimatedDeliveryMinutes,
     createdAt = order.createdAt,
     updatedAt = order.updatedAt,
-    delivery = delivery?.let {
-        Delivery(
-            orderId = it.orderId,
-            mode = safeEnum(it.mode, DeliveryBookingMode.MANUAL),
-            status = safeEnum(it.status, DeliveryStatus.NOT_BOOKED),
-            porterReference = it.porterReference,
-            driverName = it.driverName,
-            driverPhone = it.driverPhone,
-            farePaise = it.farePaise,
-            updatedAt = it.updatedAt,
-            bookedAt = it.bookedAt,
-        )
-    },
+    deliveries = deliveries.map { it.toDomain() }.sortedBy { it.attempt },
     needsManualReview = order.needsManualReview,
     receivedWhileClosed = order.receivedWhileClosed,
+    customerId = order.customerId,
+    dropAddressId = order.dropAddressId,
+    dropLatitude = order.dropLatitude,
+    dropLongitude = order.dropLongitude,
+    customerConfirmedAt = order.customerConfirmedAt,
+    ownerApprovedAt = order.ownerApprovedAt,
+    confirmedAt = order.confirmedAt,
+    estimatedDeliveryAt = order.estimatedDeliveryAt,
+    readyAt = order.readyAt,
+    deliveredAt = order.deliveredAt,
+    cancelledAt = order.cancelledAt,
+    cancelReason = order.cancelReason,
+    priorityRequested = order.priorityRequested,
+    priorityNote = order.priorityNote,
+    conversationId = order.conversationId,
+    requestKey = order.requestKey,
 )
 
-private fun MenuItemEntity.toDomain() =
-    MenuItem(id, name, description, category, pricePaise, isVeg, isAvailable, prepTimeMinutes)
+private fun Order.toEntity(customerId: Long?) = OrderEntity(
+    id = id, orderNumber = orderNumber, customerId = customerId, customerName = customerName,
+    customerPhone = customerPhone, deliveryAddress = deliveryAddress, status = status.name, source = source.name,
+    subtotalPaise = subtotalPaise, deliveryFeePaise = deliveryFeePaise, totalPaise = totalPaise, notes = notes,
+    estimatedDeliveryMinutes = estimatedDeliveryMinutes, createdAt = createdAt, updatedAt = updatedAt,
+    needsManualReview = needsManualReview, receivedWhileClosed = receivedWhileClosed, dropAddressId = dropAddressId,
+    dropLatitude = dropLatitude, dropLongitude = dropLongitude, customerConfirmedAt = customerConfirmedAt,
+    ownerApprovedAt = ownerApprovedAt, confirmedAt = confirmedAt, estimatedDeliveryAt = estimatedDeliveryAt,
+    readyAt = readyAt, deliveredAt = deliveredAt, cancelledAt = cancelledAt, cancelReason = cancelReason,
+    priorityRequested = priorityRequested, priorityNote = priorityNote, conversationId = conversationId,
+    requestKey = requestKey,
+)
 
-private fun ConversationEntity.toDomain() =
-    Conversation(id, customerPhone, customerName, lastMessagePreview, lastMessageAt, unreadCount, createdAt, aiEnabled)
+private fun OrderEventEntity.toDomain() = OrderEvent(
+    id, orderId, fromStatus?.let { OrderStatus.fromStored(it) }, OrderStatus.fromStored(toStatus), actor, note, at,
+)
+
+internal fun MenuItemEntity.toDomain() =
+    MenuItem(id, name, description, category, pricePaise, isVeg, isAvailable, prepTimeMinutes, isArchived)
+
+private fun CustomerAddressEntity.toDomain() =
+    CustomerAddress(id, customerId, label, address, latitude, longitude, isDefault, createdAt, updatedAt)
+
+private fun CustomerRow.toDomain() = Customer(
+    id = customer.id, name = customer.name, phone = customer.phone, notes = customer.notes,
+    createdAt = customer.createdAt, updatedAt = customer.updatedAt,
+    addresses = addresses.map { it.toDomain() }.sortedWith(compareByDescending<CustomerAddress> { it.isDefault }.thenByDescending { it.updatedAt }),
+    orderCount = orderCount,
+)
+
+internal fun ConversationEntity.toDomain() = Conversation(
+    id = id, customerPhone = customerPhone, customerName = customerName, lastMessagePreview = lastMessagePreview,
+    lastMessageAt = lastMessageAt, unreadCount = unreadCount, createdAt = createdAt, aiEnabled = aiEnabled,
+    manualTakeover = manualTakeover, takeoverAt = takeoverAt,
+    sendLockHolder = safeEnum(sendLockHolder, SendLockHolder.NONE), sendLockUntil = sendLockUntil,
+    notificationTitle = notificationTitle,
+)
+
+private fun MessageEntity.toDomain() = Message(
+    id = id, conversationId = conversationId,
+    direction = safeEnum(direction, MessageDirection.NOTE), body = body, createdAt = createdAt,
+    author = safeEnum(author, MessageAuthor.NOTE), source = safeEnum(source, MessageSource.APP),
+    outgoingState = safeEnum(outgoingState, OutgoingState.NONE),
+)
 
 // ---------- Orders ----------
 
@@ -99,17 +181,26 @@ class OrderRepositoryImpl @Inject constructor(
     private val clock: Clock,
 ) : OrderRepository {
 
-    override fun observeOrders(): Flow<List<Order>> = orderDao.observeAll().map { list -> list.map { it.toDomain() } }
+    private fun Flow<List<OrderWithDetails>>.domain() = map { list -> list.map { it.toDomain() } }
 
+    override fun observeOrders(): Flow<List<Order>> = orderDao.observeAll().domain()
     override fun observeOrder(id: Long): Flow<Order?> = orderDao.observe(id).map { it?.toDomain() }
-
     override fun observeOrdersWithStatus(statuses: List<OrderStatus>): Flow<List<Order>> =
-        orderDao.observeByStatus(statuses.map { it.name }).map { list -> list.map { it.toDomain() } }
-
-    override fun observeOrdersCreatedSince(since: Long): Flow<List<Order>> =
-        orderDao.observeSince(since).map { list -> list.map { it.toDomain() } }
+        orderDao.observeByStatus(statuses.map { it.name }).domain()
+    override fun observeOrdersCreatedSince(since: Long): Flow<List<Order>> = orderDao.observeSince(since).domain()
+    override fun observeOrdersForPhone(phoneE164: String): Flow<List<Order>> = orderDao.observeForPhone(phoneE164).domain()
+    override fun observeEvents(orderId: Long): Flow<List<OrderEvent>> =
+        orderDao.observeEvents(orderId).map { list -> list.map { it.toDomain() } }
 
     override suspend fun getOrder(id: Long): Order? = orderDao.get(id)?.toDomain()
+    override suspend fun findByRequestKey(key: String): Order? =
+        orderDao.findByRequestKey(key)?.let { orderDao.get(it.id)?.toDomain() }
+    override suspend fun recentActiveForPhone(phoneE164: String, since: Long): List<Order> =
+        orderDao.recentActiveForPhone(phoneE164, since).map { it.toDomain() }
+    override suspend fun ordersForPhoneWithStatus(phoneE164: String, statuses: Collection<OrderStatus>): List<Order> =
+        orderDao.forPhoneWithStatus(phoneE164, statuses.map { it.name }).map { it.toDomain() }
+    override suspend fun ordersWithStatus(statuses: Collection<OrderStatus>): List<Order> =
+        orderDao.byStatus(statuses.map { it.name }).map { it.toDomain() }
 
     override fun observeDashboardStats(since: Long): Flow<DashboardStats> = orderDao.observeDashboardStats(since).map {
         DashboardStats(
@@ -127,6 +218,7 @@ class OrderRepositoryImpl @Inject constructor(
         initialStatus: OrderStatus,
         estimatedMinutes: Int,
         receivedWhileClosed: Boolean,
+        actor: String,
     ): Long {
         val now = clock.now()
         return db.withTransaction {
@@ -142,10 +234,14 @@ class OrderRepositoryImpl @Inject constructor(
                 customerDao.update(existing.id, request.customerName, request.deliveryAddress, now)
                 existing.id
             }
-            val todayCount = orderDao.countSince(startOfDay(now))
-            val number = "SK-" + SimpleDateFormat("yyMMdd", Locale.US).format(Date(now)) +
-                "-" + (todayCount + 1).toString().padStart(3, '0')
+            // The drop address is always stored against THIS customer. An address id belonging to someone else is ignored.
+            val dropAddressId = resolveDropAddress(customerId, request, now)
+
+            val prefix = "SK-" + SimpleDateFormat("yyMMdd", Locale.US).format(Date(now)) + "-"
+            val number = prefix + (orderDao.countWithPrefix(prefix) + 1).toString().padStart(3, '0')
             val subtotal = request.items.sumOf { it.lineTotalPaise }
+            val confirmedNow = initialStatus == OrderStatus.CONFIRMED
+            val customerConfirmedAt = if (request.customerConfirmed) now else null
             val orderId = orderDao.insert(
                 OrderEntity(
                     orderNumber = number,
@@ -154,7 +250,7 @@ class OrderRepositoryImpl @Inject constructor(
                     customerPhone = request.customerPhone,
                     deliveryAddress = request.deliveryAddress,
                     status = initialStatus.name,
-                    source = OrderSource.MANUAL.name,
+                    source = request.source.name,
                     subtotalPaise = subtotal,
                     deliveryFeePaise = request.deliveryFeePaise,
                     totalPaise = subtotal + request.deliveryFeePaise,
@@ -164,54 +260,174 @@ class OrderRepositoryImpl @Inject constructor(
                     updatedAt = now,
                     needsManualReview = receivedWhileClosed,
                     receivedWhileClosed = receivedWhileClosed,
+                    dropAddressId = dropAddressId,
+                    dropLatitude = request.dropLatitude,
+                    dropLongitude = request.dropLongitude,
+                    customerConfirmedAt = customerConfirmedAt,
+                    confirmedAt = if (confirmedNow) now else null,
+                    estimatedDeliveryAt = if (confirmedNow) now + estimatedMinutes * 60_000L else null,
+                    priorityRequested = request.priorityRequested,
+                    priorityNote = request.priorityNote,
+                    conversationId = request.conversationId,
+                    requestKey = request.requestKey,
                 ),
             )
             orderDao.insertItems(
                 request.items.map {
-                    OrderItemEntity(orderId = orderId, menuItemId = it.menuItemId, name = it.name,
-                        unitPricePaise = it.unitPricePaise, quantity = it.quantity)
+                    OrderItemEntity(
+                        orderId = orderId, menuItemId = it.menuItemId, name = it.name,
+                        unitPricePaise = it.unitPricePaise, quantity = it.quantity,
+                    )
                 },
+            )
+            orderDao.insertEvent(
+                OrderEventEntity(
+                    orderId = orderId, fromStatus = null, toStatus = initialStatus.name, actor = actor,
+                    note = if (receivedWhileClosed) "Received while the kitchen was closed" else "Order created", at = now,
+                ),
             )
             orderId
         }
     }
 
-    override suspend fun updateStatus(id: Long, status: OrderStatus) =
-        orderDao.updateStatus(id, status.name, clock.now())
+    private suspend fun resolveDropAddress(customerId: Long, request: NewOrderRequest, now: Long): Long {
+        request.dropAddressId?.let { id ->
+            val address = customerDao.address(id)
+            if (address != null && address.customerId == customerId) {
+                customerDao.updateAddress(
+                    address.copy(
+                        address = request.deliveryAddress,
+                        latitude = request.dropLatitude ?: address.latitude,
+                        longitude = request.dropLongitude ?: address.longitude,
+                        updatedAt = now,
+                    ),
+                )
+                return id
+            }
+        }
+        val existing = customerDao.addresses(customerId)
+        existing.firstOrNull { it.address.equals(request.deliveryAddress.trim(), ignoreCase = true) }?.let { match ->
+            if (request.dropLatitude != null && request.dropLongitude != null) {
+                customerDao.updateAddress(match.copy(latitude = request.dropLatitude, longitude = request.dropLongitude, updatedAt = now))
+            }
+            return match.id
+        }
+        return customerDao.insertAddress(
+            CustomerAddressEntity(
+                customerId = customerId,
+                label = if (existing.isEmpty()) "Home" else "Address ${existing.size + 1}",
+                address = request.deliveryAddress,
+                latitude = request.dropLatitude,
+                longitude = request.dropLongitude,
+                isDefault = existing.isEmpty(),
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+    }
 
-    override suspend fun upsertDelivery(delivery: Delivery) = orderDao.upsertDelivery(
-        DeliveryEntity(
-            orderId = delivery.orderId,
-            mode = delivery.mode.name,
-            status = delivery.status.name,
-            porterReference = delivery.porterReference,
-            driverName = delivery.driverName,
-            driverPhone = delivery.driverPhone,
-            farePaise = delivery.farePaise,
-            updatedAt = delivery.updatedAt,
-            bookedAt = delivery.bookedAt,
-        ),
-    )
+    override suspend fun saveOrder(order: Order, replaceItems: Boolean, event: OrderEvent?) {
+        db.withTransaction {
+            val current = orderDao.get(order.id) ?: return@withTransaction
+            orderDao.update(order.copy(updatedAt = clock.now()).toEntity(current.order.customerId))
+            if (replaceItems) {
+                orderDao.deleteItems(order.id)
+                orderDao.insertItems(
+                    order.items.map {
+                        OrderItemEntity(orderId = order.id, menuItemId = it.menuItemId, name = it.name,
+                            unitPricePaise = it.unitPricePaise, quantity = it.quantity)
+                    },
+                )
+            }
+            if (event != null) {
+                orderDao.insertEvent(
+                    OrderEventEntity(
+                        orderId = order.id, fromStatus = event.fromStatus?.name, toStatus = event.toStatus.name,
+                        actor = event.actor, note = event.note, at = event.at,
+                    ),
+                )
+            }
+        }
+    }
+
+    override suspend fun addBooking(delivery: Delivery): Long = orderDao.insertBooking(delivery.copy(id = 0).toEntity())
+    override suspend fun updateBooking(delivery: Delivery) = orderDao.updateBooking(delivery.toEntity())
+    override suspend fun bookingsWithStatus(status: DeliveryStatus): List<Delivery> =
+        orderDao.bookingsWithStatus(status.name).map { it.toDomain() }
+}
+
+// ---------- Customers ----------
+
+@Singleton
+class CustomerRepositoryImpl @Inject constructor(
+    private val db: SkDatabase,
+    private val dao: CustomerDao,
+    private val clock: Clock,
+) : CustomerRepository {
+    override fun observeCustomers(query: String): Flow<List<Customer>> =
+        dao.observe(query.trim()).map { list -> list.map { it.toDomain() } }
+
+    override fun observeCustomer(id: Long): Flow<Customer?> = dao.observeOne(id).map { it?.toDomain() }
+
+    override suspend fun findByPhone(phoneE164: String): Customer? = dao.findRowByPhone(phoneE164)?.toDomain()
+
+    override suspend fun ensureCustomer(phoneE164: String, name: String): Long {
+        dao.findByPhone(phoneE164)?.let { return it.id }
+        val now = clock.now()
+        return dao.insert(CustomerEntity(name = name.trim(), phone = phoneE164, address = "", createdAt = now, updatedAt = now))
+    }
+
+    override suspend fun updateProfile(id: Long, name: String, notes: String) =
+        dao.updateProfile(id, name.trim(), notes.trim(), clock.now())
+
+    override suspend fun getAddress(id: Long): CustomerAddress? = dao.address(id)?.toDomain()
+
+    override suspend fun saveAddress(address: CustomerAddress): Long = db.withTransaction {
+        val now = clock.now()
+        val siblings = dao.addresses(address.customerId)
+        val makeDefault = address.isDefault || siblings.none { it.id != address.id }
+        if (makeDefault) dao.clearDefault(address.customerId)
+        val entity = CustomerAddressEntity(
+            id = address.id, customerId = address.customerId, label = address.label.trim().ifBlank { "Address" },
+            address = address.address.trim(), latitude = address.latitude, longitude = address.longitude,
+            isDefault = makeDefault, createdAt = if (address.id == 0L) now else address.createdAt, updatedAt = now,
+        )
+        if (address.id == 0L) dao.insertAddress(entity) else { dao.updateAddress(entity); address.id }
+    }
+
+    override suspend fun deleteAddress(id: Long) {
+        db.withTransaction {
+            val address = dao.address(id) ?: return@withTransaction
+            dao.deleteAddress(id)
+            if (address.isDefault) {
+                dao.addresses(address.customerId).firstOrNull()?.let { dao.updateAddress(it.copy(isDefault = true)) }
+            }
+        }
+    }
 }
 
 // ---------- Menu ----------
 
 @Singleton
 class MenuRepositoryImpl @Inject constructor(
+    private val db: SkDatabase,
     private val dao: MenuDao,
     private val clock: Clock,
 ) : MenuRepository {
     override fun observeMenu(): Flow<List<MenuItem>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    override suspend fun getItems(ids: Collection<Long>): List<MenuItem> =
+        if (ids.isEmpty()) emptyList() else dao.getMany(ids.toList()).map { it.toDomain() }
+
     override suspend fun upsert(item: MenuItem): Long {
         val now = clock.now()
-        val createdAt = if (item.id == 0L) now else dao.get(item.id)?.createdAt ?: now
+        val existing = if (item.id == 0L) null else dao.get(item.id)
         val rowId = dao.upsert(
             MenuItemEntity(
                 id = item.id, name = item.name.trim(), description = item.description.trim(),
                 category = item.category.trim(), pricePaise = item.pricePaise, isVeg = item.isVeg,
-                isAvailable = item.isAvailable, prepTimeMinutes = item.prepTimeMinutes,
-                createdAt = createdAt, updatedAt = now,
+                isAvailable = item.isAvailable && !item.isArchived, prepTimeMinutes = item.prepTimeMinutes,
+                createdAt = existing?.createdAt ?: now, updatedAt = now, isArchived = item.isArchived,
             ),
         )
         return if (item.id != 0L) item.id else rowId
@@ -219,13 +435,25 @@ class MenuRepositoryImpl @Inject constructor(
 
     override suspend fun setAvailability(id: Long, available: Boolean) = dao.setAvailability(id, available, clock.now())
 
-    override suspend fun delete(id: Long) = dao.delete(id)
+    override suspend fun setArchived(id: Long, archived: Boolean) = dao.setArchived(id, archived, clock.now())
+
+    override suspend fun deleteOrArchive(id: Long): MenuRemoval = db.withTransaction {
+        if (dao.get(id) == null) return@withTransaction MenuRemoval.NOT_FOUND
+        if (dao.orderReferences(id) > 0) {
+            dao.setArchived(id, true, clock.now())
+            MenuRemoval.ARCHIVED
+        } else {
+            dao.delete(id)
+            MenuRemoval.DELETED
+        }
+    }
 }
 
 // ---------- Conversations ----------
 
 @Singleton
 class ConversationRepositoryImpl @Inject constructor(
+    private val db: SkDatabase,
     private val dao: ConversationDao,
     private val clock: Clock,
 ) : ConversationRepository {
@@ -235,35 +463,99 @@ class ConversationRepositoryImpl @Inject constructor(
     override fun observeConversation(id: Long): Flow<Conversation?> = dao.observe(id).map { it?.toDomain() }
 
     override fun observeMessages(conversationId: Long): Flow<List<Message>> =
-        dao.observeMessages(conversationId).map { list ->
-            list.map {
-                Message(it.id, it.conversationId, safeEnum(it.direction, MessageDirection.NOTE), it.body, it.createdAt)
-            }
-        }
+        dao.observeMessages(conversationId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun getConversation(id: Long): Conversation? = dao.get(id)?.toDomain()
+    override suspend fun getMessages(conversationId: Long): List<Message> = dao.messages(conversationId).map { it.toDomain() }
+    override suspend fun findByPhone(phoneE164: String): Conversation? = dao.findByPhone(phoneE164)?.toDomain()
+    override suspend fun findByTitle(title: String): List<Conversation> = dao.findByTitle(title).map { it.toDomain() }
 
     override suspend fun findOrCreate(phoneE164: String, name: String): Long {
         dao.findByPhone(phoneE164)?.let { return it.id }
+        val now = clock.now()
         return dao.insert(
             ConversationEntity(
-                customerPhone = phoneE164,
-                customerName = name.trim(),
-                lastMessagePreview = "",
-                lastMessageAt = clock.now(),
-                unreadCount = 0,
-                createdAt = clock.now(),
+                customerPhone = phoneE164, customerName = name.trim(), lastMessagePreview = "",
+                lastMessageAt = now, unreadCount = 0, createdAt = now,
             ),
         )
     }
 
     override suspend fun addNote(conversationId: Long, body: String) {
-        val now = clock.now()
-        dao.insertMessage(MessageEntity(conversationId = conversationId, direction = MessageDirection.NOTE.name, body = body.trim(), createdAt = now))
-        dao.updatePreview(conversationId, "Note: " + body.trim().take(80), now)
+        addMessage(conversationId, MessageDirection.NOTE, MessageAuthor.NOTE, MessageSource.APP, body)
     }
 
-    override suspend fun markRead(conversationId: Long) = dao.markRead(conversationId)
+    override suspend fun addMessage(
+        conversationId: Long,
+        direction: MessageDirection,
+        author: MessageAuthor,
+        source: MessageSource,
+        body: String,
+        outgoingState: OutgoingState,
+        externalKey: String?,
+        at: Long?,
+    ): Long? = db.withTransaction {
+        val now = at ?: clock.now()
+        val id = dao.insertMessage(
+            MessageEntity(
+                conversationId = conversationId, direction = direction.name, body = body.trim(), createdAt = now,
+                author = author.name, source = source.name, outgoingState = outgoingState.name, externalKey = externalKey,
+            ),
+        )
+        if (id == -1L) return@withTransaction null
+        val prefix = when (author) {
+            MessageAuthor.NOTE -> "Note: "
+            MessageAuthor.AI -> "AI: "
+            MessageAuthor.OWNER -> "You: "
+            MessageAuthor.SYSTEM -> ""
+            MessageAuthor.CUSTOMER -> ""
+        }
+        dao.updatePreview(conversationId, prefix + body.trim().take(80), now)
+        if (direction == MessageDirection.INCOMING) dao.incrementUnread(conversationId)
+        id
+    }
 
+    override suspend fun setOutgoingState(messageId: Long, state: OutgoingState) = dao.setOutgoingState(messageId, state.name)
+    override suspend fun markRead(conversationId: Long) = dao.markRead(conversationId)
     override suspend fun setAiEnabled(conversationId: Long, enabled: Boolean) = dao.setAiEnabled(conversationId, enabled)
+    override suspend fun setTakeover(conversationId: Long, takeover: Boolean) =
+        dao.setTakeover(conversationId, takeover, if (takeover) clock.now() else null)
+    override suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long) =
+        dao.setSendLock(conversationId, holder.name, until)
+    override suspend fun setNotificationTitle(conversationId: Long, title: String?) = dao.setNotificationTitle(conversationId, title)
+}
+
+// ---------- Events ----------
+
+@Singleton
+class EventRepositoryImpl @Inject constructor(
+    private val dao: EventDao,
+    private val clock: Clock,
+) : EventRepository {
+    override fun observeKitchenEvents(limit: Int): Flow<List<KitchenEvent>> = dao.observeKitchenEvents(limit).map { list ->
+        list.map { KitchenEvent(it.id, safeEnum(it.type, KitchenEventType.NOTE), it.orderId, it.source, it.details, it.at) }
+    }
+
+    override fun observeAutomationEvents(limit: Int): Flow<List<AutomationEvent>> = dao.observeAutomationEvents(limit).map { list ->
+        list.map { AutomationEvent(it.id, it.type, it.dedupeKey, safeEnum(it.status, AutomationEventStatus.RECEIVED), it.summary, it.orderId, it.at) }
+    }
+
+    override suspend fun logKitchenEvent(type: KitchenEventType, source: String, details: String, orderId: Long?) {
+        dao.insertKitchenEvent(KitchenEventEntity(type = type.name, orderId = orderId, source = source, details = details, at = clock.now()))
+    }
+
+    override suspend fun recordAutomationEvent(type: String, dedupeKey: String, summary: String): Long? {
+        val now = clock.now()
+        dao.deleteAutomationOlderThan(now - 90L * 86_400_000L)
+        val id = dao.insertAutomationEvent(
+            AutomationEventEntity(type = type, dedupeKey = dedupeKey, status = AutomationEventStatus.RECEIVED.name,
+                summary = summary, orderId = null, at = now),
+        )
+        return id.takeIf { it != -1L }
+    }
+
+    override suspend fun updateAutomationEvent(id: Long, status: AutomationEventStatus, summary: String, orderId: Long?) =
+        dao.updateAutomationEvent(id, status.name, summary, orderId)
 }
 
 // ---------- Audit ----------

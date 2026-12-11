@@ -88,6 +88,7 @@ class OwnerControlUseCase @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val observeHealth: ObserveIntegrationHealthUseCase,
     private val audit: AuditRepository,
+    private val events: com.sapnaskitchen.aiagent.domain.repository.EventRepository,
 ) {
     suspend fun setKitchenStatus(target: KitchenStatus): ActionResult {
         val settings = settingsRepository.settings.first()
@@ -95,6 +96,13 @@ class OwnerControlUseCase @Inject constructor(
         if (result is ActionResult.Success) {
             settingsRepository.update { it.copy(kitchenStatus = target) }
             audit.log(AuditCategory.KITCHEN, "Kitchen ${target.label.uppercase()}", "Changed by owner")
+            if (target == KitchenStatus.OPEN || target == KitchenStatus.CLOSED) {
+                events.logKitchenEvent(
+                    if (target == KitchenStatus.OPEN) com.sapnaskitchen.aiagent.domain.model.KitchenEventType.OPENED
+                    else com.sapnaskitchen.aiagent.domain.model.KitchenEventType.CLOSED,
+                    source = "OWNER", details = "Changed by owner",
+                )
+            }
         }
         return result
     }

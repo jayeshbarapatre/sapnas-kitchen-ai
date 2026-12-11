@@ -46,18 +46,18 @@ class Phase2RulesTest {
     // ---------------- Kitchen CLOSED never rejects
 
     @Test fun `closed kitchen keeps request pending even with auto-confirm`() {
-        assertEquals(OrderStatus.PENDING_APPROVAL, OrderRules.initialStatus(10_000, noApprovals, KitchenStatus.CLOSED))
-        assertEquals(OrderStatus.PENDING_APPROVAL, OrderRules.initialStatus(10_000, noApprovals, KitchenStatus.NEEDS_OWNER_SETUP))
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, OrderRules.initialStatus(10_000, noApprovals, KitchenStatus.CLOSED))
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, OrderRules.initialStatus(10_000, noApprovals, KitchenStatus.NEEDS_OWNER_SETUP))
         assertEquals(OrderStatus.CONFIRMED, OrderRules.initialStatus(10_000, noApprovals, KitchenStatus.OPEN))
     }
 
     @Test fun `order request while closed is accepted and flagged for manual review`() = runTest {
         val orders = FakeOrders()
         val settings = FakeSettingsRepository(setUp.copy(approvals = noApprovals))
-        val r = CreateManualOrderUseCase(orders, settings, FakeAudit())(request())
+        val r = createOrderUseCase(orders, settings, FakeAudit())(request())
         assertTrue(r is CreateManualOrderUseCase.Result.Created)
         val o = orders.orders.value.single()
-        assertEquals(OrderStatus.PENDING_APPROVAL, o.status)
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, o.status)
         assertTrue(o.needsManualReview)
         assertTrue(o.receivedWhileClosed)
     }
@@ -65,18 +65,18 @@ class Phase2RulesTest {
     @Test fun `reopening the kitchen does not confirm pending orders`() = runTest {
         val orders = FakeOrders()
         val settings = FakeSettingsRepository(setUp)
-        CreateManualOrderUseCase(orders, settings, FakeAudit())(request())
-        val control = OwnerControlUseCase(settings, ObserveIntegrationHealthUseCase(FakeCredentials(), settings, FakeStatusRepository()), FakeAudit())
+        createOrderUseCase(orders, settings, FakeAudit())(request())
+        val control = OwnerControlUseCase(settings, ObserveIntegrationHealthUseCase(FakeCredentials(), settings, FakeStatusRepository()), FakeAudit(), FakeEvents())
         assertEquals(ActionResult.Success, control.setKitchenStatus(KitchenStatus.OPEN))
         assertEquals(KitchenStatus.OPEN, settings.state.value.kitchenStatus)
-        assertEquals(OrderStatus.PENDING_APPROVAL, orders.orders.value.single().status)
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, orders.orders.value.single().status)
         assertEquals(ActionResult.Success, control.setKitchenStatus(KitchenStatus.CLOSED))
         assertEquals(KitchenStatus.CLOSED, settings.state.value.kitchenStatus)
     }
 
     @Test fun `manual review flag can be set and cleared`() = runTest {
         val orders = FakeOrders()
-        CreateManualOrderUseCase(orders, FakeSettingsRepository(setUp.copy(kitchenStatus = KitchenStatus.OPEN)), FakeAudit())(request())
+        createOrderUseCase(orders, FakeSettingsRepository(setUp.copy(kitchenStatus = KitchenStatus.OPEN)), FakeAudit())(request())
         val uc = SetManualReviewUseCase(orders, FakeAudit())
         uc(1, true); assertTrue(orders.orders.value.single().needsManualReview)
         assertEquals(1, orders.observeDashboardStats(0).first().manualReview)
@@ -134,7 +134,7 @@ class Phase2RulesTest {
         val settings = FakeSettingsRepository(setUp.copy(pickupLatitude = 23.0, pickupLongitude = 72.5))
         val creds = FakeCredentials(CredentialKey.PORTER_API_KEY to "pk")
         val status = FakeStatusRepository()
-        val control = OwnerControlUseCase(settings, ObserveIntegrationHealthUseCase(creds, settings, status), FakeAudit())
+        val control = OwnerControlUseCase(settings, ObserveIntegrationHealthUseCase(creds, settings, status), FakeAudit(), FakeEvents())
         assertTrue(control.setPorterAutomation(true) is ActionResult.Blocked)
         assertFalse(settings.state.value.porterAutomationEnabled)
         status.record(IntegrationType.PORTER, ConnectionTestResult(false, "401"))

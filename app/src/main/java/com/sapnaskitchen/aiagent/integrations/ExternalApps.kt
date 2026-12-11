@@ -41,6 +41,9 @@ object ExternalApps {
     fun openMaps(context: Context, address: String): Boolean =
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address))))
 
+    fun openMapsAt(context: Context, latitude: Double, longitude: Double, label: String): Boolean =
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(" + Uri.encode(label) + ")")))
+
     fun openUrl(context: Context, url: String): Boolean = start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
     fun isNotificationAccessGranted(context: Context): Boolean =

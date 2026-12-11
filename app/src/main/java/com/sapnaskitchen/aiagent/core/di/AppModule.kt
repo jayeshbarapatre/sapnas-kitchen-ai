@@ -10,6 +10,8 @@ import com.sapnaskitchen.aiagent.core.time.SystemClock
 import com.sapnaskitchen.aiagent.data.backup.BackupRepositoryImpl
 import com.sapnaskitchen.aiagent.data.repository.AuditRepositoryImpl
 import com.sapnaskitchen.aiagent.data.repository.ConversationRepositoryImpl
+import com.sapnaskitchen.aiagent.data.repository.CustomerRepositoryImpl
+import com.sapnaskitchen.aiagent.data.repository.EventRepositoryImpl
 import com.sapnaskitchen.aiagent.data.repository.MenuRepositoryImpl
 import com.sapnaskitchen.aiagent.data.repository.OrderRepositoryImpl
 import com.sapnaskitchen.aiagent.data.settings.IntegrationStatusRepositoryImpl
@@ -87,6 +89,8 @@ abstract class AppBindsModule {
     @Binds abstract fun menu(impl: MenuRepositoryImpl): MenuRepository
     @Binds abstract fun conversations(impl: ConversationRepositoryImpl): ConversationRepository
     @Binds abstract fun audit(impl: AuditRepositoryImpl): AuditRepository
+    @Binds abstract fun customers(impl: CustomerRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.CustomerRepository
+    @Binds abstract fun events(impl: EventRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.EventRepository
     @Binds abstract fun backup(impl: BackupRepositoryImpl): BackupRepository
 
     @Binds @IntoSet abstract fun openAiTester(impl: OpenAiConnectionTester): ConnectionTester

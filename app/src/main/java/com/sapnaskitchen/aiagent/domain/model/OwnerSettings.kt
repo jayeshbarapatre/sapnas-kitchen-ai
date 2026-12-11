@@ -48,6 +48,14 @@ data class OwnerSettings(
     val porterAutomationEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val healthChecksEnabled: Boolean = false,
+    /** Kitchen capacity: active confirmed orders above this go to owner approval instead of auto-confirming. Null = no limit. */
+    val maxActiveOrders: Int? = null,
+    /** Opt-in: read incoming WhatsApp notifications (requires Notification Access granted by the owner). */
+    val whatsAppCaptureEnabled: Boolean = false,
+    /** Opt-in: accept "<phone> READY" commands from the authorized operator (captured notifications). */
+    val kitchenCommandsEnabled: Boolean = false,
+    /** Name the operator appears under in WhatsApp notifications when saved as a contact. Optional. */
+    val operatorDisplayName: String = "",
 ) {
     val effectivePickupAddress: String
         get() = if (pickupSameAsBusiness) businessAddress else pickupAddress

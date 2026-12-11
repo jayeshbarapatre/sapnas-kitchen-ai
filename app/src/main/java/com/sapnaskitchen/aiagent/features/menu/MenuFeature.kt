@@ -128,10 +128,24 @@ class MenuViewModel @Inject constructor(
         audit.log(AuditCategory.MENU, if (item.isAvailable) "Marked unavailable" else "Marked available", item.name)
     }
 
+    /** Never-ordered dishes are deleted; dishes used in orders are archived so order history stays intact. */
     fun delete(item: MenuItem) = viewModelScope.launch {
-        repository.delete(item.id)
-        audit.log(AuditCategory.MENU, "Menu item deleted", item.name)
-        _messages.send("Deleted ${item.name}")
+        when (repository.deleteOrArchive(item.id)) {
+            com.sapnaskitchen.aiagent.domain.repository.MenuRemoval.DELETED -> {
+                audit.log(AuditCategory.MENU, "Menu item deleted", item.name); _messages.send("Deleted ${item.name}")
+            }
+            com.sapnaskitchen.aiagent.domain.repository.MenuRemoval.ARCHIVED -> {
+                audit.log(AuditCategory.MENU, "Menu item archived (used in orders)", item.name)
+                _messages.send("${item.name} is used in past orders, so it was archived instead of deleted")
+            }
+            com.sapnaskitchen.aiagent.domain.repository.MenuRemoval.NOT_FOUND -> _messages.send("Dish not found")
+        }
+    }
+
+    fun restore(item: MenuItem) = viewModelScope.launch {
+        repository.setArchived(item.id, false)
+        audit.log(AuditCategory.MENU, "Menu item restored from archive", item.name)
+        _messages.send("Restored ${item.name} (marked unavailable — switch it on when ready)")
     }
 }
 
@@ -171,14 +185,19 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
                                         Spacer(Modifier.padding(start = Spacing.sm))
                                         StatusPill(if (item.isVeg) "Veg" else "Non-veg", if (item.isVeg) StatusTone.Success else StatusTone.Danger)
                                     }
+                                    if (item.isArchived) StatusPill("Archived", StatusTone.Neutral)
                                     Text("${formatRupees(item.pricePaise)} · ${item.prepTimeMinutes} min · ${item.category}",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (item.description.isNotBlank()) {
                                         Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                     }
                                 }
-                                Switch(checked = item.isAvailable, onCheckedChange = { vm.toggle(item) })
-                                IconButton(onClick = { deleting = item }) { Icon(Icons.Default.Delete, "Delete ${item.name}") }
+                                if (item.isArchived) {
+                                    androidx.compose.material3.TextButton(onClick = { vm.restore(item) }) { Text("Restore") }
+                                } else {
+                                    Switch(checked = item.isAvailable, onCheckedChange = { vm.toggle(item) })
+                                    IconButton(onClick = { deleting = item }) { Icon(Icons.Default.Delete, "Remove ${item.name}") }
+                                }
                             }
                         }
                     }
@@ -192,7 +211,9 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
         }
     }
     deleting?.let { item ->
-        ConfirmDialog("Delete ${item.name}?", "Past orders keep their item names. This cannot be undone.", "Delete",
+        ConfirmDialog("Remove ${item.name}?",
+            "If this dish was never ordered it is deleted. If past orders include it, it is archived instead: hidden from new " +
+                "orders, while old orders keep their original name and price.", "Remove",
             { vm.delete(item) }, { deleting = null }, destructive = true)
     }
 }
@@ -222,7 +243,7 @@ private fun MenuEditorSheet(existing: MenuItem?, onDismiss: () -> Unit, onSave: 
         PrimaryButton("Save", {
             val (item, errs) = MenuItemValidator.build(existing?.id ?: 0, name, description, category, price, prep, veg, available)
             errors = errs
-            item?.let(onSave)
+            item?.copy(isArchived = existing?.isArchived ?: false)?.let(onSave)
         }, Modifier.fillMaxWidth())
     }
 }

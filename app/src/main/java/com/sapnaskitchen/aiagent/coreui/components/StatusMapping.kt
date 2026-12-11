@@ -32,16 +32,20 @@ fun ConnectionState.tone() = when (this) {
 }
 
 fun OrderStatus.tone() = when (this) {
-    OrderStatus.PENDING_APPROVAL -> StatusTone.Warning
-    OrderStatus.CONFIRMED, OrderStatus.PREPARING -> StatusTone.Info
-    OrderStatus.READY, OrderStatus.OUT_FOR_DELIVERY -> StatusTone.Info
+    OrderStatus.NEW, OrderStatus.COLLECTING_DETAILS -> StatusTone.Neutral
+    OrderStatus.AWAITING_CONFIRMATION, OrderStatus.PENDING_OWNER_CONFIRMATION -> StatusTone.Warning
+    OrderStatus.CONFIRMED, OrderStatus.SENT_TO_KITCHEN, OrderStatus.PREPARING -> StatusTone.Info
+    OrderStatus.READY, OrderStatus.LOCATION_VALIDATION, OrderStatus.AWAITING_BOOKING,
+    OrderStatus.BOOKING_IN_PROGRESS, OrderStatus.BOOKED, OrderStatus.PICKED_UP -> StatusTone.Info
     OrderStatus.DELIVERED -> StatusTone.Success
+    OrderStatus.NEEDS_MANUAL_REVIEW, OrderStatus.BOOKING_FAILED -> StatusTone.Warning
     OrderStatus.CANCELLED -> StatusTone.Danger
 }
 
 fun DeliveryStatus.tone() = when (this) {
     DeliveryStatus.NOT_BOOKED -> StatusTone.Neutral
-    DeliveryStatus.BOOKED, DeliveryStatus.PICKED_UP -> StatusTone.Info
+    DeliveryStatus.BOOKING_IN_PROGRESS, DeliveryStatus.BOOKED, DeliveryStatus.PICKED_UP -> StatusTone.Info
+    DeliveryStatus.FAILED -> StatusTone.Warning
     DeliveryStatus.DELIVERED -> StatusTone.Success
     DeliveryStatus.CANCELLED -> StatusTone.Danger
 }

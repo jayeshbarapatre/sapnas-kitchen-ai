@@ -150,7 +150,14 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                 OrdersScreen(onOpenOrder = { nav.navigate(Route.OrderDetail(it)) }, onNewOrder = { nav.navigate(Route.NewOrder) })
             }
             composable<Route.OrderDetail> {
-                OrderDetailScreen(onBack = back, onOpenConversation = { nav.navigate(Route.ConversationDetail(it)) })
+                OrderDetailScreen(
+                    onBack = back,
+                    onOpenConversation = { nav.navigate(Route.ConversationDetail(it)) },
+                    onEdit = { nav.navigate(Route.EditOrder(it)) },
+                )
+            }
+            composable<Route.EditOrder> {
+                NewOrderScreen(onBack = back, onCreated = { back() }, onOpenMenu = { nav.navigate(Route.Menu) })
             }
             composable<Route.NewOrder> {
                 NewOrderScreen(

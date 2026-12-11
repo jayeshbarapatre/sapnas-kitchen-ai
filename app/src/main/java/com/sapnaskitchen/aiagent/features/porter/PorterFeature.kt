@@ -49,7 +49,8 @@ import com.sapnaskitchen.aiagent.domain.usecase.ObserveIntegrationHealthUseCase
 import com.sapnaskitchen.aiagent.features.orders.BookingSheet
 import com.sapnaskitchen.aiagent.features.orders.OrderActions
 import com.sapnaskitchen.aiagent.features.orders.OrderCard
-import com.sapnaskitchen.aiagent.features.orders.advanceLabel
+import com.sapnaskitchen.aiagent.features.orders.PrimaryAction
+import com.sapnaskitchen.aiagent.features.orders.primaryStep
 import com.sapnaskitchen.aiagent.integrations.ExternalApps
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -86,8 +87,11 @@ class PorterViewModel @Inject constructor(
 
     fun advance(order: Order) = viewModelScope.launch { _messages.send(actions.advance(order)) }
 
-    fun saveBooking(orderId: Long, ref: String, driver: String, phone: String, fare: String, onDone: () -> Unit) = viewModelScope.launch {
-        when (val r = actions.recordBooking(orderId, ref, driver, phone, fare)) {
+    fun saveBooking(
+        orderId: Long, ref: String, driver: String, phone: String, fare: String,
+        payment: com.sapnaskitchen.aiagent.domain.model.DeliveryPaymentMode, onDone: () -> Unit,
+    ) = viewModelScope.launch {
+        when (val r = actions.recordBooking(orderId, ref, driver, phone, fare, payment)) {
             ActionResult.Success -> { _messages.send("Booking details saved"); onDone() }
             is ActionResult.Blocked -> _messages.send(r.message)
         }
@@ -132,7 +136,7 @@ fun PorterScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit, onOpenPorterCo
                     }
                 }
             }
-            item { SectionHeader("Ready & out for delivery · ${state.orders.size}") }
+            item { SectionHeader("Ready, booking & on the way · ${state.orders.size}") }
             if (state.orders.isEmpty()) {
                 item {
                     EmptyState(Icons.Default.LocalShipping, "No deliveries waiting",
@@ -147,11 +151,22 @@ fun PorterScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit, onOpenPorterCo
                         StatusPill(ds?.label ?: "Not booked", ds?.tone() ?: StatusTone.Neutral)
                     }
                     Spacer(Modifier.height(Spacing.sm))
+                    if (order.priorityRequested) {
+                        StatusPill("PRIORITY_REQUESTED", StatusTone.Warning)
+                        Spacer(Modifier.height(Spacing.xs))
+                    }
+                    val step = order.primaryStep()
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SecondaryButton(if (order.delivery == null) "Record booking" else "Edit booking",
-                            { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
-                        order.status.advanceLabel()?.let {
-                            PrimaryButton(it, { vm.advance(order) }, Modifier.weight(1f), icon = Icons.Default.Check)
+                        when (step?.action) {
+                            PrimaryAction.RECORD_BOOKING ->
+                                PrimaryButton(step.label, { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
+                            PrimaryAction.TRANSITION, PrimaryAction.ADVANCE_TO_DELIVERY -> {
+                                if (order.status == OrderStatus.BOOKED) {
+                                    SecondaryButton("Edit booking", { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
+                                }
+                                PrimaryButton(step.label, { vm.advance(order) }, Modifier.weight(1f), icon = Icons.Default.Check)
+                            }
+                            else -> SecondaryButton("Open order", { onOpenOrder(order.id) }, Modifier.weight(1f))
                         }
                     }
                 }) { onOpenOrder(order.id) }
@@ -159,8 +174,8 @@ fun PorterScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit, onOpenPorterCo
         }
         bookingFor?.let { id ->
             state.orders.firstOrNull { it.id == id }?.let { order ->
-                BookingSheet(order, onDismiss = { bookingFor = null }) { ref, driver, phone, fare ->
-                    vm.saveBooking(id, ref, driver, phone, fare) { bookingFor = null }
+                BookingSheet(order, onDismiss = { bookingFor = null }) { ref, driver, phone, fare, payment ->
+                    vm.saveBooking(id, ref, driver, phone, fare, payment) { bookingFor = null }
                 }
             }
         }

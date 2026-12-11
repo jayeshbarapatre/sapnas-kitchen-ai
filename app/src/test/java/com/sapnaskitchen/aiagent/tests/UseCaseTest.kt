@@ -37,10 +37,10 @@ class UseCaseTest {
 
     @Test fun `manual order is normalised and waits for approval by default`() = runTest {
         val orders = FakeOrders()
-        val result = CreateManualOrderUseCase(orders, FakeSettingsRepository(), FakeAudit())(request())
+        val result = createOrderUseCase(orders, FakeSettingsRepository(), FakeAudit())(request())
         assertTrue(result is CreateManualOrderUseCase.Result.Created)
         val order = orders.orders.value.single()
-        assertEquals(OrderStatus.PENDING_APPROVAL, order.status)
+        assertEquals(OrderStatus.PENDING_OWNER_CONFIRMATION, order.status)
         assertEquals("+919876543210", order.customerPhone)
         assertEquals(54_000L, order.totalPaise)
         assertEquals(180, order.estimatedDeliveryMinutes)
@@ -49,48 +49,60 @@ class UseCaseTest {
     @Test fun `manual order below threshold is confirmed when kitchen is open`() = runTest {
         val orders = FakeOrders()
         val settings = FakeSettingsRepository(OwnerSettings(kitchenStatus = com.sapnaskitchen.aiagent.domain.model.KitchenStatus.OPEN, approvals = ApprovalPreferences(approveEveryOrder = false, approveOrdersAboveRupees = 1000)))
-        CreateManualOrderUseCase(orders, settings, FakeAudit())(request())
+        createOrderUseCase(orders, settings, FakeAudit())(request())
         assertEquals(OrderStatus.CONFIRMED, orders.orders.value.single().status)
     }
 
     @Test fun `invalid order is rejected with reasons`() = runTest {
-        val result = CreateManualOrderUseCase(FakeOrders(), FakeSettingsRepository(), FakeAudit())(request(phone = "123").copy(items = emptyList()))
+        val result = createOrderUseCase(FakeOrders(), FakeSettingsRepository(), FakeAudit())(request(phone = "123").copy(items = emptyList()))
         assertTrue(result is CreateManualOrderUseCase.Result.Invalid)
         assertEquals(2, (result as CreateManualOrderUseCase.Result.Invalid).errors.size)
     }
 
     @Test fun `order walks the full lifecycle and delivery follows`() = runTest {
-        val orders = FakeOrders()
-        CreateManualOrderUseCase(orders, FakeSettingsRepository(), FakeAudit())(request())
-        val update = UpdateOrderStatusUseCase(orders, FakeAudit(), clock)
-        val book = RecordManualPorterBookingUseCase(orders, FakeAudit(), clock)
+        val clock = TestClock()
+        val orders = FakeOrders(clock)
+        val settings = FakeSettingsRepository(OwnerSettings(businessAddress = "12 MG Road, Ahmedabad"))
+        val audit = FakeAudit()
+        createOrderUseCase(orders, settings, audit, clock = clock)(request())
+        val lifecycle = com.sapnaskitchen.aiagent.domain.usecase.OrderLifecycle(orders, audit, clock)
+        val update = UpdateOrderStatusUseCase(lifecycle)
+        val book = RecordManualPorterBookingUseCase(orders, audit, clock, settings, lifecycle)
 
         assertTrue(book(1, "CRN1", "Ravi", "", null) is ActionResult.Blocked) // not ready yet
         listOf(OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY).forEach {
             assertEquals(ActionResult.Success, update(1, it))
         }
         assertEquals(ActionResult.Success, book(1, "CRN1", "Ravi", "9876543210", 8_000))
-        assertEquals(ActionResult.Success, update(1, OrderStatus.OUT_FOR_DELIVERY))
+        assertEquals(OrderStatus.BOOKED, orders.orders.value.single().status)
+        assertEquals("12 MG Road, Ahmedabad", orders.orders.value.single().delivery!!.pickupAddress)
+        assertEquals(ActionResult.Success, update(1, OrderStatus.PICKED_UP))
         assertEquals(ActionResult.Success, update(1, OrderStatus.DELIVERED))
         val o = orders.orders.value.single()
         assertEquals(OrderStatus.DELIVERED, o.status)
         assertEquals(com.sapnaskitchen.aiagent.domain.model.DeliveryStatus.DELIVERED, o.delivery!!.status)
+        assertTrue(o.deliveredAt != null)
         assertTrue(update(1, OrderStatus.CANCELLED) is ActionResult.Blocked)
     }
 
     @Test fun `report summarises delivered revenue only`() = runTest {
-        val orders = FakeOrders()
-        val create = CreateManualOrderUseCase(orders, FakeSettingsRepository(), FakeAudit())
-        create(request()); create(request())
-        val update = UpdateOrderStatusUseCase(orders, FakeAudit(), clock)
-        listOf(OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED).forEach { update(1, it) }
-        update(2, OrderStatus.CANCELLED)
+        val clock = TestClock()
+        val orders = FakeOrders(clock)
+        val settings = FakeSettingsRepository()
+        val create = createOrderUseCase(orders, settings, clock = clock)
+        create(request()); create(request().copy(allowPossibleDuplicate = true))
+        val lifecycle = com.sapnaskitchen.aiagent.domain.usecase.OrderLifecycle(orders, FakeAudit(), clock)
+        val update = UpdateOrderStatusUseCase(lifecycle)
+        listOf(OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.AWAITING_BOOKING).forEach { assertEquals(ActionResult.Success, update(1, it)) }
+        RecordManualPorterBookingUseCase(orders, FakeAudit(), clock, settings, lifecycle)(1, "CRN", "", "", null)
+        listOf(OrderStatus.PICKED_UP, OrderStatus.DELIVERED).forEach { assertEquals(ActionResult.Success, update(1, it)) }
+        update(2, OrderStatus.CANCELLED, "Customer changed mind")
         val s = OrderRules.summarize(ReportRange.TODAY, orders.orders.value)
         assertEquals(2, s.totalOrders)
         assertEquals(1, s.deliveredOrders)
         assertEquals(1, s.cancelledOrders)
         assertEquals(54_000L, s.revenuePaise)
-        assertEquals("Thali", s.topItems.first().name)
+        assertEquals("Gujarati Thali", s.topItems.first().name)
     }
 
     @Test fun `owner control end to end - open, AI blocked, removing key pauses AI`() = runTest {
@@ -99,7 +111,7 @@ class UseCaseTest {
         val status = FakeStatusRepository()
         val audit = FakeAudit()
         val health = ObserveIntegrationHealthUseCase(creds, settings, status)
-        val control = OwnerControlUseCase(settings, health, audit)
+        val control = OwnerControlUseCase(settings, health, audit, FakeEvents())
 
         assertEquals(ActionResult.Success, control.setKitchenStatus(KitchenStatus.OPEN))
         assertEquals(KitchenStatus.OPEN, settings.state.value.kitchenStatus)
