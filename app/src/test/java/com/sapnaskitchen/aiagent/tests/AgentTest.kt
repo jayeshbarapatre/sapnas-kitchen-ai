@@ -142,3 +142,32 @@ class AgentTest {
         assertTrue(d.session.items.isEmpty()); assertNull(d.session.customerName)
     }
 }
+
+class LocationTest {
+    private val parse = com.sapnaskitchen.aiagent.integrations.maps.LocationLinkParser::parse
+
+    @org.junit.Test fun `location links are parsed and invalid ones rejected`() {
+        assertEquals(23.0365 to 72.5611, parse("https://maps.google.com/?q=23.0365,72.5611"))
+        assertEquals(23.0365 to 72.5611, parse("https://www.google.com/maps/place/X/@23.0365,72.5611,17z"))
+        assertEquals(23.0365 to 72.5611, parse("23.0365, 72.5611"))
+        assertEquals(23.0365 to 72.5611, parse("https://www.google.com/maps/place/X/data=!3d23.0365!4d72.5611"))
+        assertNull(parse("https://maps.app.goo.gl/abcdef"))
+        assertNull(parse("99.5, 72.5"))
+    }
+
+    @org.junit.Test fun `geocoding reports google statuses honestly`() = kotlinx.coroutines.test.runTest {
+        val server = MockWebServer().apply { start() }
+        try {
+            server.enqueue(MockResponse().setBody("""{"status":"OK","results":[{"formatted_address":"Navrangpura, Ahmedabad","partial_match":true,"geometry":{"location":{"lat":23.03,"lng":72.56},"location_type":"APPROXIMATE"}}]}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"ZERO_RESULTS","results":[]}"""))
+            server.enqueue(MockResponse().setBody("""{"status":"REQUEST_DENIED","error_message":"bad key"}"""))
+            val g = com.sapnaskitchen.aiagent.integrations.maps.GeocodingClient(HttpExecutor(OkHttpClient()),
+                FakeCredentials(CredentialKey.MAPS_API_KEY to "k"), IntegrationEndpoints(googleMaps = server.url("/").toString()))
+            val a = g.geocode("x") as com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.Found
+            assertTrue(a.approximate); assertEquals(23.03, a.latitude, 1e-9)
+            assertEquals(com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.NotFound, g.geocode("x"))
+            assertTrue(g.geocode("x") is com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.Failed)
+            assertTrue(server.takeRequest().path!!.contains("region=in"))
+        } finally { server.shutdown() }
+    }
+}

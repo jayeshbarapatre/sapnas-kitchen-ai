@@ -179,6 +179,7 @@ class OrderDetailViewModel @Inject constructor(
     private val setPriority: SetPriorityRequestUseCase,
     private val confirmLocation: ConfirmDropLocationUseCase,
     private val markFailed: MarkBookingFailedUseCase,
+    private val geocoder: com.sapnaskitchen.aiagent.integrations.maps.GeocodingClient,
 ) : ViewModel() {
     private val orderId = savedStateHandle.toRoute<Route.OrderDetail>().orderId
 
@@ -225,6 +226,20 @@ class OrderDetailViewModel @Inject constructor(
         report(r, "Drop location confirmed")
         if (r == ActionResult.Success) onDone()
     }
+
+    /** Fills coordinates from Google Geocoding. The owner still checks them before confirming. */
+    fun lookupCoordinates(address: String, onFound: (Double, Double) -> Unit) = viewModelScope.launch {
+        when (val g = geocoder.geocode(address)) {
+            is com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.Found -> {
+                onFound(g.latitude, g.longitude)
+                _messages.send((if (g.approximate) "Approximate match — confirm with the customer: " else "Found: ") + g.formattedAddress)
+            }
+            com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.NotFound -> _messages.send("Google Maps could not find this address. Ask the customer for a location pin.")
+            is com.sapnaskitchen.aiagent.integrations.maps.GeocodeResult.Failed -> _messages.send(g.message)
+        }
+    }
+
+    fun say(text: String) = viewModelScope.launch { _messages.send(text) }
 
     fun setReview(flag: Boolean) = viewModelScope.launch {
         setManualReview(orderId, flag)
@@ -382,7 +397,7 @@ fun OrderDetailScreen(
                         onConfirm = { reason -> vm.bookingFailed(reason) { failedDialog = false } }, onDismiss = { failedDialog = false })
                 }
                 if (locationSheet) {
-                    LocationSheet(o, onDismiss = { locationSheet = false }) { lat, lng -> vm.confirmDrop(lat, lng) { locationSheet = false } }
+                    LocationSheet(o, onDismiss = { locationSheet = false }, onLookup = vm::lookupCoordinates, onSay = { vm.say(it) }) { lat, lng -> vm.confirmDrop(lat, lng) { locationSheet = false } }
                 }
                 if (reviewSheet) {
                     ReviewExitSheet(o, onDismiss = { reviewSheet = false }) { target -> vm.transition(target, "Resolved by owner"); reviewSheet = false }
@@ -517,13 +532,29 @@ fun BookingSheet(order: Order, onDismiss: () -> Unit, onSave: (String, String, S
 }
 
 @Composable
-private fun LocationSheet(order: Order, onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+private fun LocationSheet(
+    order: Order,
+    onDismiss: () -> Unit,
+    onLookup: (String, (Double, Double) -> Unit) -> Unit,
+    onSay: (String) -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
     var lat by rememberSaveable { mutableStateOf(order.dropLatitude?.toString().orEmpty()) }
     var lng by rememberSaveable { mutableStateOf(order.dropLongitude?.toString().orEmpty()) }
+    var link by rememberSaveable { mutableStateOf("") }
     SkBottomSheet(onDismiss = onDismiss, title = "Confirm drop location") {
         Text(order.deliveryAddress, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(Spacing.sm))
         InfoBanner("Check the address with the customer. Coordinates are optional but enable the service-radius check.", StatusTone.Info)
+        Spacer(Modifier.height(Spacing.sm))
+        SkTextField(link, { link = it }, "Paste location link or \"lat, lng\"", supporting = "e.g. a Google Maps link the customer shared on WhatsApp")
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SecondaryButton("Use link", {
+                val p = com.sapnaskitchen.aiagent.integrations.maps.LocationLinkParser.parse(link)
+                if (p != null) { lat = p.first.toString(); lng = p.second.toString() } else onSay("No coordinates found in that text.")
+            }, enabled = link.isNotBlank())
+            SecondaryButton("Find from address", { onLookup(order.deliveryAddress) { a, b -> lat = a.toString(); lng = b.toString() } })
+        }
         Spacer(Modifier.height(Spacing.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SkTextField(lat, { lat = it }, "Latitude", keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
