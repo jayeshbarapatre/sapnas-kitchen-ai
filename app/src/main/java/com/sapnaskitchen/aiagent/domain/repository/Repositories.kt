@@ -159,7 +159,12 @@ interface ConversationRepository {
     suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long)
     suspend fun setNotificationTitle(conversationId: Long, title: String?)
     suspend fun setAgentState(conversationId: Long, state: String)
+
+    /** Unsent reply drafts and chats the owner has taken over. */
+    fun observeAttention(): Flow<ChatAttention>
 }
+
+data class ChatAttention(val drafts: Int = 0, val takenOver: Int = 0)
 
 interface EventRepository {
     fun observeKitchenEvents(limit: Int = 100): Flow<List<KitchenEvent>>

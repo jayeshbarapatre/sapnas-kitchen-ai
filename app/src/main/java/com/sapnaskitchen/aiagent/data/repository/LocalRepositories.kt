@@ -524,6 +524,9 @@ class ConversationRepositoryImpl @Inject constructor(
         dao.setSendLock(conversationId, holder.name, until)
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = dao.setNotificationTitle(conversationId, title)
     override suspend fun setAgentState(conversationId: Long, state: String) = dao.setAgentState(conversationId, state)
+    override fun observeAttention() = kotlinx.coroutines.flow.combine(dao.observeDraftCount(), dao.observeTakeoverCount()) { d, t ->
+        com.sapnaskitchen.aiagent.domain.repository.ChatAttention(d, t)
+    }
 }
 
 // ---------- Events ----------

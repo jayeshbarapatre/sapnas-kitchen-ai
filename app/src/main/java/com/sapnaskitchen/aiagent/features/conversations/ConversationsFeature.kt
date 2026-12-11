@@ -198,7 +198,11 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
                 Text(c.lastMessagePreview.ifBlank { PhoneValidator.display(c.customerPhone) }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Text(formatRelative(c.lastMessageAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formatRelative(c.lastMessageAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (c.manualTakeover) com.sapnaskitchen.aiagent.coreui.components.StatusPill("You", StatusTone.Warning)
+                else if (c.unreadCount > 0) com.sapnaskitchen.aiagent.coreui.components.StatusPill("${c.unreadCount} new", StatusTone.Info)
+            }
         }
     }
 }

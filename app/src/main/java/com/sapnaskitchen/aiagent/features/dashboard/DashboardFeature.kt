@@ -171,6 +171,7 @@ data class DashboardUiState(
     val health: List<IntegrationHealth> = emptyList(),
     val stats: DashboardStats = DashboardStats(),
     val connectivity: Connectivity = Connectivity.ONLINE,
+    val chats: com.sapnaskitchen.aiagent.domain.repository.ChatAttention = com.sapnaskitchen.aiagent.domain.repository.ChatAttention(),
 ) {
     fun healthOf(type: IntegrationType) = health.firstOrNull { it.type == type }
     val aiDisplay: AiDisplayState get() = OwnerControlRules.aiDisplayState(settings, health)
@@ -183,7 +184,8 @@ data class DashboardUiState(
     /** Items that need the owner's attention (drives the notification bell). */
     val attentionCount: Int get() =
         (if (stats.pendingApproval > 0) 1 else 0) + (if (stats.manualReview > 0) 1 else 0) +
-            (if (stats.ready > 0) 1 else 0) + failingIntegrations.size + (if (!settings.setupCompleted) 1 else 0)
+            (if (stats.ready > 0) 1 else 0) + failingIntegrations.size + (if (!settings.setupCompleted) 1 else 0) +
+            (if (chats.drafts > 0) 1 else 0) + (if (chats.takenOver > 0) 1 else 0)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -195,6 +197,7 @@ class DashboardViewModel @Inject constructor(
     connectivity: ConnectivityObserver,
     private val clock: Clock,
     private val ownerControl: OwnerControlUseCase,
+    conversations: com.sapnaskitchen.aiagent.domain.repository.ConversationRepository,
 ) : ViewModel() {
 
     /** Start of the current day; re-emits after midnight so "today" stays correct while the app is open. */
@@ -210,8 +213,9 @@ class DashboardViewModel @Inject constructor(
         observeHealth(),
         dayStart.flatMapLatest { orders.observeDashboardStats(it) },
         connectivity.status,
-    ) { settings, health, stats, net ->
-        DashboardUiState(false, settings, health, stats, net)
+        conversations.observeAttention(),
+    ) { settings, health, stats, net, chats ->
+        DashboardUiState(false, settings, health, stats, net, chats)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
     private val _blocked = MutableStateFlow<ActionResult.Blocked?>(null)
@@ -658,6 +662,10 @@ private fun AlertsSheet(state: DashboardUiState, a: DashboardActions, onDismiss:
             SettingsRow("${state.stats.pendingApproval} order(s) awaiting approval", subtitle = "Nothing is confirmed without you", icon = Icons.Default.PendingActions, onClick = go(a.orders)) }
         if (state.stats.manualReview > 0) { any = true
             SettingsRow("${state.stats.manualReview} order(s) need manual review", subtitle = "e.g. received while the kitchen was closed", icon = Icons.Default.ReportProblem, onClick = go(a.orders)) }
+        if (state.chats.drafts > 0) { any = true
+            SettingsRow("${state.chats.drafts} reply draft(s) not sent", subtitle = "Review and send them from WhatsApp", icon = Icons.Default.PendingActions, onClick = go(a.conversations)) }
+        if (state.chats.takenOver > 0) { any = true
+            SettingsRow("${state.chats.takenOver} chat(s) waiting for you", subtitle = "AI handed over or you took over", icon = Icons.Default.ReportProblem, onClick = go(a.conversations)) }
         if (state.stats.ready > 0) { any = true
             SettingsRow("${state.stats.ready} order(s) ready for pickup", subtitle = "Book a Porter rider", icon = Icons.Default.LocalShipping, onClick = go(a.porter)) }
         state.failingIntegrations.forEach { h -> any = true

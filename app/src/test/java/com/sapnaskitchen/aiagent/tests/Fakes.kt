@@ -244,6 +244,10 @@ class FakeConversations(private val clock: Clock = TestClock()) : ConversationRe
         edit(conversationId) { it.copy(sendLockHolder = holder, sendLockUntil = until) }
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = edit(conversationId) { it.copy(notificationTitle = title) }
     override suspend fun setAgentState(conversationId: Long, state: String) = edit(conversationId) { it.copy(agentState = state) }
+    override fun observeAttention() = kotlinx.coroutines.flow.combine(messages, conversations) { m, c ->
+        com.sapnaskitchen.aiagent.domain.repository.ChatAttention(
+            m.count { it.direction == MessageDirection.OUTGOING && it.outgoingState == OutgoingState.DRAFT }, c.count { it.manualTakeover })
+    }
 
     private fun edit(id: Long, f: (Conversation) -> Conversation) = conversations.update { l -> l.map { if (it.id == id) f(it) else it } }
 }

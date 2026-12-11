@@ -319,6 +319,12 @@ interface ConversationDao {
     @Query("UPDATE conversations SET sendLockHolder = :holder, sendLockUntil = :until WHERE id = :id")
     suspend fun setSendLock(id: Long, holder: String, until: Long)
 
+    @Query("SELECT COUNT(*) FROM messages WHERE direction = 'OUTGOING' AND outgoingState = 'DRAFT'")
+    fun observeDraftCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM conversations WHERE manualTakeover = 1")
+    fun observeTakeoverCount(): Flow<Int>
+
     @Query("UPDATE conversations SET agentState = :state WHERE id = :id")
     suspend fun setAgentState(id: Long, state: String)
 
