@@ -1,0 +1,74 @@
+package com.sapnaskitchen.aiagent.integrations
+
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import com.sapnaskitchen.aiagent.integrations.whatsapp.WhatsAppNotificationListener
+
+/** Opens other apps for manual fallbacks. Every call reports whether something actually opened. */
+object ExternalApps {
+    const val WHATSAPP = "com.whatsapp"
+    const val WHATSAPP_BUSINESS = "com.whatsapp.w4b"
+    const val PORTER = "com.theporter.android.customerapp"
+
+    fun isInstalled(context: Context, pkg: String): Boolean =
+        context.packageManager.getLaunchIntentForPackage(pkg) != null
+
+    /** Opens the Porter app, or its Play Store page, or the Porter website as a last resort. */
+    fun openPorter(context: Context): Boolean {
+        context.packageManager.getLaunchIntentForPackage(PORTER)?.let { return start(context, it) }
+        if (start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PORTER")))) return true
+        return start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://porter.in")))
+    }
+
+    /** Opens a WhatsApp chat with [phoneE164] (owner sends manually). Prefers WhatsApp Business. */
+    fun openWhatsAppChat(context: Context, phoneE164: String, text: String? = null): Boolean {
+        val digits = phoneE164.filter { it.isDigit() }
+        val uri = Uri.parse("https://wa.me/$digits" + (text?.let { "?text=" + Uri.encode(it) } ?: ""))
+        for (pkg in listOf(WHATSAPP_BUSINESS, WHATSAPP)) {
+            if (isInstalled(context, pkg) && start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(pkg))) return true
+        }
+        return start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    fun dial(context: Context, phone: String): Boolean =
+        start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+
+    fun openMaps(context: Context, address: String): Boolean =
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address))))
+
+    fun openUrl(context: Context, url: String): Boolean = start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    fun isNotificationAccessGranted(context: Context): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    fun openNotificationAccessSettings(context: Context): Boolean {
+        val component = ComponentName(context, WhatsAppNotificationListener::class.java)
+        val detail = Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS")
+            .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", component.flattenToString())
+        return start(context, detail) || start(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    fun openAppNotificationSettings(context: Context): Boolean =
+        start(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+
+    fun openAppDetails(context: Context): Boolean =
+        start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+
+    fun openBatteryOptimizationSettings(context: Context): Boolean =
+        start(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+
+    private fun start(context: Context, intent: Intent): Boolean = try {
+        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    }
+}

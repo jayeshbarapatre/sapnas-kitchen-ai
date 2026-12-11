@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- steam -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFDF9C" android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M44,40 C41,36 47,33 44,29 M54,40 C51,36 57,33 54,29 M64,40 C61,36 67,33 64,29" />
+    <!-- lid -->
+    <path android:fillColor="#FFFFFF" android:pathData="M36,48 L72,48 A3,3 0 0 1 72,54 L36,54 A3,3 0 0 1 36,48 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M50,43 L58,43 A2,2 0 0 1 58,47 L50,47 A2,2 0 0 1 50,43 Z" />
+    <!-- pot body -->
+    <path android:fillColor="#FFFFFF" android:pathData="M38,56 L70,56 L68,72 A6,6 0 0 1 62,78 L46,78 A6,6 0 0 1 40,72 Z" />
+    <!-- handles -->
+    <path android:fillColor="#FFFFFF" android:pathData="M31,58 L38,58 L38,63 L31,63 A2.5,2.5 0 0 1 31,58 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M70,58 L77,58 A2.5,2.5 0 0 1 77,63 L70,63 Z" />
+    <!-- band -->
+    <path android:fillColor="#A8431A" android:pathData="M40.5,63 L67.5,63 L67,66 L41,66 Z" />
+</vector>

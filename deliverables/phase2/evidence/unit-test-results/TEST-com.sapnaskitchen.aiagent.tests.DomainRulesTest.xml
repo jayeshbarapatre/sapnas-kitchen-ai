@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.DomainRulesTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-11T14:19:02" hostname="PSSPLAHM-JAYESH" time="0.008">
+  <properties/>
+  <testcase name="order status transitions are strictly forward or cancel" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.002"/>
+  <testcase name="pausing ai is always allowed" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.001"/>
+  <testcase name="porter automation requires verified porter" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.003"/>
+  <testcase name="completing setup closes the kitchen and keeps automation off" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="only a stored successful test yields CONNECTED" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="setup validation requires the owner's address" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="stale success is ignored once a credential is missing" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.001"/>
+  <testcase name="kitchen cannot be opened before setup" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="every integration starts NOT_CONFIGURED" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="whatsapp needs phone number id and porter needs pickup coordinates" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="ai cannot be resumed without verified OpenAI and WhatsApp" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="configured but untested is never CONNECTED" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <testcase name="approval rules decide the initial order status" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.001"/>
+  <testcase name="first install defaults are safe" classname="com.sapnaskitchen.aiagent.tests.DomainRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

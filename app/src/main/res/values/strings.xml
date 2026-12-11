@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sapna\'s Kitchen AI Agent</string>
+    <string name="notification_listener_label">Sapna\'s Kitchen WhatsApp watcher</string>
+</resources>

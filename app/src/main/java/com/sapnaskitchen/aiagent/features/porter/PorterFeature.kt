@@ -1,0 +1,168 @@
+package com.sapnaskitchen.aiagent.features.porter
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.sapnaskitchen.aiagent.core.result.ActionResult
+import com.sapnaskitchen.aiagent.coreui.components.EmptyState
+import com.sapnaskitchen.aiagent.coreui.components.LoadingState
+import com.sapnaskitchen.aiagent.coreui.components.PrimaryButton
+import com.sapnaskitchen.aiagent.coreui.components.SecondaryButton
+import com.sapnaskitchen.aiagent.coreui.components.SectionHeader
+import com.sapnaskitchen.aiagent.coreui.components.SkCard
+import com.sapnaskitchen.aiagent.coreui.components.SkScreen
+import com.sapnaskitchen.aiagent.coreui.components.StatusPill
+import com.sapnaskitchen.aiagent.coreui.components.StatusTone
+import com.sapnaskitchen.aiagent.coreui.components.tone
+import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.domain.model.IntegrationHealth
+import com.sapnaskitchen.aiagent.domain.model.IntegrationType
+import com.sapnaskitchen.aiagent.domain.model.Order
+import com.sapnaskitchen.aiagent.domain.model.OrderStatus
+import com.sapnaskitchen.aiagent.domain.model.OwnerSettings
+import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
+import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
+import com.sapnaskitchen.aiagent.domain.usecase.ObserveIntegrationHealthUseCase
+import com.sapnaskitchen.aiagent.features.orders.BookingSheet
+import com.sapnaskitchen.aiagent.features.orders.OrderActions
+import com.sapnaskitchen.aiagent.features.orders.OrderCard
+import com.sapnaskitchen.aiagent.features.orders.advanceLabel
+import com.sapnaskitchen.aiagent.integrations.ExternalApps
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class PorterUiState(
+    val loading: Boolean = true,
+    val settings: OwnerSettings = OwnerSettings(),
+    val health: IntegrationHealth? = null,
+    val orders: List<Order> = emptyList(),
+)
+
+@HiltViewModel
+class PorterViewModel @Inject constructor(
+    repository: OrderRepository,
+    settingsRepository: SettingsRepository,
+    observeHealth: ObserveIntegrationHealthUseCase,
+    private val actions: OrderActions,
+) : ViewModel() {
+    val state = combine(
+        settingsRepository.settings,
+        observeHealth(),
+        repository.observeOrdersWithStatus(OrderStatus.deliveryQueue),
+    ) { s, h, o -> PorterUiState(false, s, h.firstOrNull { it.type == IntegrationType.PORTER }, o) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PorterUiState())
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    fun advance(order: Order) = viewModelScope.launch { _messages.send(actions.advance(order)) }
+
+    fun saveBooking(orderId: Long, ref: String, driver: String, phone: String, fare: String, onDone: () -> Unit) = viewModelScope.launch {
+        when (val r = actions.recordBooking(orderId, ref, driver, phone, fare)) {
+            ActionResult.Success -> { _messages.send("Booking details saved"); onDone() }
+            is ActionResult.Blocked -> _messages.send(r.message)
+        }
+    }
+}
+
+@Composable
+fun PorterScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit, onOpenPorterConfig: () -> Unit, vm: PorterViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var bookingFor by rememberSaveable { mutableStateOf<Long?>(null) }
+    SkScreen(title = "Porter deliveries", onBack = onBack, messages = vm.messages) { padding ->
+        if (state.loading) {
+            LoadingState(Modifier.padding(padding)); return@SkScreen
+        }
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            item {
+                SkCard {
+                    Row {
+                        Text("Porter integration", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        state.health?.let { StatusPill(it.state.label, it.state.tone()) }
+                    }
+                    Spacer(Modifier.height(Spacing.xs))
+                    Row {
+                        Text("Automation", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        StatusPill(if (state.settings.porterAutomationEnabled) "ON" else "OFF",
+                            if (state.settings.porterAutomationEnabled) StatusTone.Success else StatusTone.Neutral)
+                    }
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(
+                        "Pickup: " + state.settings.effectivePickupAddress.ifBlank { "Not set — add it in Business profile" },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PrimaryButton("Open Porter app", { ExternalApps.openPorter(context) }, Modifier.weight(1f), icon = Icons.Default.OpenInNew)
+                        SecondaryButton("Configure", onOpenPorterConfig, Modifier.weight(1f))
+                    }
+                }
+            }
+            item { SectionHeader("Ready & out for delivery · ${state.orders.size}") }
+            if (state.orders.isEmpty()) {
+                item {
+                    EmptyState(Icons.Default.LocalShipping, "No deliveries waiting",
+                        "Orders marked ready in the Kitchen appear here so you can book a Porter rider.")
+                }
+            }
+            items(state.orders, key = { it.id }) { order ->
+                OrderCard(order, trailing = {
+                    Row {
+                        Text("Porter", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        val ds = order.delivery?.status
+                        StatusPill(ds?.label ?: "Not booked", ds?.tone() ?: StatusTone.Neutral)
+                    }
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SecondaryButton(if (order.delivery == null) "Record booking" else "Edit booking",
+                            { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
+                        order.status.advanceLabel()?.let {
+                            PrimaryButton(it, { vm.advance(order) }, Modifier.weight(1f), icon = Icons.Default.Check)
+                        }
+                    }
+                }) { onOpenOrder(order.id) }
+            }
+        }
+        bookingFor?.let { id ->
+            state.orders.firstOrNull { it.id == id }?.let { order ->
+                BookingSheet(order, onDismiss = { bookingFor = null }) { ref, driver, phone, fare ->
+                    vm.saveBooking(id, ref, driver, phone, fare) { bookingFor = null }
+                }
+            }
+        }
+    }
+}

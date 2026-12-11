@@ -1,0 +1,119 @@
+package com.sapnaskitchen.aiagent.features.kitchen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SoupKitchen
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.sapnaskitchen.aiagent.core.format.formatMinutes
+import com.sapnaskitchen.aiagent.coreui.components.EmptyState
+import com.sapnaskitchen.aiagent.coreui.components.InfoBanner
+import com.sapnaskitchen.aiagent.coreui.components.LoadingState
+import com.sapnaskitchen.aiagent.coreui.components.PrimaryButton
+import com.sapnaskitchen.aiagent.coreui.components.SectionHeader
+import com.sapnaskitchen.aiagent.coreui.components.StatusPill
+import com.sapnaskitchen.aiagent.coreui.components.StatusTone
+import com.sapnaskitchen.aiagent.coreui.components.SkScreen
+import com.sapnaskitchen.aiagent.coreui.components.tone
+import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.domain.model.KitchenStatus
+import com.sapnaskitchen.aiagent.domain.model.Order
+import com.sapnaskitchen.aiagent.domain.model.OrderStatus
+import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
+import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
+import com.sapnaskitchen.aiagent.features.orders.OrderActions
+import com.sapnaskitchen.aiagent.features.orders.OrderCard
+import com.sapnaskitchen.aiagent.features.orders.advanceLabel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class KitchenUiState(
+    val loading: Boolean = true,
+    val kitchenStatus: KitchenStatus = KitchenStatus.NEEDS_OWNER_SETUP,
+    val orders: List<Order> = emptyList(),
+)
+
+@HiltViewModel
+class KitchenViewModel @Inject constructor(
+    repository: OrderRepository,
+    settingsRepository: SettingsRepository,
+    private val actions: OrderActions,
+) : ViewModel() {
+    val state = combine(settingsRepository.settings, repository.observeOrdersWithStatus(OrderStatus.kitchenQueue)) { s, orders ->
+        KitchenUiState(false, s.kitchenStatus, orders)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KitchenUiState())
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    fun advance(order: Order) = viewModelScope.launch { _messages.send(actions.advance(order)) }
+}
+
+@Composable
+fun KitchenScreen(onOpenOrder: (Long) -> Unit, vm: KitchenViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    SkScreen(
+        title = "Kitchen",
+        subtitle = "Preparation queue",
+        messages = vm.messages,
+        actions = { StatusPill(state.kitchenStatus.label.uppercase(), state.kitchenStatus.tone(), Modifier.padding(end = Spacing.lg)) },
+    ) { padding ->
+        when {
+            state.loading -> LoadingState(Modifier.padding(padding))
+            state.orders.isEmpty() -> EmptyState(
+                Icons.Default.SoupKitchen, "Kitchen queue is clear",
+                "Confirmed orders show up here to prepare. Approve pending orders from the Orders tab.",
+                Modifier.padding(padding),
+            )
+            else -> LazyColumn(
+                Modifier.padding(padding),
+                contentPadding = PaddingValues(Spacing.screen),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                if (state.kitchenStatus != KitchenStatus.OPEN) {
+                    item { InfoBanner("Kitchen is ${state.kitchenStatus.label.lowercase()}. Existing orders can still be completed.", StatusTone.Warning) }
+                }
+                OrderStatus.kitchenQueue.forEach { status ->
+                    val group = state.orders.filter { it.status == status }
+                    if (group.isNotEmpty()) {
+                        item(key = "h_$status") { SectionHeader("${status.label} · ${group.size}") }
+                        items(group, key = { it.id }) { order ->
+                            OrderCard(order, trailing = {
+                                Row {
+                                    Text(
+                                        "Promise: ${formatMinutes(order.estimatedDeliveryMinutes)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                order.status.advanceLabel()?.let {
+                                    PrimaryButton(it, { vm.advance(order) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), icon = Icons.Default.Check)
+                                }
+                            }) { onOpenOrder(order.id) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

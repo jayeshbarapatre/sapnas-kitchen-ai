@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.ValidatorsTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-11T14:19:02" hostname="PSSPLAHM-JAYESH" time="0.013">
+  <properties/>
+  <testcase name="owner form defaults match the brief" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.001"/>
+  <testcase name="owner form requires address and never invents one" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.0"/>
+  <testcase name="invalid mobile numbers are rejected" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.0"/>
+  <testcase name="applying form keeps status fields untouched" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.001"/>
+  <testcase name="delivery estimate bounds" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.003"/>
+  <testcase name="maps key with unusual prefix only warns" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.001"/>
+  <testcase name="business number in every common format normalises to E164" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.0"/>
+  <testcase name="rupee parsing and formatting" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.003"/>
+  <testcase name="phone display format" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.001"/>
+  <testcase name="coordinates must be in range and paired" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.001"/>
+  <testcase name="mask reveals only last four characters" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.0"/>
+  <testcase name="openai key validation" classname="com.sapnaskitchen.aiagent.tests.ValidatorsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
