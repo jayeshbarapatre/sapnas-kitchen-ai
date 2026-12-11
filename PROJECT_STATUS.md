@@ -1,41 +1,37 @@
 # PROJECT_STATUS — Sapna's Kitchen AI Agent
 
-This is the checkpoint file. On resume, read it first, then run `git log --oneline` and `git status`.
+Checkpoint file. On resume, read this first, then run `git log --oneline` and `git status`.
 
 ## Phase status
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Android foundation, setup, settings, credential vault, testers | ✅ Done (emulator-tested) |
-| 2 | Dashboard and owner controls, Room v2 | ✅ Done — see PHASE2_COMPLETION_REPORT.md |
-| 3 | Complete database: customers and addresses, archival, events, bookings | ✅ Core done (Room v3 + migration + tests). Customers UI: in progress |
-| 4 | Order engine with the 17-state lifecycle | ✅ Domain and UI done, tests pass |
-| 5 | AI conversation engine (OpenAI adapter + offline simulation) | ⏳ Next |
-| 6 | WhatsApp notification capture + handoff | ⏳ |
-| 7 | Conversation monitor, takeover, send lock | ⏳ (DB fields exist) |
-| 8 | Kitchen READY command | ⏳ |
-| 9 | Location and Porter (manual bookings and attempts done; Maps distance adapter pending) | 🟡 |
-| 10 | Offline and recovery (boot receiver, retries) | ⏳ |
-| 11 | Security and complete testing | ⏳ |
-| 12 | UI polish | ⏳ |
-| 13 | Final APK and docs | ⏳ |
+| 1 | Android foundation, setup, settings, credential vault, connection testers | ✅ Done |
+| 2 | Dashboard and owner controls, Room v2 | ✅ Done (PHASE2_COMPLETION_REPORT.md) |
+| 3 | Database: customers and addresses, archival, events, bookings (Room v3); Customers UI | ✅ Done |
+| 4 | Order engine, 17-state lifecycle | ✅ Done |
+| 5 | AI engine: `LanguageModel` (OpenAI strict JSON + offline simulator), `AgentBrain` rules and 4-language templates, AI test chat | ✅ Done (no real OpenAI call made; no key) |
+| 6 | WhatsApp notification capture (opt-in), manual "Customer said" entry, native handoff | ✅ Done (not run against real WhatsApp) |
+| 7 | Gated AI drafts, takeover/resume, send lock, audit | ✅ Done |
+| 8 | Operator "PHONE READY" / "ORDER READY" commands, manual READY fallback | ✅ Done |
+| 9 | Location: map-link parser, Google geocoding (owner-checked), radius rules; Porter manual booking | ✅ Done (Porter API booking intentionally not implemented) |
+| 10 | Boot/startup recovery: AI paused after reboot, uncertain bookings → review | ✅ Done (real reboot tested) |
+| 11 | Security scan tests, permission review | ✅ Done |
+| 12 | Dashboard chat alerts, chat list badges | ✅ Done |
+| 13 | Final APK + docs | ✅ Done |
 
-## Latest verified state
-- Unit tests: 80/80 pass (`gradlew testDebugUnitTest`).
-- Instrumented tests (emulator `sk_test_api35`): 5/5 pass. They cover migrations 1→2, 2→3 and the 1→3 chain, plus the dashboard stats.
-- The real emulator install upgraded v2→v3 with no data loss. Both orders, the booking and the menu item were kept, and the app launched without a crash.
+## Latest verified state (2026-12-11)
+- Unit tests: **112/112 pass**.
+- Instrumented tests: **6/6 pass** on `sk_test_api35`.
+- Final APK `deliverables/final/SapnasKitchenAiAgent-final-debug.apk`, v2.0.0 (code 3). Installed as an upgrade on the emulator and launched with no crash.
+- The Phase 1 and Phase 2 APKs are unchanged.
 
 ## Database
-- Room schema **v3** (`app/schemas/.../3.json`). Migrations: `MIGRATION_1_2` and `MIGRATION_2_3`; neither is destructive.
-- New tables: `customer_addresses`, `delivery_bookings` (replaces `deliveries`), `order_events`, `kitchen_events`, `automation_events`.
+Room **v4**. Migrations 1→2, 2→3 and 3→4 are all non-destructive (3→4 adds `conversations.agentState`).
 
-## Key decisions
-- Status names migrated: `PENDING_APPROVAL` → `PENDING_OWNER_CONFIRMATION`, `OUT_FOR_DELIVERY` → `PICKED_UP`.
-- Rows migrated from v1/v2 that were already confirmed or later get `confirmedAt = createdAt`. This is an approximation, documented in the migration.
-- Orders are priced only from the local menu. The request's own prices are ignored.
-- `CONFIRMED` requires `customerConfirmedAt`. The ETA is `confirmedAt` + 180 min.
-- Duplicate guards: a unique `requestKey`, plus "same phone + same items within 30 min" needs explicit owner override.
-- Bookings: one row per attempt. The pickup and drop are snapshotted from settings and from *this* order only.
-- The ETA wording is always "estimated / approx.". A priority request is a request only.
+## Git milestones
+769a199 Phase 2 · c1c1f50 Phase 3/4 · 4124863 Phase 5 · aa89856 Phases 6–8, 10 · 7cc37d2 Phases 9, 11 · 21ad30d Phase 12 · efc9f66 Phase 13
 
-## Exact next task
-Customers screens (list, detail, addresses), then Phase 5: the AI engine in `ai/` with an LLM adapter interface, an OpenAI adapter and an offline simulator.
+## Open items for the owner
+1. Test WhatsApp capture on the real phone: grant access, enable capture, and send a test message from another phone.
+2. Add an OpenAI key, test it, and try it in the AI test chat before resuming the AI.
+3. If a release build is wanted, provide a signing keystore (see INSTALLATION.md).
