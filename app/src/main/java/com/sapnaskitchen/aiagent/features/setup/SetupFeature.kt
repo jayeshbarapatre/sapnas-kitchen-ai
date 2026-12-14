@@ -1,5 +1,14 @@
 package com.sapnaskitchen.aiagent.features.setup
 
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -239,7 +248,7 @@ private fun StepIntro(text: String) {
 @Composable
 private fun WelcomeStep() {
     Spacer(Modifier.height(Spacing.lg))
-    IconBadge(Icons.Default.Restaurant, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, 72)
+    com.sapnaskitchen.aiagent.coreui.components.SkLogoMark(80.dp)
     Text("Welcome to Sapna's Kitchen AI Agent", style = MaterialTheme.typography.headlineMedium)
     Text(
         "Set up your kitchen in a few steps. Everything is stored only on this phone.",
@@ -307,22 +316,43 @@ class SplashViewModel @Inject constructor(settingsRepository: SettingsRepository
 fun SplashScreen(onReady: (needsSetup: Boolean) -> Unit, vm: SplashViewModel = hiltViewModel()) {
     val needsSetup by vm.needsSetup.collectAsStateWithLifecycle()
     LaunchedEffect(needsSetup) { needsSetup?.let(onReady) }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primary) {
+    val b = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0.6f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 220f), label = "logo")
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f,
+        androidx.compose.animation.core.tween(700), label = "fade")
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(b.hero)) {
+        Icon(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Drumstick, null, tint = b.heroOn.copy(alpha = 0.06f),
+            modifier = Modifier.size(420.dp).align(androidx.compose.ui.Alignment.BottomEnd)
+                .graphicsLayer { translationX = 120f; translationY = 80f; rotationZ = -18f })
         Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
         ) {
-            IconBadge(Icons.Default.Restaurant, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, 96)
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clip(RoundedCornerShape(34.dp)).background(b.heroOn.copy(alpha = 0.14f)),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                Icon(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Drumstick, null, tint = b.heroOn, modifier = Modifier.size(68.dp))
+            }
             Spacer(Modifier.height(Spacing.xl))
-            Text("Sapna's Kitchen", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimary)
-            Text("AI Agent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+            Column(Modifier.graphicsLayer { this.alpha = alpha }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text("Sapna's Kitchen", style = MaterialTheme.typography.displaySmall, color = b.heroOn)
+                Spacer(Modifier.height(Spacing.xs))
+                Text("HOMEMADE CHICKEN · AI KITCHEN", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp), color = b.heroMuted)
+            }
             Spacer(Modifier.height(Spacing.xxxl))
             LinearProgressIndicator(
-                modifier = Modifier.padding(horizontal = 96.dp).fillMaxWidth(),
-                color = MaterialTheme.colorScheme.onPrimary,
-                trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
+                modifier = Modifier.padding(horizontal = 120.dp).fillMaxWidth().clip(CircleShape),
+                color = b.heroOn,
+                trackColor = b.heroOn.copy(alpha = 0.2f),
             )
         }
+        Text("Ghar jaisa swaad, smartly served", style = MaterialTheme.typography.bodyMedium, color = b.heroMuted,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Spacing.xxl).graphicsLayer { this.alpha = alpha })
     }
 }

@@ -65,17 +65,26 @@ class ReportsViewModel @Inject constructor(observeReport: ObserveReportUseCase) 
 fun ReportsScreen(onBack: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
     val range by vm.range.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
-    SkScreen(title = "Reports", subtitle = "Calculated from orders on this phone", onBack = onBack) { padding ->
+    SkScreen(title = "Analytics", subtitle = "Calculated from orders on this phone", onBack = onBack) { padding ->
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            item { FilterChipRow(ReportRange.entries, range, { it.label }, { vm.range.value = it }) }
+            item { com.sapnaskitchen.aiagent.coreui.components.SegmentedTabs(ReportRange.entries, range, { it.label }, { vm.range.value = it }) }
             val s = summary
             when {
                 s == null -> item { LoadingState(Modifier.height(240.dp)) }
                 s.range != range -> item { LoadingState(Modifier.height(240.dp)) }
                 s.totalOrders == 0 -> item {
-                    EmptyState(Icons.Default.BarChart, "No orders in this period", "Reports fill in automatically as orders are created and delivered.")
+                    EmptyState(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Chart, "No orders in this period", "Reports fill in automatically as orders are created and delivered.")
                 }
                 else -> {
+                    item {
+                        com.sapnaskitchen.aiagent.coreui.components.HeroCard {
+                            Text("Delivered revenue", style = MaterialTheme.typography.labelMedium, color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroMuted)
+                            com.sapnaskitchen.aiagent.coreui.components.AnimatedNumber(s.revenuePaise, { formatRupees(it) }, MaterialTheme.typography.displaySmall,
+                                color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroOn)
+                            Text("${s.deliveredOrders} delivered · avg ${formatRupees(s.averageOrderValuePaise)}", style = MaterialTheme.typography.bodyMedium,
+                                color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroMuted)
+                        }
+                    }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             MetricTile("Delivered revenue", formatRupees(s.revenuePaise), Icons.Default.CurrencyRupee, Modifier.weight(1f))
@@ -98,11 +107,16 @@ fun ReportsScreen(onBack: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
                             ShareBar(s.deliveredOrders, s.cancelledOrders, s.activeOrders)
                         }
                     }
-                    item { SectionHeader("Top dishes (delivered)") }
+                    item { SectionHeader("Best sellers (delivered)") }
                     item {
                         SkCard {
                             if (s.topItems.isEmpty()) Text("No delivered orders yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            s.topItems.forEach { KeyValueRow("${it.name} × ${it.quantity}", formatRupees(it.revenuePaise)) }
+                            val maxQ = (s.topItems.maxOfOrNull { it.quantity } ?: 1).coerceAtLeast(1)
+                            s.topItems.forEachIndexed { i, it ->
+                                com.sapnaskitchen.aiagent.coreui.components.RankBar("${i + 1}. ${it.name} × ${it.quantity}", formatRupees(it.revenuePaise),
+                                    it.quantity.toFloat() / maxQ,
+                                    com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.chart[i % com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.chart.size])
+                            }
                         }
                     }
                 }

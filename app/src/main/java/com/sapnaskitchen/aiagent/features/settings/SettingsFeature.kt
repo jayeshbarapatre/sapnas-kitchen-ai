@@ -67,6 +67,8 @@ import com.sapnaskitchen.aiagent.coreui.components.StatusPill
 import com.sapnaskitchen.aiagent.coreui.components.StatusTone
 import com.sapnaskitchen.aiagent.coreui.components.tone
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
 import com.sapnaskitchen.aiagent.domain.model.AuditEntry
 import com.sapnaskitchen.aiagent.domain.model.AuditCategory
 import com.sapnaskitchen.aiagent.domain.model.OwnerSettings
@@ -106,23 +108,71 @@ fun MoreScreen(
     onAbout: () -> Unit,
     onCustomers: () -> Unit = {},
     onAiTest: () -> Unit = {},
+    onKitchen: () -> Unit = {},
+    onAiAgent: () -> Unit = {},
+    onBusinessProfile: () -> Unit = {},
+    onApiConfig: () -> Unit = {},
+    onAutomation: () -> Unit = {},
+    onPermissions: () -> Unit = {},
+    vm: SettingsViewModel = hiltViewModel(),
 ) {
-    SkScreen(title = "More") { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.screen)) {
-            SkCard(contentPadding = PaddingValues(Spacing.sm)) {
-                SettingsRow("Porter deliveries", subtitle = "Book riders and track handovers", icon = Icons.Default.LocalShipping, onClick = onPorter)
-                SettingsRow("Customers", subtitle = "Profiles, drop addresses and order history", icon = Icons.Default.People, onClick = onCustomers)
-                SettingsRow("AI test chat", subtitle = "Try the AI agent safely — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
-                SettingsRow("Menu", subtitle = "Dishes, prices and availability", icon = Icons.Default.RestaurantMenu, onClick = onMenu)
-                SettingsRow("Reports", subtitle = "Sales and order summaries", icon = Icons.Default.BarChart, onClick = onReports)
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    SkScreen(title = "Settings", subtitle = "Kitchen, business and app") { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
+            // Brand card
+            com.sapnaskitchen.aiagent.coreui.components.HeroCard {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    com.sapnaskitchen.aiagent.coreui.components.SkLogoMark(52.dp)
+                    Spacer(Modifier.padding(start = Spacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(settings?.businessName ?: "Sapna's Kitchen", style = MaterialTheme.typography.titleLarge, color = SkBrand.tokens.heroOn)
+                        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = SkBrand.tokens.heroMuted)
+                    }
+                }
+                Spacer(Modifier.height(Spacing.md))
+                Text("Business details, pickup address, delivery and approvals", style = MaterialTheme.typography.bodyMedium, color = SkBrand.tokens.heroMuted)
+                Spacer(Modifier.height(Spacing.md))
+                com.sapnaskitchen.aiagent.coreui.components.SecondaryButton("Edit business profile", onBusinessProfile, Modifier.fillMaxWidth())
             }
-            Spacer(Modifier.height(Spacing.md))
+            SectionHeader("Kitchen")
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
-                SettingsRow("Settings", subtitle = "Business, integrations, security", icon = Icons.Default.Settings, onClick = onSettings)
+                SettingsRow("Kitchen board", subtitle = "Confirmed, preparing and ready orders", icon = SkIcons.CookingPot, onClick = onKitchen)
+                SettingsRow("Menu", subtitle = "Dishes, prices and availability", icon = SkIcons.Restaurant, onClick = onMenu)
+                SettingsRow("Customers", subtitle = "Profiles, spend and order history", icon = SkIcons.Users, onClick = onCustomers)
+                SettingsRow("Analytics", subtitle = "Sales, best sellers and trends", icon = SkIcons.Chart, onClick = onReports)
+                SettingsRow("Porter deliveries", subtitle = "Book riders and track handovers", icon = SkIcons.Scooter, onClick = onPorter)
+            }
+            SectionHeader("AI & automation")
+            SkCard(contentPadding = PaddingValues(Spacing.sm)) {
+                SettingsRow("AI Agent control centre", subtitle = "Status, chats and automation activity", icon = SkIcons.Sparkle, onClick = onAiAgent)
+                SettingsRow("AI test chat", subtitle = "Try the AI agent safely — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
+                SettingsRow("WhatsApp automation", subtitle = "Message capture, READY commands, AI model", icon = SkIcons.Inbox, onClick = onAutomation)
+                SettingsRow("API configuration", subtitle = "OpenAI, Google Maps, WhatsApp, Porter", icon = Icons.Default.Key, onClick = onApiConfig)
+            }
+            SectionHeader("Appearance")
+            settings?.let { s -> SkCard { ThemePicker(s.themeMode, vm::setTheme) } }
+            SectionHeader("App")
+            SkCard(contentPadding = PaddingValues(Spacing.sm)) {
+                SettingsRow("Notifications & permissions", subtitle = "What the app can access and why", icon = SkIcons.Bell, onClick = onPermissions)
+                SettingsRow("All settings", subtitle = "Integrations, backup, security, activity log", icon = SkIcons.Gear, onClick = onSettings)
                 SettingsRow("About", subtitle = "Version and privacy", icon = Icons.Default.Info, onClick = onAbout)
             }
+            Spacer(Modifier.height(Spacing.xxxl))
         }
     }
+}
+
+@Composable
+private fun ThemePicker(mode: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        IconBadge(Icons.Default.DarkMode, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, 36)
+        Column(Modifier.padding(start = Spacing.lg).weight(1f)) {
+            Text("Theme", style = MaterialTheme.typography.titleMedium)
+            Text("Light, dark or follow the phone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Spacer(Modifier.height(Spacing.md))
+    com.sapnaskitchen.aiagent.coreui.components.SegmentedTabs(ThemeMode.entries, mode, { it.label.substringBefore(" ") }, onSelect)
 }
 
 // ------------------------------------------------------------------ Settings hub
@@ -171,20 +221,7 @@ fun SettingsScreen(
                 SettingsRow("Activity log", subtitle = "Local audit trail of owner actions", icon = Icons.Default.History, onClick = onAuditLog)
             }
             SectionHeader("Appearance")
-            SkCard {
-                Row { IconBadge(Icons.Default.DarkMode, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer, 36)
-                    Text("Theme", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Spacing.lg).weight(1f)) }
-                Spacer(Modifier.height(Spacing.md))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    ThemeMode.entries.forEachIndexed { i, mode ->
-                        SegmentedButton(
-                            selected = s.themeMode == mode,
-                            onClick = { vm.setTheme(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-                        ) { Text(mode.label.substringBefore(" ")) }
-                    }
-                }
-            }
+            SkCard { ThemePicker(s.themeMode, vm::setTheme) }
             SectionHeader("App")
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
                 SettingsRow("About", subtitle = "Version ${BuildConfig.VERSION_NAME}", icon = Icons.Default.Info, onClick = onAbout)
@@ -321,7 +358,7 @@ fun AboutScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             SkCard {
-                IconBadge(Icons.Default.RestaurantMenu, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, 56)
+                com.sapnaskitchen.aiagent.coreui.components.SkLogoMark(64.dp)
                 Spacer(Modifier.height(Spacing.md))
                 Text("Sapna's Kitchen AI Agent", style = MaterialTheme.typography.titleLarge)
                 Text("Owner app for orders, kitchen and deliveries", color = MaterialTheme.colorScheme.onSurfaceVariant)

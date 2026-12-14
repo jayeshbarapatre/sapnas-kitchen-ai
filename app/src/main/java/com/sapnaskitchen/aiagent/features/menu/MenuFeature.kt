@@ -179,6 +179,8 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
                     items(state.items, key = { it.id }) { item ->
                         SkCard(onClick = { editing = item }, contentPadding = PaddingValues(Spacing.md)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                com.sapnaskitchen.aiagent.coreui.components.DishThumb(dishIcon(item.name, item.category), size = 64.dp)
+                                Spacer(Modifier.padding(start = Spacing.md))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(item.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
@@ -196,7 +198,7 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
                                     androidx.compose.material3.TextButton(onClick = { vm.restore(item) }) { Text("Restore") }
                                 } else {
                                     Switch(checked = item.isAvailable, onCheckedChange = { vm.toggle(item) })
-                                    IconButton(onClick = { deleting = item }) { Icon(Icons.Default.Delete, "Remove ${item.name}") }
+                                    IconButton(onClick = { deleting = item }) { Icon(Icons.Default.Delete, "Remove ${item.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                         }
@@ -245,5 +247,21 @@ private fun MenuEditorSheet(existing: MenuItem?, onDismiss: () -> Unit, onSave: 
             errors = errs
             item?.copy(isArchived = existing?.isArchived ?: false)?.let(onSave)
         }, Modifier.fillMaxWidth())
+    }
+}
+
+
+/** Image placeholder: picks a dish glyph from the item's own name/category. Display only; no data is changed. */
+internal fun dishIcon(name: String, category: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val n = (name + " " + category).lowercase()
+    val i = com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+    return when {
+        "wing" in n -> i.Wings
+        "thali" in n || "combo" in n -> i.Restaurant
+        "rice" in n || "biryani" in n || "pulao" in n -> i.CookingPot
+        "gym" in n || "breast" in n || "grill" in n || "protein" in n -> i.ChickenBreast
+        "gravy" in n || "curry" in n || "masala" in n || "rassa" in n || "kolhapuri" in n -> i.CurryBowl
+        "dry" in n || "fry" in n || "leg" in n || "tandoor" in n -> i.ChickenLeg
+        else -> i.Drumstick
     }
 }

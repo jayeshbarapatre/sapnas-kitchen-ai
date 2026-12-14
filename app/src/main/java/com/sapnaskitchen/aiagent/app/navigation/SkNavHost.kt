@@ -8,20 +8,30 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.SoupKitchen
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.SoupKitchen
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.coreui.theme.Spacing
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,15 +73,45 @@ import com.sapnaskitchen.aiagent.features.settings.SettingsScreen
 import com.sapnaskitchen.aiagent.features.setup.SetupScreen
 import com.sapnaskitchen.aiagent.features.setup.SplashScreen
 
-private data class TopLevel(val route: Route, val label: String, val selected: ImageVector, val unselected: ImageVector)
+private data class TopLevel(val route: Route, val label: String, val icon: ImageVector)
 
 private val topLevel = listOf(
-    TopLevel(Route.Dashboard, "Home", Icons.Filled.Home, Icons.Outlined.Home),
-    TopLevel(Route.Orders, "Orders", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
-    TopLevel(Route.Conversations, "Chats", Icons.Filled.Chat, Icons.Outlined.Chat),
-    TopLevel(Route.Kitchen, "Kitchen", Icons.Filled.SoupKitchen, Icons.Outlined.SoupKitchen),
-    TopLevel(Route.More, "More", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz),
+    TopLevel(Route.Dashboard, "Home", SkIcons.Home),
+    TopLevel(Route.Conversations, "Inbox", SkIcons.Inbox),
+    TopLevel(Route.Orders, "Orders", SkIcons.Receipt),
+    TopLevel(Route.Porter, "Delivery", SkIcons.Scooter),
+    TopLevel(Route.More, "Settings", SkIcons.Gear),
 )
+
+/** Floating pill navigation bar with an animated indicator. */
+@Composable
+private fun SkBottomBar(destination: androidx.navigation.NavDestination?, onSelect: (Route) -> Unit) {
+    val b = SkBrand.tokens
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding()
+        .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.sm)) {
+        Row(
+            Modifier.fillMaxWidth().shadow(16.dp, RoundedCornerShape(28.dp), ambientColor = b.shadow, spotColor = b.shadow)
+                .clip(RoundedCornerShape(28.dp)).background(b.navBar).border(1.dp, b.cardBorder, RoundedCornerShape(28.dp))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        ) {
+            topLevel.forEach { t ->
+                val selected = destination?.hierarchy?.any { it.hasRoute(t.route::class) } == true
+                val bg by animateColorAsState(if (selected) b.navIndicator else Color.Transparent, label = "nav")
+                val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "navfg")
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(bg)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(t.route) })
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(t.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(2.dp))
+                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
 fun NavHostController.navigateTopLevel(route: Route) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -90,17 +130,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             AnimatedVisibility(showBottomBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                NavigationBar {
-                    topLevel.forEach { t ->
-                        val selected = destination?.hierarchy?.any { it.hasRoute(t.route::class) } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navController.navigateTopLevel(t.route) },
-                            icon = { Icon(if (selected) t.selected else t.unselected, null) },
-                            label = { Text(t.label) },
-                        )
-                    }
-                }
+                SkBottomBar(destination) { navController.navigateTopLevel(it) }
             }
         },
     ) { inner ->
@@ -135,14 +165,18 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                         newOrder = { nav.navigate(Route.NewOrder) },
                         orders = { nav.navigateTopLevel(Route.Orders) },
                         conversations = { nav.navigateTopLevel(Route.Conversations) },
-                        kitchen = { nav.navigateTopLevel(Route.Kitchen) },
-                        porter = { nav.navigate(Route.Porter) },
+                        kitchen = { nav.navigate(Route.Kitchen) },
+                        porter = { nav.navigateTopLevel(Route.Porter) },
                         menu = { nav.navigate(Route.Menu) },
                         apiConfig = { nav.navigate(Route.ApiConfiguration) },
                         businessSettings = { nav.navigate(Route.BusinessProfile) },
                         settings = { nav.navigate(Route.Settings) },
                         permissions = { nav.navigate(Route.Permissions) },
                         integration = openIntegration,
+                        openOrder = { nav.navigate(Route.OrderDetail(it)) },
+                        aiAgent = { nav.navigate(Route.AiAgent) },
+                        customers = { nav.navigate(Route.Customers) },
+                        reports = { nav.navigate(Route.Reports) },
                     ),
                 )
             }
@@ -168,8 +202,17 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
             }
             composable<Route.Conversations> { ConversationsScreen(onOpen = { nav.navigate(Route.ConversationDetail(it)) }) }
             composable<Route.ConversationDetail> { ConversationDetailScreen(onBack = back) }
-            composable<Route.Kitchen> { KitchenScreen(onOpenOrder = { nav.navigate(Route.OrderDetail(it)) }) }
+            composable<Route.Kitchen> { KitchenScreen(onBack = back, onOpenOrder = { nav.navigate(Route.OrderDetail(it)) }) }
             composable<Route.AutomationSettings> { com.sapnaskitchen.aiagent.features.settings.AutomationSettingsScreen(onBack = back) }
+            composable<Route.AiAgent> {
+                com.sapnaskitchen.aiagent.features.aiagent.AiAgentScreen(
+                    onBack = back,
+                    onInbox = { nav.navigateTopLevel(Route.Conversations) },
+                    onAutomation = { nav.navigate(Route.AutomationSettings) },
+                    onAiTest = { nav.navigate(Route.AiSimulator) },
+                    onApiConfig = { nav.navigate(Route.ApiConfiguration) },
+                )
+            }
             composable<Route.AiSimulator> { com.sapnaskitchen.aiagent.features.aisim.AiSimulatorScreen(onBack = back) }
             composable<Route.Customers> {
                 com.sapnaskitchen.aiagent.features.customers.CustomersScreen(onBack = back, onOpen = { nav.navigate(Route.CustomerDetail(it)) })
@@ -183,7 +226,13 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
             }
             composable<Route.More> {
                 MoreScreen(
-                    onPorter = { nav.navigate(Route.Porter) },
+                    onPorter = { nav.navigateTopLevel(Route.Porter) },
+                    onKitchen = { nav.navigate(Route.Kitchen) },
+                    onAiAgent = { nav.navigate(Route.AiAgent) },
+                    onBusinessProfile = { nav.navigate(Route.BusinessProfile) },
+                    onApiConfig = { nav.navigate(Route.ApiConfiguration) },
+                    onAutomation = { nav.navigate(Route.AutomationSettings) },
+                    onPermissions = { nav.navigate(Route.Permissions) },
                     onMenu = { nav.navigate(Route.Menu) },
                     onReports = { nav.navigate(Route.Reports) },
                     onSettings = { nav.navigate(Route.Settings) },
@@ -193,7 +242,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                 )
             }
             composable<Route.Porter> {
-                PorterScreen(onBack = back, onOpenOrder = { nav.navigate(Route.OrderDetail(it)) },
+                PorterScreen(onBack = null, onOpenOrder = { nav.navigate(Route.OrderDetail(it)) },
                     onOpenPorterConfig = { openIntegration(IntegrationType.PORTER) })
             }
             composable<Route.Menu> { MenuScreen(onBack = back) }

@@ -56,3 +56,29 @@ fun IntegrationType.icon(): ImageVector = when (this) {
     IntegrationType.WHATSAPP -> Icons.Default.Chat
     IntegrationType.PORTER -> Icons.Default.LocalShipping
 }
+
+/**
+ * Owner-facing grouping of the detailed workflow statuses into the seven buckets used on order cards
+ * (New, Confirmed, Preparing, Ready, Delivery pending, Delivered, Cancelled). Display only — workflow logic is untouched.
+ */
+enum class OrderStage(val label: String, val tone: StatusTone) {
+    NEW("New", StatusTone.Warning),
+    CONFIRMED("Confirmed", StatusTone.Info),
+    PREPARING("Preparing", StatusTone.Info),
+    READY("Ready", StatusTone.Success),
+    DELIVERY_PENDING("Delivery pending", StatusTone.Info),
+    DELIVERED("Delivered", StatusTone.Success),
+    CANCELLED("Cancelled", StatusTone.Danger),
+}
+
+fun OrderStatus.stage(): OrderStage = when (this) {
+    OrderStatus.NEW, OrderStatus.COLLECTING_DETAILS, OrderStatus.AWAITING_CONFIRMATION,
+    OrderStatus.PENDING_OWNER_CONFIRMATION, OrderStatus.NEEDS_MANUAL_REVIEW -> OrderStage.NEW
+    OrderStatus.CONFIRMED, OrderStatus.SENT_TO_KITCHEN -> OrderStage.CONFIRMED
+    OrderStatus.PREPARING -> OrderStage.PREPARING
+    OrderStatus.READY -> OrderStage.READY
+    OrderStatus.LOCATION_VALIDATION, OrderStatus.AWAITING_BOOKING, OrderStatus.BOOKING_IN_PROGRESS,
+    OrderStatus.BOOKED, OrderStatus.PICKED_UP, OrderStatus.BOOKING_FAILED -> OrderStage.DELIVERY_PENDING
+    OrderStatus.DELIVERED -> OrderStage.DELIVERED
+    OrderStatus.CANCELLED -> OrderStage.CANCELLED
+}

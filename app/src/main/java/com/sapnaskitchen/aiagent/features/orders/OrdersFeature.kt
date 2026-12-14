@@ -38,6 +38,21 @@ import com.sapnaskitchen.aiagent.coreui.components.SkSearchField
 import com.sapnaskitchen.aiagent.coreui.components.StatusPill
 import com.sapnaskitchen.aiagent.coreui.components.tone
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.coreui.theme.Radius
+import com.sapnaskitchen.aiagent.coreui.theme.MonoNumberStyle
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.components.Avatar
+import com.sapnaskitchen.aiagent.coreui.components.Divider
+import com.sapnaskitchen.aiagent.coreui.components.StatusTone
+import com.sapnaskitchen.aiagent.coreui.components.stage
+import com.sapnaskitchen.aiagent.domain.model.OrderSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import com.sapnaskitchen.aiagent.domain.model.Order
 import com.sapnaskitchen.aiagent.domain.model.OrderStatus
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
@@ -92,60 +107,85 @@ fun OrdersScreen(onOpenOrder: (Long) -> Unit, onNewOrder: () -> Unit, vm: Orders
     val state by vm.state.collectAsStateWithLifecycle()
     SkScreen(
         title = "Orders",
-        subtitle = if (state.loading) null else "${state.totalCount} total",
+        subtitle = if (state.loading) null else "${state.totalCount} total · ${state.orders.size} shown",
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onNewOrder, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New order") })
+            ExtendedFloatingActionButton(
+                onClick = onNewOrder, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New order") },
+                shape = RoundedCornerShape(Radius.control), containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.screen)) {
             SkSearchField(state.query, vm::onQuery, "Search name, phone, order no. or item")
+            Spacer(Modifier.height(Spacing.sm))
             FilterChipRow(OrderFilter.entries, state.filter, { it.label }, vm::onFilter)
             when {
                 state.loading -> LoadingState()
                 state.totalCount == 0 -> EmptyState(
-                    Icons.Default.ReceiptLong, "No orders yet",
-                    "Orders you add manually appear here. WhatsApp orders will appear here once WhatsApp is connected in a later phase.",
+                    SkIcons.Receipt, "No orders yet",
+                    "Orders you add manually, and orders confirmed from WhatsApp chats, appear here.",
                     actionLabel = "Add manual order", onAction = onNewOrder,
                 )
                 state.orders.isEmpty() -> EmptyState(Icons.Default.SearchOff, "Nothing matches", "Try a different search or filter.")
                 else -> LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    contentPadding = PaddingValues(top = Spacing.sm, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                    contentPadding = PaddingValues(top = Spacing.md, bottom = 112.dp),
                 ) {
-                    items(state.orders, key = { it.id }) { order -> OrderCard(order) { onOpenOrder(order.id) } }
+                    items(state.orders, key = { it.id }) { order -> OrderCard(order, modifier = Modifier.animateItem()) { onOpenOrder(order.id) } }
                 }
             }
         }
     }
 }
 
-
+/** Premium order card: number, customer, phone, items, total, address, time, stage, and an AI indicator for WhatsApp/AI orders. */
 @Composable
-fun OrderCard(order: Order, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
-    SkCard(onClick = onClick, contentPadding = PaddingValues(Spacing.lg)) {
+fun OrderCard(order: Order, trailing: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val stage = order.status.stage()
+    SkCard(modifier = modifier, onClick = onClick, contentPadding = PaddingValues(Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(order.customerName, 44.dp)
+            Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
-                Text(order.customerName, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${order.orderNumber} · ${formatRelative(order.createdAt)}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(order.customerName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("#${order.orderNumber} · ${formatRelative(order.createdAt)}",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            StatusPill(order.status.label, order.status.tone())
+            StatusPill(stage.label, stage.tone)
+        }
+        Spacer(Modifier.height(Spacing.md))
+        Text(order.items.joinToString(" · ") { "${it.quantity}× ${it.name}" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+            overflow = TextOverflow.Ellipsis)
+        if (order.deliveryAddress.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.xs))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(SkIcons.Pin, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(order.deliveryAddress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (order.needsManualReview && order.status.isActive) {
-            Spacer(Modifier.height(Spacing.xs))
-            StatusPill(if (order.receivedWhileClosed) "Received while closed · review" else "Manual review", com.sapnaskitchen.aiagent.coreui.components.StatusTone.Warning)
+            Spacer(Modifier.height(Spacing.sm))
+            StatusPill(if (order.receivedWhileClosed) "Received while closed · review" else "Manual review", StatusTone.Warning)
         }
-        Spacer(Modifier.height(Spacing.sm))
-        Text(
-            order.items.joinToString { "${it.quantity}× ${it.name}" },
-            style = MaterialTheme.typography.bodyMedium, maxLines = 2,
-        )
-        Spacer(Modifier.height(Spacing.sm))
+        Spacer(Modifier.height(Spacing.md))
+        Divider()
+        Spacer(Modifier.height(Spacing.md))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatRupees(order.totalPaise), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(order.source.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatRupees(order.totalPaise), style = MaterialTheme.typography.titleLarge.merge(MonoNumberStyle), modifier = Modifier.weight(1f))
+            if (order.source != OrderSource.MANUAL) {
+                Row(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(SkIcons.Sparkle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (order.source == OrderSource.WHATSAPP) "AI · WhatsApp" else order.source.label,
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                Text(order.customerPhone.ifBlank { "Manual" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (trailing != null) {
             Spacer(Modifier.height(Spacing.md))

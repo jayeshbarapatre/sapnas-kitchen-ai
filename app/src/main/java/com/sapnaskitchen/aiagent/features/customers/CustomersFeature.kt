@@ -1,5 +1,6 @@
 package com.sapnaskitchen.aiagent.features.customers
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -107,13 +108,15 @@ fun CustomersScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, vm: CustomersVie
             when (val s = state) {
                 LoadState.Loading, LoadState.Missing -> LoadingState()
                 is LoadState.Ready -> when {
-                    s.value.isEmpty() && query.isBlank() -> EmptyState(Icons.Default.People, "No customers yet",
+                    s.value.isEmpty() && query.isBlank() -> EmptyState(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Users, "No customers yet",
                         "Customers are saved automatically when you create an order for them.")
                     s.value.isEmpty() -> EmptyState(Icons.Default.SearchOff, "No match", "Try another name or number.")
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm), contentPadding = PaddingValues(vertical = Spacing.sm)) {
                         items(s.value, key = { it.id }) { c ->
                             SkCard(onClick = { onOpen(c.id) }, contentPadding = PaddingValues(Spacing.md)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    com.sapnaskitchen.aiagent.coreui.components.Avatar(c.name.ifBlank { "#" }, 48.dp)
+                                    Spacer(Modifier.padding(start = Spacing.md))
                                     Column(Modifier.weight(1f)) {
                                         Text(c.name.ifBlank { "Unnamed" }, style = MaterialTheme.typography.titleSmall)
                                         Text(PhoneValidator.display(c.phone), style = MaterialTheme.typography.bodySmall,
@@ -209,6 +212,18 @@ fun CustomerDetailScreen(
             is LoadState.Ready -> {
                 val c = ui!!.customer
                 LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    item {
+                        val delivered = ui.orders.filter { it.status == com.sapnaskitchen.aiagent.domain.model.OrderStatus.DELIVERED }
+                        val tk = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens
+                        com.sapnaskitchen.aiagent.coreui.components.HeroCard {
+                            Text("Total spend (delivered orders)", style = MaterialTheme.typography.labelMedium, color = tk.heroMuted)
+                            com.sapnaskitchen.aiagent.coreui.components.AnimatedNumber(delivered.sumOf { it.totalPaise }, { formatRupees(it) },
+                                MaterialTheme.typography.displaySmall, color = tk.heroOn)
+                            Text("${ui.orders.size} order${if (ui.orders.size == 1) "" else "s"} · ${delivered.size} delivered" +
+                                (ui.orders.maxOfOrNull { it.createdAt }?.let { " · last ${formatRelative(it)}" } ?: ""),
+                                style = MaterialTheme.typography.bodyMedium, color = tk.heroMuted)
+                        }
+                    }
                     item {
                         SkCard {
                             if (c.notes.isNotBlank()) { Text(c.notes, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(Spacing.sm)) }

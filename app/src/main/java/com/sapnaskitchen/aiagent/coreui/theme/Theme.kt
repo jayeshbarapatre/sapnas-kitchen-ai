@@ -10,83 +10,118 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sapnaskitchen.aiagent.R
 import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
-// Brand: warm saffron (primary), curry-leaf green (secondary), turmeric (tertiary).
+// =====================================================================================================================
+// Design tokens: Sapna's Kitchen v2 ("Chili & Cream"). Every colour in the app comes from here.
+// =====================================================================================================================
+
+/** Raw brand palette. Components never use these directly; they read the scheme / [SkBrand] below. */
+object Palette {
+    val Chili = Color(0xFFC62828)
+    val ChiliDeep = Color(0xFF8E1B1B)
+    val ChiliSoft = Color(0xFFFFE3DE)
+    val Orange = Color(0xFFE87532)
+    val OrangeSoft = Color(0xFFFFE6D3)
+    val Cream = Color(0xFFFFF8F0)
+    val CreamDeep = Color(0xFFF6EBDD)
+    val White = Color(0xFFFFFFFF)
+    val Ink = Color(0xFF241D19)
+    val InkSoft = Color(0xFF81766D)
+    val Line = Color(0xFFEFE3D6)
+    val Night = Color(0xFF171412)
+    val NightSurface = Color(0xFF24201D)
+    val NightRaised = Color(0xFF2E2925)
+    val NightLine = Color(0xFF3A332E)
+    val NightInk = Color(0xFFF7EEE6)
+    val NightInkSoft = Color(0xFFB3A79D)
+    val Success = Color(0xFF27865A)
+    val Warning = Color(0xFFE5A12C)
+    val Error = Color(0xFFD83B36)
+}
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFA8431A),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDBCD),
-    onPrimaryContainer = Color(0xFF380D00),
-    secondary = Color(0xFF2F6A55),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFB2F0D6),
-    onSecondaryContainer = Color(0xFF002117),
-    tertiary = Color(0xFF7A5A00),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDF9C),
-    onTertiaryContainer = Color(0xFF261A00),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFFFFAF7),
-    onBackground = Color(0xFF221A16),
-    surface = Color(0xFFFFFAF7),
-    onSurface = Color(0xFF221A16),
-    surfaceVariant = Color(0xFFF4DED5),
-    onSurfaceVariant = Color(0xFF53433D),
-    outline = Color(0xFF85736C),
-    outlineVariant = Color(0xFFD8C2BA),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFF1EB),
-    surfaceContainer = Color(0xFFFBEBE4),
-    surfaceContainerHigh = Color(0xFFF5E5DE),
-    surfaceContainerHighest = Color(0xFFEFE0D8),
-    inverseSurface = Color(0xFF382E2A),
-    inverseOnSurface = Color(0xFFFFEDE6),
-    inversePrimary = Color(0xFFFFB597),
+    primary = Palette.Chili,
+    onPrimary = Palette.White,
+    primaryContainer = Palette.ChiliSoft,
+    onPrimaryContainer = Color(0xFF5A0F0F),
+    secondary = Palette.Orange,
+    onSecondary = Palette.White,
+    secondaryContainer = Palette.OrangeSoft,
+    onSecondaryContainer = Color(0xFF5C2A08),
+    tertiary = Color(0xFF8A5A12),
+    onTertiary = Palette.White,
+    tertiaryContainer = Color(0xFFFCEBCB),
+    onTertiaryContainer = Color(0xFF3D2800),
+    error = Palette.Error,
+    onError = Palette.White,
+    errorContainer = Color(0xFFFFDEDA),
+    onErrorContainer = Color(0xFF6E1210),
+    background = Palette.Cream,
+    onBackground = Palette.Ink,
+    surface = Palette.Cream,
+    onSurface = Palette.Ink,
+    surfaceVariant = Palette.CreamDeep,
+    onSurfaceVariant = Palette.InkSoft,
+    outline = Color(0xFFD9CABB),
+    outlineVariant = Palette.Line,
+    surfaceContainerLowest = Palette.White,
+    surfaceContainerLow = Palette.White,
+    surfaceContainer = Color(0xFFFFFBF6),
+    surfaceContainerHigh = Color(0xFFFBF1E6),
+    surfaceContainerHighest = Palette.CreamDeep,
+    inverseSurface = Palette.Ink,
+    inverseOnSurface = Palette.Cream,
+    inversePrimary = Color(0xFFFF8A7A),
+    scrim = Color(0xFF000000),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB597),
-    onPrimary = Color(0xFF5A1B00),
-    primaryContainer = Color(0xFF842D06),
-    onPrimaryContainer = Color(0xFFFFDBCD),
-    secondary = Color(0xFF96D4BA),
-    onSecondary = Color(0xFF00382A),
-    secondaryContainer = Color(0xFF13513F),
-    onSecondaryContainer = Color(0xFFB2F0D6),
-    tertiary = Color(0xFFF0C048),
-    onTertiary = Color(0xFF402D00),
-    tertiaryContainer = Color(0xFF5C4300),
-    onTertiaryContainer = Color(0xFFFFDF9C),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
+    primary = Color(0xFFFF6B5E),
+    onPrimary = Color(0xFF3B0605),
+    primaryContainer = Color(0xFF5E1714),
+    onPrimaryContainer = Color(0xFFFFDAD4),
+    secondary = Color(0xFFFF9A5C),
+    onSecondary = Color(0xFF3F1800),
+    secondaryContainer = Color(0xFF4A2410),
+    onSecondaryContainer = Color(0xFFFFDCC7),
+    tertiary = Color(0xFFF2C15F),
+    onTertiary = Color(0xFF3D2800),
+    tertiaryContainer = Color(0xFF4A3510),
+    onTertiaryContainer = Color(0xFFFCEBCB),
+    error = Color(0xFFFF8A80),
+    onError = Color(0xFF4A0606),
+    errorContainer = Color(0xFF5C1512),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF1A120F),
-    onBackground = Color(0xFFF1DFD8),
-    surface = Color(0xFF1A120F),
-    onSurface = Color(0xFFF1DFD8),
-    surfaceVariant = Color(0xFF53433D),
-    onSurfaceVariant = Color(0xFFD8C2BA),
-    outline = Color(0xFFA08D86),
-    outlineVariant = Color(0xFF53433D),
-    surfaceContainerLowest = Color(0xFF140D0A),
-    surfaceContainerLow = Color(0xFF221A16),
-    surfaceContainer = Color(0xFF271E1A),
-    surfaceContainerHigh = Color(0xFF322824),
-    surfaceContainerHighest = Color(0xFF3D332F),
-    inverseSurface = Color(0xFFF1DFD8),
-    inverseOnSurface = Color(0xFF382E2A),
-    inversePrimary = Color(0xFFA8431A),
+    background = Palette.Night,
+    onBackground = Palette.NightInk,
+    surface = Palette.Night,
+    onSurface = Palette.NightInk,
+    surfaceVariant = Palette.NightRaised,
+    onSurfaceVariant = Palette.NightInkSoft,
+    outline = Color(0xFF51473F),
+    outlineVariant = Palette.NightLine,
+    surfaceContainerLowest = Color(0xFF110E0C),
+    surfaceContainerLow = Palette.NightSurface,
+    surfaceContainer = Color(0xFF27221F),
+    surfaceContainerHigh = Palette.NightRaised,
+    surfaceContainerHighest = Color(0xFF38312C),
+    inverseSurface = Palette.NightInk,
+    inverseOnSurface = Palette.Night,
+    inversePrimary = Palette.Chili,
+    scrim = Color(0xFF000000),
 )
 
 /** Semantic status colours that Material's scheme does not provide. */
@@ -101,50 +136,115 @@ data class StatusColors(
 )
 
 private val LightStatus = StatusColors(
-    successContainer = Color(0xFFD4F5DF), onSuccessContainer = Color(0xFF0B5129),
-    warningContainer = Color(0xFFFFEBC2), onWarningContainer = Color(0xFF6B4500),
-    dangerContainer = Color(0xFFFFDAD6), onDangerContainer = Color(0xFF8C1D18),
-    infoContainer = Color(0xFFDCE6FF), onInfoContainer = Color(0xFF1B3F86),
-    neutralContainer = Color(0xFFEFE0D8), onNeutralContainer = Color(0xFF53433D),
-    success = Color(0xFF1E8A4C), warning = Color(0xFFB7791F), danger = Color(0xFFC62828),
+    successContainer = Color(0xFFDDF3E7), onSuccessContainer = Color(0xFF145C3B),
+    warningContainer = Color(0xFFFDF0D5), onWarningContainer = Color(0xFF7A4E00),
+    dangerContainer = Color(0xFFFDE1DE), onDangerContainer = Color(0xFF9C1F1B),
+    infoContainer = Color(0xFFE4ECFA), onInfoContainer = Color(0xFF234A86),
+    neutralContainer = Color(0xFFF3EAE0), onNeutralContainer = Color(0xFF5E544C),
+    success = Palette.Success, warning = Palette.Warning, danger = Palette.Error,
 )
 
 private val DarkStatus = StatusColors(
-    successContainer = Color(0xFF14432A), onSuccessContainer = Color(0xFFA8EBC1),
-    warningContainer = Color(0xFF4D3500), onWarningContainer = Color(0xFFFFD98A),
-    dangerContainer = Color(0xFF5C1512), onDangerContainer = Color(0xFFFFB4AB),
-    infoContainer = Color(0xFF1C3463), onInfoContainer = Color(0xFFB8CCFF),
-    neutralContainer = Color(0xFF3D332F), onNeutralContainer = Color(0xFFD8C2BA),
-    success = Color(0xFF6FD69A), warning = Color(0xFFF5C25A), danger = Color(0xFFFF8A80),
+    successContainer = Color(0xFF173A2A), onSuccessContainer = Color(0xFF8FE0B5),
+    warningContainer = Color(0xFF453214), onWarningContainer = Color(0xFFF7D08A),
+    dangerContainer = Color(0xFF4D1A17), onDangerContainer = Color(0xFFFFAFA7),
+    infoContainer = Color(0xFF1D2C45), onInfoContainer = Color(0xFFB4CBF2),
+    neutralContainer = Color(0xFF332D29), onNeutralContainer = Color(0xFFCFC3B8),
+    success = Color(0xFF5ACB91), warning = Color(0xFFF2C15F), danger = Color(0xFFFF8A80),
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatus }
 
+/** Brand extras: hero gradients, card hairline and shadow tint, chart series. */
+@Immutable
+data class BrandTokens(
+    val hero: Brush,
+    val heroOn: Color,
+    val heroMuted: Color,
+    val warm: Brush,
+    val cardBorder: Color,
+    val shadow: Color,
+    val chart: List<Color>,
+    val navBar: Color,
+    val navIndicator: Color,
+    val isDark: Boolean,
+)
+
+private val LightBrand = BrandTokens(
+    hero = Brush.linearGradient(listOf(Color(0xFFB71F1F), Palette.Chili, Color(0xFFDB4A2B))),
+    heroOn = Palette.White,
+    heroMuted = Color(0xFFFFD9D2),
+    warm = Brush.linearGradient(listOf(Palette.Orange, Color(0xFFF29A4A))),
+    cardBorder = Palette.Line,
+    shadow = Color(0x332B1A10),
+    chart = listOf(Palette.Chili, Palette.Orange, Palette.Warning, Palette.Success, Color(0xFF8C6A5A)),
+    navBar = Palette.White,
+    navIndicator = Palette.ChiliSoft,
+    isDark = false,
+)
+
+private val DarkBrand = BrandTokens(
+    hero = Brush.linearGradient(listOf(Color(0xFF5E1714), Color(0xFF7A1D18), Color(0xFF8A3418))),
+    heroOn = Color(0xFFFFF3EE),
+    heroMuted = Color(0xFFE8B7AE),
+    warm = Brush.linearGradient(listOf(Color(0xFF7A3A12), Color(0xFF8C4A1C))),
+    cardBorder = Palette.NightLine,
+    shadow = Color(0x66000000),
+    chart = listOf(Color(0xFFFF6B5E), Color(0xFFFF9A5C), Color(0xFFF2C15F), Color(0xFF5ACB91), Color(0xFFC9A796)),
+    navBar = Palette.NightSurface,
+    navIndicator = Color(0xFF5E1714),
+    isDark = true,
+)
+
+val LocalBrand = staticCompositionLocalOf { LightBrand }
+
+/** Shortcut: `SkBrand.tokens.hero` etc. */
+object SkBrand {
+    val tokens: BrandTokens @Composable @ReadOnlyComposable get() = LocalBrand.current
+    val status: StatusColors @Composable @ReadOnlyComposable get() = LocalStatusColors.current
+}
+
+// ---------------------------------------------------------------- Typography (Manrope, bundled, OFL)
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun manrope(weight: Int) = Font(
+    R.font.manrope, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+)
+
+val Manrope = FontFamily(manrope(400), manrope(500), manrope(600), manrope(700), manrope(800))
+
 private val SkTypography = Typography().run {
+    fun TextStyle.m(w: FontWeight, ls: Float = 0f, lh: Int? = null) =
+        copy(fontFamily = Manrope, fontWeight = w, letterSpacing = ls.sp, lineHeight = lh?.sp ?: lineHeight)
     copy(
-        displaySmall = displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-        titleSmall = titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        labelMedium = labelMedium.copy(fontWeight = FontWeight.Medium),
-        bodyLarge = bodyLarge.copy(lineHeight = 24.sp),
-        bodyMedium = bodyMedium.copy(lineHeight = 20.sp),
+        displayLarge = displayLarge.m(FontWeight.ExtraBold, -1.5f),
+        displayMedium = displayMedium.m(FontWeight.ExtraBold, -1.2f),
+        displaySmall = displaySmall.m(FontWeight.ExtraBold, -1f),
+        headlineLarge = headlineLarge.m(FontWeight.ExtraBold, -0.8f),
+        headlineMedium = headlineMedium.m(FontWeight.ExtraBold, -0.6f),
+        headlineSmall = headlineSmall.m(FontWeight.Bold, -0.4f),
+        titleLarge = titleLarge.m(FontWeight.Bold, -0.3f),
+        titleMedium = titleMedium.m(FontWeight.Bold, -0.1f),
+        titleSmall = titleSmall.m(FontWeight.Bold),
+        bodyLarge = bodyLarge.m(FontWeight.Medium, 0f, 24),
+        bodyMedium = bodyMedium.m(FontWeight.Medium, 0f, 20),
+        bodySmall = bodySmall.m(FontWeight.Medium, 0.1f, 17),
+        labelLarge = labelLarge.m(FontWeight.Bold, 0.1f),
+        labelMedium = labelMedium.m(FontWeight.SemiBold, 0.2f),
+        labelSmall = labelSmall.m(FontWeight.SemiBold, 0.3f),
     )
 }
 
 private val SkShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Spacing scale used across the app. */
+/** Spacing scale used across the app (4-pt grid). */
 object Spacing {
     val xxs = 2.dp
     val xs = 4.dp
@@ -154,10 +254,19 @@ object Spacing {
     val xl = 20.dp
     val xxl = 24.dp
     val xxxl = 32.dp
-    val screen = 16.dp
+    val screen = 20.dp
 }
 
-val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum")
+/** Corner radii and elevation. */
+object Radius {
+    val chip = 999.dp
+    val card = 24.dp
+    val tile = 18.dp
+    val control = 16.dp
+}
+
+/** Tabular figures for money and counts. */
+val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum", fontFamily = Manrope)
 
 @Composable
 fun SkTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
@@ -166,7 +275,10 @@ fun SkTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> 
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    CompositionLocalProvider(LocalStatusColors provides if (dark) DarkStatus else LightStatus) {
+    CompositionLocalProvider(
+        LocalStatusColors provides if (dark) DarkStatus else LightStatus,
+        LocalBrand provides if (dark) DarkBrand else LightBrand,
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = SkTypography,

@@ -99,7 +99,7 @@ class PorterViewModel @Inject constructor(
 }
 
 @Composable
-fun PorterScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit, onOpenPorterConfig: () -> Unit, vm: PorterViewModel = hiltViewModel()) {
+fun PorterScreen(onBack: (() -> Unit)?, onOpenOrder: (Long) -> Unit, onOpenPorterConfig: () -> Unit, vm: PorterViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var bookingFor by rememberSaveable { mutableStateOf<Long?>(null) }

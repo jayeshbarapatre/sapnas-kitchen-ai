@@ -1,5 +1,7 @@
 package com.sapnaskitchen.aiagent.features.conversations
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,10 +149,13 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
     var showNew by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.opened.collect { showNew = false; onOpen(it) } }
     SkScreen(
-        title = "Conversations",
+        title = "Inbox",
+        subtitle = if (state.loading) null else "${state.all.size} chats · ${state.all.count { it.unreadCount > 0 }} unread",
         messages = vm.messages,
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { showNew = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Customer") })
+            ExtendedFloatingActionButton(onClick = { showNew = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Customer") },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.sapnaskitchen.aiagent.coreui.theme.Radius.control),
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.screen)) {
@@ -163,11 +168,11 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
             when {
                 state.loading -> LoadingState()
                 state.all.isEmpty() -> EmptyState(
-                    Icons.Default.Forum, "No conversations yet",
+                    com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Inbox, "No conversations yet",
                     "Threads are created from captured WhatsApp messages, from orders, or with the + Customer button.",
                 )
                 state.visible.isEmpty() -> EmptyState(Icons.Default.SearchOff, "No match", "Try another name or number.")
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm), contentPadding = PaddingValues(top = Spacing.sm, bottom = 96.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(top = Spacing.sm, bottom = 112.dp)) {
                     items(state.visible, key = { it.id }) { c -> ConversationRow(c) { onOpen(c.id) } }
                 }
             }
@@ -187,24 +192,42 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
 
 @Composable
 private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
-    SkCard(onClick = onClick, contentPadding = PaddingValues(Spacing.md)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-                Text(c.customerName.take(1).uppercase().ifBlank { "#" }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+    val name = c.customerName.ifBlank { PhoneValidator.display(c.customerPhone) }
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(com.sapnaskitchen.aiagent.coreui.theme.Radius.tile))
+            .clickable(onClick = onClick).padding(vertical = Spacing.md, horizontal = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            com.sapnaskitchen.aiagent.coreui.components.Avatar(name, 52.dp)
+            if (c.aiEnabled && !c.manualTakeover) {
+                Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp)
+                    .clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                    Icon(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Sparkle, "AI allowed", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(10.dp))
+                }
             }
-            Spacer(Modifier.width(Spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(c.customerName.ifBlank { PhoneValidator.display(c.customerPhone) }, style = MaterialTheme.typography.titleSmall)
-                Text(c.lastMessagePreview.ifBlank { PhoneValidator.display(c.customerPhone) }, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                Text(formatRelative(c.lastMessageAt), style = MaterialTheme.typography.labelSmall,
+                    color = if (c.unreadCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(formatRelative(c.lastMessageAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.lastMessagePreview.ifBlank { PhoneValidator.display(c.customerPhone) }, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
                 if (c.manualTakeover) com.sapnaskitchen.aiagent.coreui.components.StatusPill("You", StatusTone.Warning)
-                else if (c.unreadCount > 0) com.sapnaskitchen.aiagent.coreui.components.StatusPill("${c.unreadCount} new", StatusTone.Info)
+                else if (c.unreadCount > 0) Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                    Text("${c.unreadCount}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                }
             }
         }
     }
+    com.sapnaskitchen.aiagent.coreui.components.Divider(Modifier.padding(start = 68.dp))
 }
 
 // ------------------------------------------------------------------ Detail

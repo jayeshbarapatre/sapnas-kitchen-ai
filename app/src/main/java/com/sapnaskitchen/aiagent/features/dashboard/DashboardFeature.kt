@@ -104,6 +104,14 @@ import com.sapnaskitchen.aiagent.coreui.components.StatusTone
 import com.sapnaskitchen.aiagent.coreui.components.icon
 import com.sapnaskitchen.aiagent.coreui.components.toneColors
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.coreui.theme.Radius
+import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.coreui.theme.MonoNumberStyle
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.components.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.sapnaskitchen.aiagent.domain.model.AiStatus
 import com.sapnaskitchen.aiagent.domain.model.ConnectionState
 import com.sapnaskitchen.aiagent.domain.model.DashboardStats
@@ -131,6 +139,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -138,6 +147,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+
+private const val DAY_MS = 24L * 60 * 60 * 1000
 
 // ============================================================ State
 
@@ -218,6 +229,19 @@ class DashboardViewModel @Inject constructor(
         DashboardUiState(false, settings, health, stats, net, chats)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
+    /** Last orders (any status) for the "Recent orders" list. Read-only. */
+    val recent: StateFlow<List<com.sapnaskitchen.aiagent.domain.model.Order>?> = orders.observeOrders()
+        .map<List<com.sapnaskitchen.aiagent.domain.model.Order>, List<com.sapnaskitchen.aiagent.domain.model.Order>?> { it.sortedByDescending { o -> o.createdAt }.take(4) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Orders per day for the last 7 days (oldest first), counted from orders stored on this phone. */
+    val weekActivity: StateFlow<List<Int>> = dayStart.flatMapLatest { today ->
+        val from = today - 6 * DAY_MS
+        orders.observeOrdersCreatedSince(from).map { list ->
+            List(7) { d -> list.count { o -> o.createdAt >= from + d * DAY_MS && o.createdAt < from + (d + 1) * DAY_MS } }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), List(7) { 0 })
+
     private val _blocked = MutableStateFlow<ActionResult.Blocked?>(null)
     val blocked = _blocked.asStateFlow()
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -254,12 +278,18 @@ class DashboardActions(
     val settings: () -> Unit,
     val permissions: () -> Unit,
     val integration: (IntegrationType) -> Unit,
+    val openOrder: (Long) -> Unit = {},
+    val aiAgent: () -> Unit = {},
+    val customers: () -> Unit = {},
+    val reports: () -> Unit = {},
 )
 
 @Composable
 fun DashboardScreen(actions: DashboardActions, vm: DashboardViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val blocked by vm.blocked.collectAsStateWithLifecycle()
+    val recent by vm.recent.collectAsStateWithLifecycle()
+    val week by vm.weekActivity.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     var showAlerts by rememberSaveable { mutableStateOf(false) }
@@ -270,9 +300,7 @@ fun DashboardScreen(actions: DashboardActions, vm: DashboardViewModel = hiltView
             contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item(key = "header") {
-                DashboardHeader(state, onAlerts = { showAlerts = true }, onSettings = actions.settings)
-            }
+            item(key = "header") { DashboardHeader(state, onAlerts = { showAlerts = true }, onSettings = actions.settings) }
             if (!state.loading && !state.settings.setupCompleted) {
                 item(key = "setup") {
                     InfoBanner("Finish the owner setup to open the kitchen.", StatusTone.Warning,
@@ -280,23 +308,33 @@ fun DashboardScreen(actions: DashboardActions, vm: DashboardViewModel = hiltView
                 }
             }
             item(key = "kitchen") {
-                KitchenStatusCard(state.settings.kitchenStatus, state.stats.pendingApproval,
-                    onOpen = { vm.setKitchen(KitchenStatus.OPEN) }, onClose = { vm.setKitchen(KitchenStatus.CLOSED) },
+                if (state.loading) Skeleton(Modifier.fillMaxWidth().height(260.dp), RoundedCornerShape(28.dp))
+                else KitchenHero(state, onOpen = { vm.setKitchen(KitchenStatus.OPEN) }, onClose = { vm.setKitchen(KitchenStatus.CLOSED) },
                     onSetup = actions.openSetup)
             }
+            item(key = "chips") { StatusStrip(state, actions) }
+
+            item(key = "today") { SectionHeader("Today") { TextButton(onClick = actions.reports) { Text("Analytics") } } }
+            item(key = "kpis") {
+                if (state.loading) KpiSkeleton()
+                else if (state.stats.isEmpty) EmptyTodayCard(actions.newOrder, actions.menu)
+                else KpiGrid(state.stats, actions)
+            }
+            item(key = "pipeline") { if (!state.loading && !state.stats.isEmpty) PipelineCard(state.stats, actions) }
+
+            item(key = "chart") { ActivityCard(week) }
+
+            item(key = "recent-h") { SectionHeader("Recent orders") { TextButton(onClick = actions.orders) { Text("See all") } } }
+            item(key = "recent") { RecentOrders(recent, actions) }
+
+            item(key = "controls-h") { SectionHeader("Controls") }
             item(key = "ai") {
                 AiStatusCard(state.aiDisplay, onPause = { vm.setAi(AiStatus.PAUSED) }, onResume = { vm.setAi(AiStatus.ACTIVE) },
-                    onConfigure = actions.apiConfig)
+                    onConfigure = actions.apiConfig, onOpen = actions.aiAgent)
             }
             item(key = "porter") {
                 PorterStatusCard(state.settings.porterAutomationEnabled, state.porterDisplay,
                     onToggle = { vm.setPorterAutomation(it) }, onOpenPorter = actions.porter)
-            }
-
-            item(key = "today") { SectionHeader("Today's business") }
-            item(key = "stats") {
-                if (!state.loading && state.stats.isEmpty) EmptyTodayCard(actions.newOrder, actions.menu)
-                else StatsGrid(state.stats, actions)
             }
 
             item(key = "health-h") { SectionHeader("Integration health") { TextButton(onClick = actions.apiConfig) { Text("Manage") } } }
@@ -310,10 +348,12 @@ fun DashboardScreen(actions: DashboardActions, vm: DashboardViewModel = hiltView
     blocked?.let { b ->
         AlertDialog(
             onDismissRequest = vm::dismissBlocked,
-            icon = { Icon(Icons.Default.ReportProblem, null) },
+            icon = { Icon(Icons.Default.ReportProblem, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Not available yet") },
             text = { Text(b.reasons.joinToString("\n") { "• $it" }) },
             confirmButton = { TextButton(onClick = vm::dismissBlocked) { Text("OK") } },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         )
     }
     if (showAlerts) AlertsSheet(state, actions, onDismiss = { showAlerts = false })
@@ -334,23 +374,24 @@ private fun DashboardHeader(state: DashboardUiState, onAlerts: () -> Unit, onSet
     OnResume { notifTick++ }
     val notificationsAllowed = remember(notifTick) { Notifications.canPost(context) }
     val attention = state.attentionCount + if (notificationsAllowed) 0 else 1
+    val hour = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY) }
+    val greeting = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
     Column(Modifier.padding(top = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LogoPlaceholder()
+            SkLogoMark(48.dp)
             Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
+                Text(greeting, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(state.settings.businessName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("AI Agent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onAlerts) {
-                BadgedBox(badge = { if (attention > 0) Badge { Text(attention.toString()) } }) {
-                    Icon(if (attention > 0) Icons.Default.Notifications else Icons.Default.NotificationsNone, "Alerts ($attention)")
-                }
+            BadgedBox(badge = { if (attention > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(attention.toString()) } }) {
+                RoundIconButton(if (attention > 0) Icons.Default.Notifications else Icons.Default.NotificationsNone, "Alerts ($attention)", onAlerts)
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings") }
+            Spacer(Modifier.width(Spacing.sm))
+            RoundIconButton(SkIcons.Gear, "Settings", onSettings)
         }
-        Spacer(Modifier.height(Spacing.sm))
+        Spacer(Modifier.height(Spacing.md))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 SimpleDateFormat("EEEE, d MMMM · h:mm a", Locale("en", "IN")).format(Date(now)),
@@ -363,18 +404,6 @@ private fun DashboardHeader(state: DashboardUiState, onAlerts: () -> Unit, onSet
 }
 
 @Composable
-private fun LogoPlaceholder() {
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).background(
-            Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("SK", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
 private fun ConnectivityChip(c: Connectivity) {
     val (tone, icon) = when (c) {
         Connectivity.ONLINE -> StatusTone.Success to Icons.Default.Cloud
@@ -383,7 +412,7 @@ private fun ConnectivityChip(c: Connectivity) {
     }
     val (bg, fg) = toneColors(tone)
     Row(
-        Modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(14.dp))
@@ -392,53 +421,58 @@ private fun ConnectivityChip(c: Connectivity) {
     }
 }
 
-// ============================================================ Control cards
+// ============================================================ Kitchen hero
 
 @Composable
-private fun KitchenStatusCard(status: KitchenStatus, pending: Int, onOpen: () -> Unit, onClose: () -> Unit, onSetup: () -> Unit) {
+private fun KitchenHero(state: DashboardUiState, onOpen: () -> Unit, onClose: () -> Unit, onSetup: () -> Unit) {
+    val status = state.settings.kitchenStatus
+    val pending = state.stats.pendingApproval
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var confirmOpen by rememberSaveable { mutableStateOf(false) }
-    val container by animateColorAsState(
-        when (status) {
-            KitchenStatus.OPEN -> MaterialTheme.colorScheme.secondaryContainer
-            KitchenStatus.CLOSED -> MaterialTheme.colorScheme.surfaceContainerHigh
-            KitchenStatus.NEEDS_OWNER_SETUP -> MaterialTheme.colorScheme.tertiaryContainer
-        }, tween(400), label = "kitchenColor",
-    )
-    SkCard(containerColor = container, contentPadding = PaddingValues(Spacing.xl)) {
+    val b = SkBrand.tokens
+    val brush = if (status == KitchenStatus.OPEN) b.hero else b.warm
+    HeroCard(brush = brush) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Default.Restaurant, MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.primary, 52)
-            Spacer(Modifier.width(Spacing.lg))
-            Column(Modifier.weight(1f)) {
-                Text("KITCHEN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedContent(status, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) }, label = "kitchenStatus") { s ->
-                    Text(
-                        when (s) { KitchenStatus.OPEN -> "OPEN"; KitchenStatus.CLOSED -> "CLOSED"; KitchenStatus.NEEDS_OWNER_SETUP -> "NEEDS OWNER SETUP" },
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                }
+            Row(Modifier.clip(CircleShape).background(b.heroOn.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (status == KitchenStatus.OPEN) b.heroOn else b.heroMuted))
+                Spacer(Modifier.width(6.dp))
+                Text("KITCHEN", style = MaterialTheme.typography.labelMedium, color = b.heroOn)
             }
         }
         Spacer(Modifier.height(Spacing.md))
+        AnimatedContent(status, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) }, label = "kitchenStatus") { s ->
+            Text(
+                when (s) { KitchenStatus.OPEN -> "OPEN"; KitchenStatus.CLOSED -> "CLOSED"; KitchenStatus.NEEDS_OWNER_SETUP -> "NEEDS OWNER SETUP" },
+                style = MaterialTheme.typography.displaySmall, color = b.heroOn,
+            )
+        }
         Text(
             when (status) {
                 KitchenStatus.OPEN -> "Accepting orders. Every order still follows your approval rules."
                 KitchenStatus.CLOSED -> "Enquiries and order requests are still collected and wait for your confirmation."
                 KitchenStatus.NEEDS_OWNER_SETUP -> "Add your business address and pickup details to start."
             },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium, color = b.heroMuted,
         )
-        if (pending > 0 && status != KitchenStatus.NEEDS_OWNER_SETUP) {
-            Spacer(Modifier.height(Spacing.sm))
-            StatusPill("$pending awaiting your approval", StatusTone.Warning)
+        Spacer(Modifier.height(Spacing.lg))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("Delivered revenue today", style = MaterialTheme.typography.labelMedium, color = b.heroMuted)
+                AnimatedNumber(state.stats.revenueTodayPaise, { formatRupees(it) }, MaterialTheme.typography.headlineMedium, color = b.heroOn)
+            }
+            if (pending > 0 && status != KitchenStatus.NEEDS_OWNER_SETUP) {
+                Text("$pending awaiting your approval", style = MaterialTheme.typography.labelMedium, color = b.heroOn,
+                    modifier = Modifier.clip(CircleShape).background(b.heroOn.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 6.dp))
+            }
         }
         Spacer(Modifier.height(Spacing.lg))
         if (status == KitchenStatus.NEEDS_OWNER_SETUP) {
-            PrimaryButton("Complete setup", onSetup, Modifier.fillMaxWidth())
+            HeroButton("Complete setup", onSetup, Modifier.fillMaxWidth(), filled = true)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PrimaryButton("Open Kitchen", { confirmOpen = true }, Modifier.weight(1f), enabled = status != KitchenStatus.OPEN)
-                SecondaryButton("Close Kitchen", { confirmClose = true }, Modifier.weight(1f), enabled = status != KitchenStatus.CLOSED, destructive = true)
+                HeroButton("Open Kitchen", { confirmOpen = true }, Modifier.weight(1f), enabled = status != KitchenStatus.OPEN, filled = true)
+                HeroButton("Close Kitchen", { confirmClose = true }, Modifier.weight(1f), enabled = status != KitchenStatus.CLOSED, filled = false)
             }
         }
     }
@@ -453,17 +487,225 @@ private fun KitchenStatusCard(status: KitchenStatus, pending: Int, onOpen: () ->
 }
 
 @Composable
-private fun AiStatusCard(display: AiDisplayState, onPause: () -> Unit, onResume: () -> Unit, onConfigure: () -> Unit) {
+private fun HeroButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, filled: Boolean) {
+    val b = SkBrand.tokens
+    val shape = RoundedCornerShape(Radius.control)
+    Box(
+        modifier.heightIn(min = 52.dp).clip(shape)
+            .background(if (filled && enabled) b.heroOn else b.heroOn.copy(alpha = if (enabled) 0f else 0.12f))
+            .border(1.5.dp, b.heroOn.copy(alpha = if (enabled) 0.7f else 0.0f), shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge,
+            color = if (filled && enabled) MaterialTheme.colorScheme.primary else b.heroOn.copy(alpha = if (enabled) 1f else 0.55f))
+    }
+}
+
+// ============================================================ Status strip
+
+@Composable
+private fun StatusStrip(state: DashboardUiState, a: DashboardActions) {
+    val ai = state.aiDisplay
+    val wa = state.healthOf(IntegrationType.WHATSAPP)?.display() ?: HealthDisplay.NOT_CONFIGURED
+    val chips = listOf(
+        Quad("AI agent", ai.label.lowercase().replaceFirstChar { it.uppercase() }, when (ai) { AiDisplayState.ACTIVE -> StatusTone.Success; AiDisplayState.PAUSED -> StatusTone.Warning; else -> StatusTone.Neutral },
+            SkIcons.Sparkle, a.aiAgent),
+        Quad("WhatsApp", wa.label, wa.tone, SkIcons.Inbox, a.conversations),
+        Quad("Kitchen", state.settings.kitchenStatus.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() },
+            state.settings.kitchenStatus.tone(), SkIcons.CookingPot, a.kitchen),
+        Quad("Porter", if (state.settings.porterAutomationEnabled) "Automation on" else "Manual", state.porterDisplay.tone, SkIcons.Scooter, a.porter),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        chips.chunked(2).forEach { col ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                col.forEach { c ->
+                    SkCard(onClick = c.onClick, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(c.icon, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), 34)
+                            Spacer(Modifier.width(Spacing.sm))
+                            Column(Modifier.weight(1f)) {
+                                Text(c.title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    StatusDot(c.tone, 7.dp)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(c.value, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class Quad(val title: String, val value: String, val tone: StatusTone, val icon: ImageVector, val onClick: () -> Unit)
+
+// ============================================================ KPIs
+
+@Composable
+private fun KpiGrid(stats: DashboardStats, a: DashboardActions) {
+    val n: (Long) -> String = { it.toString() }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            KpiCard("Orders today", stats.ordersToday.toLong(), n, SkIcons.Receipt, Modifier.weight(1f), onClick = a.orders)
+            KpiCard("Pending approval", stats.pendingApproval.toLong(), n, Icons.Default.PendingActions, Modifier.weight(1f),
+                accent = if (stats.pendingApproval > 0) SkBrand.status.onWarningContainer else MaterialTheme.colorScheme.primary,
+                caption = if (stats.pendingApproval > 0) "Needs you" else null, onClick = a.orders)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            KpiCard("Delivered today", stats.deliveredToday.toLong(), n, Icons.Default.TaskAlt, Modifier.weight(1f),
+                accent = SkBrand.status.onSuccessContainer, onClick = a.orders)
+            KpiCard("Active orders", stats.activeOrders.toLong(), n, SkIcons.CookingPot, Modifier.weight(1f),
+                accent = MaterialTheme.colorScheme.secondary, onClick = a.kitchen)
+        }
+    }
+}
+
+@Composable
+private fun KpiSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        repeat(2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Skeleton(Modifier.weight(1f).height(132.dp), RoundedCornerShape(Radius.card))
+                Skeleton(Modifier.weight(1f).height(132.dp), RoundedCornerShape(Radius.card))
+            }
+        }
+    }
+}
+
+private data class StatTile(val label: String, val value: Int, val icon: ImageVector, val highlight: Boolean, val onClick: () -> Unit)
+
+/** Every workflow counter, compact. Nothing from the previous dashboard is dropped. */
+@Composable
+private fun PipelineCard(stats: DashboardStats, actions: DashboardActions) {
+    val tiles = listOf(
+        StatTile("Enquiries", stats.enquiries, Icons.Default.Forum, false, actions.conversations),
+        StatTile("Confirmed", stats.confirmed, Icons.Default.ThumbUp, false, actions.kitchen),
+        StatTile("Preparing", stats.preparing, Icons.Default.OutdoorGrill, false, actions.kitchen),
+        StatTile("Ready", stats.ready, Icons.Default.HourglassTop, stats.ready > 0, actions.porter),
+        StatTile("Porter bookings", stats.porterBookings, Icons.Default.LocalShipping, false, actions.porter),
+        StatTile("Manual review", stats.manualReview, Icons.Default.ReportProblem, stats.manualReview > 0, actions.orders),
+    )
+    SkCard(contentPadding = PaddingValues(Spacing.md)) {
+        Text("Order pipeline", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm))
+        tiles.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                row.forEach { t ->
+                    val (bg, fg) = if (t.highlight) toneColors(StatusTone.Warning) else Color.Transparent to MaterialTheme.colorScheme.onSurface
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(Radius.tile)).background(bg).clickable(onClick = t.onClick)
+                            .padding(Spacing.sm),
+                    ) {
+                        Icon(t.icon, null, tint = if (t.highlight) fg else MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.height(Spacing.xs))
+                        AnimatedContent(t.value, label = t.label) { Text(it.toString(), style = MaterialTheme.typography.titleLarge.merge(MonoNumberStyle), color = fg) }
+                        Text(t.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        Text("Counts come from orders and chats stored on this phone. Confirmed, preparing, ready and manual review show all open orders; the rest are today only.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(Spacing.sm))
+    }
+}
+
+@Composable
+private fun ActivityCard(week: List<Int>) {
+    val labels = remember {
+        val f = SimpleDateFormat("EEE", Locale("en", "IN"))
+        List(7) { i -> f.format(Date(System.currentTimeMillis() - (6 - i) * DAY_MS)).take(2) }
+    }
+    SkCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Order activity", style = MaterialTheme.typography.titleSmall)
+                Text("Last 7 days · orders created", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            AnimatedNumber(week.sum().toLong(), { it.toString() }, MaterialTheme.typography.headlineSmall)
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        if (week.all { it == 0 }) {
+            Text("No orders in the last 7 days yet. The chart fills in from real orders.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(Spacing.sm))
+        }
+        BarChart(week.map { it.toFloat() }, labels, height = 110.dp)
+    }
+}
+
+@Composable
+private fun RecentOrders(recent: List<com.sapnaskitchen.aiagent.domain.model.Order>?, a: DashboardActions) {
+    when {
+        recent == null -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { repeat(2) { Skeleton(Modifier.fillMaxWidth().height(72.dp), RoundedCornerShape(Radius.card)) } }
+        recent.isEmpty() -> SkCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(SkIcons.Receipt, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, 40)
+                Spacer(Modifier.width(Spacing.md))
+                Text("No orders yet. New orders will show here.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+        }
+        else -> SkCard(contentPadding = PaddingValues(Spacing.sm)) {
+            recent.forEachIndexed { i, o ->
+                val st = o.status.stage()
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.tile)).clickable { a.openOrder(o.id) }.padding(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(o.customerName, 40.dp)
+                    Spacer(Modifier.width(Spacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(o.customerName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("#${o.orderNumber} · ${st.label}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    Text(formatRupees(o.totalPaise), style = MaterialTheme.typography.titleSmall.merge(MonoNumberStyle))
+                }
+                if (i < recent.lastIndex) com.sapnaskitchen.aiagent.coreui.components.Divider(Modifier.padding(horizontal = Spacing.sm))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyTodayCard(onNewOrder: () -> Unit, onMenu: () -> Unit) {
+    SkCard(contentPadding = PaddingValues(Spacing.xl)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            DishThumb(SkIcons.CurryBowl, size = 72.dp)
+            Spacer(Modifier.height(Spacing.md))
+            Text("No orders yet today", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                "Statistics fill in as orders and enquiries arrive. Take a phone order manually, or set up your menu first.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(Spacing.lg))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SecondaryButton("Menu", onMenu, Modifier.weight(1f), icon = SkIcons.Restaurant)
+                PrimaryButton("Add order", onNewOrder, Modifier.weight(1f), icon = Icons.Default.AddShoppingCart)
+            }
+        }
+    }
+}
+
+// ============================================================ Control cards
+
+@Composable
+private fun AiStatusCard(display: AiDisplayState, onPause: () -> Unit, onResume: () -> Unit, onConfigure: () -> Unit, onOpen: () -> Unit) {
     val tone = when (display) {
         AiDisplayState.ACTIVE -> StatusTone.Success
         AiDisplayState.PAUSED -> StatusTone.Warning
         AiDisplayState.NOT_CONFIGURED -> StatusTone.Neutral
     }
-    SkCard {
+    SkCard(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Default.SmartToy, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+            IconBadge(SkIcons.Sparkle, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
             Spacer(Modifier.width(Spacing.md))
-            Text("AI agent", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("AI agent", style = MaterialTheme.typography.titleMedium)
+                Text("Open control centre", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             AnimatedContent(display, label = "aiPill") { StatusPill(it.label, tone) }
         }
         Spacer(Modifier.height(Spacing.sm))
@@ -488,7 +730,7 @@ private fun AiStatusCard(display: AiDisplayState, onPause: () -> Unit, onResume:
 private fun PorterStatusCard(automation: Boolean, display: PorterDisplay, onToggle: (Boolean) -> Unit, onOpenPorter: () -> Unit) {
     SkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Default.LocalShipping, MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+            IconBadge(SkIcons.Scooter, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.secondaryContainer)
             Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
                 Text("Porter", style = MaterialTheme.typography.titleMedium)
@@ -499,82 +741,11 @@ private fun PorterStatusCard(automation: Boolean, display: PorterDisplay, onTogg
         }
         Spacer(Modifier.height(Spacing.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            StatusPill(if (automation) "Automation ON" else "Automation OFF", if (automation) StatusTone.Success else StatusTone.Neutral)
             if (!automation) StatusPill("Manual Booking", StatusTone.Info)
+            StatusPill(display.label, display.tone)
         }
-        Spacer(Modifier.height(Spacing.xs))
-        StatusPill(display.label, display.tone)
         Spacer(Modifier.height(Spacing.md))
-        SecondaryButton("Porter deliveries", onOpenPorter, Modifier.fillMaxWidth(), icon = Icons.Default.LocalShipping)
-    }
-}
-
-// ============================================================ Stats
-
-private data class StatTile(val label: String, val value: Int, val icon: ImageVector, val highlight: Boolean, val onClick: () -> Unit)
-
-@Composable
-private fun StatsGrid(stats: DashboardStats, actions: DashboardActions) {
-    val tiles = listOf(
-        StatTile("Enquiries", stats.enquiries, Icons.Default.Forum, false, actions.conversations),
-        StatTile("Orders", stats.ordersToday, Icons.Default.ReceiptLong, false, actions.orders),
-        StatTile("Pending approval", stats.pendingApproval, Icons.Default.PendingActions, stats.pendingApproval > 0, actions.orders),
-        StatTile("Confirmed", stats.confirmed, Icons.Default.ThumbUp, false, actions.kitchen),
-        StatTile("Preparing", stats.preparing, Icons.Default.OutdoorGrill, false, actions.kitchen),
-        StatTile("Ready", stats.ready, Icons.Default.HourglassTop, stats.ready > 0, actions.porter),
-        StatTile("Porter bookings", stats.porterBookings, Icons.Default.LocalShipping, false, actions.porter),
-        StatTile("Delivered", stats.deliveredToday, Icons.Default.TaskAlt, false, actions.orders),
-        StatTile("Manual review", stats.manualReview, Icons.Default.ReportProblem, stats.manualReview > 0, actions.orders),
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        tiles.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEach { t -> StatTileView(t, Modifier.weight(1f)) }
-            }
-        }
-        SkCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Delivered revenue today", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(formatRupees(stats.revenueTodayPaise), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Text("Counts come from orders and chats stored on this phone. Pending, confirmed, preparing, ready and manual review show all open orders; the rest are today only.",
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun StatTileView(t: StatTile, modifier: Modifier) {
-    val (bg, fg) = if (t.highlight) toneColors(StatusTone.Warning) else MaterialTheme.colorScheme.surfaceContainerLow to MaterialTheme.colorScheme.onSurface
-    SkCard(modifier = modifier, onClick = t.onClick, containerColor = bg, contentPadding = PaddingValues(Spacing.md)) {
-        Icon(t.icon, null, tint = if (t.highlight) fg else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(Spacing.xs))
-        AnimatedContent(t.value, label = t.label) {
-            Text(it.toString(), style = MaterialTheme.typography.headlineSmall, color = fg)
-        }
-        Text(t.label, style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.8f), maxLines = 2,
-            modifier = Modifier.heightIn(min = 32.dp))
-    }
-}
-
-@Composable
-private fun EmptyTodayCard(onNewOrder: () -> Unit, onMenu: () -> Unit) {
-    SkCard(contentPadding = PaddingValues(Spacing.xl)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            IconBadge(Icons.Default.Inbox, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, 56)
-            Spacer(Modifier.height(Spacing.md))
-            Text("No orders yet today", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                "Statistics fill in as orders and enquiries arrive. Take a phone order manually, or set up your menu first.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(Spacing.lg))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SecondaryButton("Menu", onMenu, Modifier.weight(1f), icon = Icons.Default.RestaurantMenu)
-                PrimaryButton("Add order", onNewOrder, Modifier.weight(1f), icon = Icons.Default.AddShoppingCart)
-            }
-        }
+        SecondaryButton("Porter deliveries", onOpenPorter, Modifier.fillMaxWidth(), icon = SkIcons.Scooter)
     }
 }
 
@@ -593,7 +764,7 @@ private fun HealthGrid(health: List<IntegrationHealth>, onOpen: (IntegrationType
                     val d = h.display()
                     SkCard(Modifier.weight(1f), onClick = { onOpen(h.type) }, contentPadding = PaddingValues(Spacing.md)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(h.type.icon(), MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer, 32)
+                            IconBadge(h.type.icon(), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), 32)
                             Spacer(Modifier.width(Spacing.sm))
                             Text(if (h.type == IntegrationType.MAPS) "Google Maps" else h.type.displayName,
                                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -618,11 +789,13 @@ private fun HealthGrid(health: List<IntegrationHealth>, onOpen: (IntegrationType
 private fun QuickActions(a: DashboardActions) {
     val items = listOf(
         Triple("Add Manual Order", Icons.Default.AddShoppingCart, a.newOrder),
-        Triple("View All Orders", Icons.Default.ReceiptLong, a.orders),
-        Triple("View Conversations", Icons.Default.Forum, a.conversations),
-        Triple("Kitchen READY Update", Icons.Default.SoupKitchen, a.kitchen),
-        Triple("Porter Deliveries", Icons.Default.LocalShipping, a.porter),
-        Triple("Manage Menu", Icons.Default.RestaurantMenu, a.menu),
+        Triple("View All Orders", SkIcons.Receipt, a.orders),
+        Triple("View Conversations", SkIcons.Inbox, a.conversations),
+        Triple("Kitchen READY Update", SkIcons.CookingPot, a.kitchen),
+        Triple("Porter Deliveries", SkIcons.Scooter, a.porter),
+        Triple("Manage Menu", SkIcons.Restaurant, a.menu),
+        Triple("Customers", SkIcons.Users, a.customers),
+        Triple("Analytics", SkIcons.Chart, a.reports),
         Triple("Integration Settings", Icons.Default.Key, a.apiConfig),
         Triple("Business Settings", Icons.Default.Business, a.businessSettings),
     )
@@ -630,17 +803,12 @@ private fun QuickActions(a: DashboardActions) {
         items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 row.forEach { (label, icon, onClick) ->
-                    Row(
-                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .clickable(onClick = onClick)
-                            .heightIn(min = 64.dp)
-                            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconBadge(icon, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, 36)
-                        Spacer(Modifier.width(Spacing.sm))
-                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                    SkCard(Modifier.weight(1f), onClick = onClick, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+                            IconBadge(icon, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), 36)
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                        }
                     }
                 }
             }
@@ -667,14 +835,14 @@ private fun AlertsSheet(state: DashboardUiState, a: DashboardActions, onDismiss:
         if (state.chats.takenOver > 0) { any = true
             SettingsRow("${state.chats.takenOver} chat(s) waiting for you", subtitle = "AI handed over or you took over", icon = Icons.Default.ReportProblem, onClick = go(a.conversations)) }
         if (state.stats.ready > 0) { any = true
-            SettingsRow("${state.stats.ready} order(s) ready for pickup", subtitle = "Book a Porter rider", icon = Icons.Default.LocalShipping, onClick = go(a.porter)) }
+            SettingsRow("${state.stats.ready} order(s) ready for pickup", subtitle = "Book a Porter rider", icon = SkIcons.Scooter, onClick = go(a.porter)) }
         state.failingIntegrations.forEach { h -> any = true
             SettingsRow("${h.type.displayName}: ${h.display().label}", subtitle = h.message ?: "Last test failed", icon = h.type.icon(), onClick = go { a.integration(h.type) }) }
         if (!Notifications.canPost(context)) { any = true
             SettingsRow("Notifications are off", subtitle = "Allow them to receive alerts", icon = Icons.Default.NotificationsNone, onClick = go(a.permissions)) }
         if (!any) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Spacing.lg)) {
-                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF1E8A4C))
+                Icon(Icons.Default.CheckCircle, null, tint = SkBrand.status.onSuccessContainer)
                 Spacer(Modifier.width(Spacing.md))
                 Text("All clear. Nothing needs you right now.", style = MaterialTheme.typography.bodyLarge)
             }

@@ -71,10 +71,11 @@ class KitchenViewModel @Inject constructor(
 }
 
 @Composable
-fun KitchenScreen(onOpenOrder: (Long) -> Unit, vm: KitchenViewModel = hiltViewModel()) {
+fun KitchenScreen(onBack: (() -> Unit)? = null, onOpenOrder: (Long) -> Unit, vm: KitchenViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     SkScreen(
         title = "Kitchen",
+        onBack = onBack,
         subtitle = "Preparation queue",
         messages = vm.messages,
         actions = { StatusPill(state.kitchenStatus.label.uppercase(), state.kitchenStatus.tone(), Modifier.padding(end = Spacing.lg)) },
