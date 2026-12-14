@@ -18,7 +18,7 @@ Checkpoint file. On resume, read this first, then run `git log --oneline` and `g
 | 11 | Security scan tests, permission review | ✅ Done |
 | 12 | Dashboard chat alerts, chat list badges | ✅ Done |
 | 13 | Final APK + docs | ✅ Done |
-| UI v2 | Complete UI/UX redesign ("Chili & Cream", Manrope, custom icons, logo, new navigation, AI Agent centre) | ✅ Done (DESIGN_SYSTEM.md, deliverables/ui-gallery-v2) |
+| UI v2 | Complete UI/UX redesign ("Chili & Cream", Space Grotesk, custom icons, logo, new navigation, AI Agent centre) | ✅ Done (DESIGN_SYSTEM.md, deliverables/ui-gallery-v2) |
 
 ## Latest verified state (2026-12-14, UI v2)
 - Unit tests: **112/112 pass**. Instrumented tests: **6/6 pass**.

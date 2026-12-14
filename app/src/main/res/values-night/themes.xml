@@ -2,5 +2,6 @@
 <resources>
     <style name="Theme.SapnasKitchen" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/brand_background_dark</item>
+        <item name="android:fontFamily">@font/space_grotesk</item>
     </style>
 </resources>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SapnasKitchen" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/space_grotesk</item>
         <item name="android:windowBackground">@color/brand_background</item>
     </style>
     <style name="Theme.SapnasKitchen.Starting" parent="Theme.SplashScreen">

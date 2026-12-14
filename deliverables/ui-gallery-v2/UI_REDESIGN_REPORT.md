@@ -25,7 +25,7 @@ The screens are:
 | Area | v1 | v2 |
 |---|---|---|
 | Visual language | Stock Material 3, green and teal tones | "Chili & Cream": chili red, turmeric orange, cream, warm ink, gradient hero cards, hairline cards with soft warm shadows |
-| Type | Default Roboto | Manrope variable font, ExtraBold display, tabular numbers |
+| Type | Default Roboto | Space Grotesk (bundled, 400–700) everywhere, tabular numbers |
 | Icons | Mixed Material icons | Custom 23-icon stroke family: drumstick, wings, curry bowl, pot, chef, scooter and others |
 | Logo | "SK" letters in a circle | Drumstick mark on splash, launcher, header, settings, About and notifications |
 | Navigation | Home / Orders / Chats / Kitchen / More | **Home / Inbox / Orders / Delivery / Settings** in a floating pill bar with an animated indicator. Kitchen moved to Home and Settings. |

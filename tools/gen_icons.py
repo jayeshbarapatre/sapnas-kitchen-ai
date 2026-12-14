@@ -77,8 +77,8 @@ open(os.path.join(brand, "logo-mark.svg"), "w").write(
 open(os.path.join(brand, "logo-horizontal.svg"), "w").write(
  f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B71F1F"/><stop offset=".55" stop-color="#C62828"/><stop offset="1" stop-color="#E87532"/></linearGradient></defs>'
  f'<rect x="10" y="10" width="180" height="180" rx="46" fill="url(#g)"/><g transform="translate(40 40) scale(5)" fill="none" stroke="#FFF8F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{mark}</g>'
- '<text x="225" y="108" font-family="Manrope, Inter, sans-serif" font-weight="800" font-size="66" letter-spacing="-1" fill="#241D19">Sapna’s Kitchen</text>'
- '<text x="228" y="152" font-family="Manrope, Inter, sans-serif" font-weight="700" font-size="22" letter-spacing="5" fill="#C62828">HOMEMADE CHICKEN · AI KITCHEN</text></svg>\n')
+ '<text x="225" y="108" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="66" letter-spacing="-1" fill="#241D19">Sapna’s Kitchen</text>'
+ '<text x="228" y="152" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="22" letter-spacing="5" fill="#C62828">HOMEMADE CHICKEN · AI KITCHEN</text></svg>\n')
 
 # Android vector drawables: launcher foreground (108dp, safe zone 66dp) and notification icon
 def vd(ps, size, vp, tx, sc, color, sw):

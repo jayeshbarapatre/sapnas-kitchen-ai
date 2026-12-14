@@ -204,35 +204,50 @@ object SkBrand {
     val status: StatusColors @Composable @ReadOnlyComposable get() = LocalStatusColors.current
 }
 
-// ---------------------------------------------------------------- Typography (Manrope, bundled, OFL)
+// ---------------------------------------------------------------- Typography (Space Grotesk, bundled offline, OFL)
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun manrope(weight: Int) = Font(
-    R.font.manrope, FontWeight(weight),
+private fun spaceGrotesk(weight: Int) = Font(
+    R.font.space_grotesk, FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-val Manrope = FontFamily(manrope(400), manrope(500), manrope(600), manrope(700), manrope(800))
+/** The only font family used in the app. Weights: 400 Regular, 500 Medium, 600 SemiBold, 700 Bold. */
+val SpaceGrotesk = FontFamily(spaceGrotesk(400), spaceGrotesk(500), spaceGrotesk(600), spaceGrotesk(700))
+
+/** Centralised typography tokens. Every Material slot below is built from these. */
+object SkType {
+    val display = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-1.2).sp)
+    val screenHeading = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp)
+    val sectionHeading = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp)
+    val cardTitle = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp)
+    val body = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)
+    val supporting = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp)
+    val label = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp)
+    val button = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp)
+    val stat = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.6).sp,
+        fontFeatureSettings = "tnum")
+}
 
 private val SkTypography = Typography().run {
-    fun TextStyle.m(w: FontWeight, ls: Float = 0f, lh: Int? = null) =
-        copy(fontFamily = Manrope, fontWeight = w, letterSpacing = ls.sp, lineHeight = lh?.sp ?: lineHeight)
+    fun TextStyle.m(w: FontWeight, size: Int, lh: Int, ls: Float = 0f) =
+        copy(fontFamily = SpaceGrotesk, fontWeight = w, fontSize = size.sp, lineHeight = lh.sp, letterSpacing = ls.sp)
     copy(
-        displayLarge = displayLarge.m(FontWeight.ExtraBold, -1.5f),
-        displayMedium = displayMedium.m(FontWeight.ExtraBold, -1.2f),
-        displaySmall = displaySmall.m(FontWeight.ExtraBold, -1f),
-        headlineLarge = headlineLarge.m(FontWeight.ExtraBold, -0.8f),
-        headlineMedium = headlineMedium.m(FontWeight.ExtraBold, -0.6f),
-        headlineSmall = headlineSmall.m(FontWeight.Bold, -0.4f),
-        titleLarge = titleLarge.m(FontWeight.Bold, -0.3f),
-        titleMedium = titleMedium.m(FontWeight.Bold, -0.1f),
-        titleSmall = titleSmall.m(FontWeight.Bold),
-        bodyLarge = bodyLarge.m(FontWeight.Medium, 0f, 24),
-        bodyMedium = bodyMedium.m(FontWeight.Medium, 0f, 20),
-        bodySmall = bodySmall.m(FontWeight.Medium, 0.1f, 17),
-        labelLarge = labelLarge.m(FontWeight.Bold, 0.1f),
-        labelMedium = labelMedium.m(FontWeight.SemiBold, 0.2f),
-        labelSmall = labelSmall.m(FontWeight.SemiBold, 0.3f),
+        displayLarge = displayLarge.m(FontWeight.Bold, 52, 58, -1.6f),
+        displayMedium = displayMedium.m(FontWeight.Bold, 44, 50, -1.4f),
+        displaySmall = SkType.display,
+        headlineLarge = headlineLarge.m(FontWeight.Bold, 32, 38, -0.8f),
+        headlineMedium = SkType.stat.copy(fontFeatureSettings = null),
+        headlineSmall = SkType.screenHeading,
+        titleLarge = titleLarge.m(FontWeight.Bold, 22, 28, -0.3f),
+        titleMedium = SkType.sectionHeading,
+        titleSmall = SkType.cardTitle,
+        bodyLarge = bodyLarge.m(FontWeight.Normal, 16, 24),
+        bodyMedium = SkType.body,
+        bodySmall = SkType.supporting,
+        labelLarge = SkType.button,
+        labelMedium = labelMedium.m(FontWeight.Medium, 13, 18, 0.2f),
+        labelSmall = SkType.label,
     )
 }
 
@@ -266,7 +281,7 @@ object Radius {
 }
 
 /** Tabular figures for money and counts. */
-val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum", fontFamily = Manrope)
+val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum", fontFamily = SpaceGrotesk)
 
 @Composable
 fun SkTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {

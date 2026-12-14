@@ -36,13 +36,35 @@ This is the design system for the v2.1.0-redesign of the owner app. All values l
 
 Status containers (success, warning, danger, info and neutral) come from `SkBrand.status` / `LocalStatusColors`.
 
-## 2. Typography
+## 2. Typography (mandatory: Space Grotesk only)
 
-The typeface is **Manrope**, a variable font bundled at `res/font/manrope.ttf` under the OFL licence (`licenses/Manrope-OFL.txt`).
-- Display and headline styles use ExtraBold (800) with negative letter-spacing.
-- Titles use Bold.
-- Body text uses Regular and Medium.
-- Numbers use `MonoNumberStyle` (tabular figures), so animated values don't jitter.
+**Space Grotesk** is the only font family in the app. It is a variable font bundled offline at `res/font/space_grotesk.ttf` under the OFL licence (`licenses/SpaceGrotesk-OFL.txt`).
+
+- Weights used: 400 Regular, 500 Medium, 600 SemiBold and 700 Bold. No other weights are used.
+- It is applied globally through `MaterialTheme.typography` (`SkTypography`). Every Material component inherits it: buttons, navigation, dialogs, sheets, snackbars, text fields, chips and switches.
+- It is also set as `android:fontFamily` in the XML theme, for any View-based text.
+- No screen sets its own font family. A repository scan finds no Roboto, Default, SansSerif or Monospace usage.
+
+Tokens (`SkType` in `Theme.kt`):
+
+| Token | Size / line height | Weight | Material slot |
+|---|---|---|---|
+| `display` | 40 / 46, -1.2 letter-spacing | Bold | displaySmall |
+| `screenHeading` | 28 / 34, -0.6 | Bold | headlineSmall |
+| `sectionHeading` | 18 / 24, -0.2 | SemiBold | titleMedium |
+| `cardTitle` | 16 / 22 | SemiBold | titleSmall |
+| `body` | 15 / 22 | Regular | bodyMedium |
+| `supporting` | 13 / 18 | Regular | bodySmall |
+| `label` | 12 / 16, +0.3 | Medium | labelSmall |
+| `button` | 15 / 20, +0.2 | SemiBold | labelLarge |
+| `stat` | 30 / 36, tabular figures | Bold | headlineMedium; `MonoNumberStyle` |
+
+Charts render their axis labels with `Text`, so they use these tokens as well.
+
+**Platform limits.** These are outside the app's control:
+- system permission dialogs;
+- the notification shade's title and body text (Android renders them with the system font);
+- the system share sheet.
 
 ## 3. Shape, spacing, elevation
 
