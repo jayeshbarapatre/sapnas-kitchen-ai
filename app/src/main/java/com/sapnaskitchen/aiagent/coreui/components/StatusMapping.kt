@@ -52,6 +52,7 @@ fun DeliveryStatus.tone() = when (this) {
 
 fun IntegrationType.icon(): ImageVector = when (this) {
     IntegrationType.OPENAI -> Icons.Default.SmartToy
+    IntegrationType.GEMINI -> com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Sparkle
     IntegrationType.MAPS -> Icons.Default.Map
     IntegrationType.WHATSAPP -> Icons.Default.Chat
     IntegrationType.PORTER -> Icons.Default.LocalShipping

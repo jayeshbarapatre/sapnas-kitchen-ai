@@ -210,8 +210,12 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onInbox = { nav.navigateTopLevel(Route.Conversations) },
                     onAutomation = { nav.navigate(Route.AutomationSettings) },
                     onAiTest = { nav.navigate(Route.AiSimulator) },
-                    onApiConfig = { nav.navigate(Route.ApiConfiguration) },
+                    onApiConfig = { nav.navigate(Route.AiProvider) },
                 )
+            }
+            composable<Route.AiProvider> {
+                com.sapnaskitchen.aiagent.features.aiprovider.AiProviderScreen(onBack = back, onOpenIntegration = openIntegration,
+                    onAiTest = { nav.navigate(Route.AiSimulator) })
             }
             composable<Route.AiSimulator> { com.sapnaskitchen.aiagent.features.aisim.AiSimulatorScreen(onBack = back) }
             composable<Route.Customers> {
@@ -229,6 +233,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onPorter = { nav.navigateTopLevel(Route.Porter) },
                     onKitchen = { nav.navigate(Route.Kitchen) },
                     onAiAgent = { nav.navigate(Route.AiAgent) },
+                    onAiProvider = { nav.navigate(Route.AiProvider) },
                     onBusinessProfile = { nav.navigate(Route.BusinessProfile) },
                     onApiConfig = { nav.navigate(Route.ApiConfiguration) },
                     onAutomation = { nav.navigate(Route.AutomationSettings) },

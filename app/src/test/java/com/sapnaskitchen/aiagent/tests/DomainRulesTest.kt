@@ -41,7 +41,7 @@ class DomainRulesTest {
 
     @Test fun `every integration starts NOT_CONFIGURED`() {
         val health = buildIntegrationHealth(emptySet(), IntegrationConfig(), OwnerSettings(), emptyMap())
-        assertEquals(4, health.size)
+        assertEquals(5, health.size) // Gemini, OpenAI, Maps, WhatsApp, Porter
         assertTrue(health.all { it.state == ConnectionState.NOT_CONFIGURED })
     }
 
@@ -101,7 +101,18 @@ class DomainRulesTest {
             IntegrationType.OPENAI to StoredTestResult(true, "", 1),
             IntegrationType.WHATSAPP to StoredTestResult(true, "", 1),
         ))
+        // The selected provider must be the verified one: OpenAI verified does not unlock Gemini (default).
+        assertTrue(OwnerControlRules.canSetAi(AiStatus.ACTIVE, setUp, verified, com.sapnaskitchen.aiagent.domain.model.AiProvider.OPENAI) is ActionResult.Success)
+        assertTrue(OwnerControlRules.canSetAi(AiStatus.ACTIVE, setUp, verified) is ActionResult.Blocked)
+    }
+
+    @Test fun `ai resumes with verified Gemini and WhatsApp, and Grok can never be selected`() {
+        val verified = buildIntegrationHealth(allKeys, fullConfig, setUp, mapOf(
+            IntegrationType.GEMINI to StoredTestResult(true, "", 1),
+            IntegrationType.WHATSAPP to StoredTestResult(true, "", 1),
+        ))
         assertTrue(OwnerControlRules.canSetAi(AiStatus.ACTIVE, setUp, verified) is ActionResult.Success)
+        assertTrue(OwnerControlRules.canSetAi(AiStatus.ACTIVE, setUp, verified, com.sapnaskitchen.aiagent.domain.model.AiProvider.GROK) is ActionResult.Blocked)
     }
 
     @Test fun `pausing ai is always allowed`() {

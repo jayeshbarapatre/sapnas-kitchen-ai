@@ -110,6 +110,7 @@ fun MoreScreen(
     onAiTest: () -> Unit = {},
     onKitchen: () -> Unit = {},
     onAiAgent: () -> Unit = {},
+    onAiProvider: () -> Unit = {},
     onBusinessProfile: () -> Unit = {},
     onApiConfig: () -> Unit = {},
     onAutomation: () -> Unit = {},
@@ -145,9 +146,10 @@ fun MoreScreen(
             SectionHeader("AI & automation")
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
                 SettingsRow("AI Agent control centre", subtitle = "Status, chats and automation activity", icon = SkIcons.Sparkle, onClick = onAiAgent)
+                SettingsRow("AI provider", subtitle = "Gemini (free tier) · model, key, limits, usage, errors", icon = SkIcons.Gear, onClick = onAiProvider)
                 SettingsRow("AI test chat", subtitle = "Try the AI agent safely — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
                 SettingsRow("WhatsApp automation", subtitle = "Message capture, READY commands, AI model", icon = SkIcons.Inbox, onClick = onAutomation)
-                SettingsRow("API configuration", subtitle = "OpenAI, Google Maps, WhatsApp, Porter", icon = Icons.Default.Key, onClick = onApiConfig)
+                SettingsRow("API configuration", subtitle = "Gemini, OpenAI, Google Maps, WhatsApp, Porter", icon = Icons.Default.Key, onClick = onApiConfig)
             }
             SectionHeader("Appearance")
             settings?.let { s -> SkCard { ThemePicker(s.themeMode, vm::setTheme) } }

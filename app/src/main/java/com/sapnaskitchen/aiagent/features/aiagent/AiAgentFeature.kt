@@ -85,8 +85,9 @@ data class AiAgentUiState(
     val attention: ChatAttention,
     val events: List<AutomationEvent>,
     val aiOrders: List<Order>,
+    val provider: com.sapnaskitchen.aiagent.domain.model.AiProvider = com.sapnaskitchen.aiagent.domain.model.AiProvider.GEMINI,
 ) {
-    val display: AiDisplayState get() = OwnerControlRules.aiDisplayState(settings, health)
+    val display: AiDisplayState get() = OwnerControlRules.aiDisplayState(settings, health, provider)
     val aiEnabledChats: Int get() = conversations.count { it.aiEnabled && !it.manualTakeover }
 }
 
@@ -100,9 +101,9 @@ class AiAgentViewModel @Inject constructor(
     private val ownerControl: OwnerControlUseCase,
 ) : ViewModel() {
     val state = combine(
-        settings.settings, observeHealth(), conversations.observeConversations(), conversations.observeAttention(),
+        combine(settings.settings, settings.integrationConfig) { s, c -> s to c }, observeHealth(), conversations.observeConversations(), conversations.observeAttention(),
         combine(events.observeAutomationEvents(20), orders.observeOrders()) { e, o -> e to o.filter { it.source == OrderSource.WHATSAPP } },
-    ) { s, h, c, a, (e, o) -> AiAgentUiState(s, h, c, a, e, o) }
+    ) { (s, cfg), h, c, a, (e, o) -> AiAgentUiState(s, h, c, a, e, o, cfg.aiProvider) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _blocked = MutableStateFlow<ActionResult.Blocked?>(null)
@@ -155,8 +156,8 @@ fun AiAgentScreen(
                     Text(
                         when (s.display) {
                             AiDisplayState.ACTIVE -> "Authorised. The global pause overrides every chat. The automatic reply engine is not installed in this version, so nothing is sent to customers automatically."
-                            AiDisplayState.PAUSED -> "AI will not reply to anyone. Resuming needs OpenAI and WhatsApp to pass a real connection test."
-                            AiDisplayState.NOT_CONFIGURED -> "Add and verify OpenAI and WhatsApp before AI can be resumed."
+                            AiDisplayState.PAUSED -> "AI will not reply to anyone. Resuming needs ${s.provider.label} and WhatsApp to pass a real connection test."
+                            AiDisplayState.NOT_CONFIGURED -> "Add and verify your AI provider (${s.provider.label}) and WhatsApp before AI can be resumed."
                         },
                         style = MaterialTheme.typography.bodyMedium, color = b.heroMuted,
                     )
@@ -228,7 +229,7 @@ fun AiAgentScreen(
                     SettingsRow("Open inbox", subtitle = "WhatsApp-style view of customer chats", icon = SkIcons.Inbox, onClick = onInbox)
                     SettingsRow("AI test chat", subtitle = "Try the AI safely — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
                     SettingsRow("WhatsApp automation", subtitle = "Message capture, READY commands, AI model", icon = SkIcons.Gear, onClick = onAutomation)
-                    SettingsRow("API configuration", subtitle = "OpenAI and WhatsApp keys", icon = Icons.Default.Key, onClick = onApiConfig)
+                    SettingsRow("AI provider", subtitle = "Model, key, limits, usage and errors", icon = Icons.Default.Key, onClick = onApiConfig)
                 }
             }
         }

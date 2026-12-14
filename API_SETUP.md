@@ -4,14 +4,22 @@ All keys are optional. The app works for manual order taking without any of them
 
 Every key has a **Test connection** button that makes a real request. A status of "Connected" is only shown after a real success.
 
-## OpenAI (AI understanding)
+## Google Gemini (default AI provider, free tier)
+1. Open **aistudio.google.com** → **Get API key** → **Create API key**. Keep billing **off** on that Google Cloud project to stay on the free tier.
+2. In the app open **Settings → AI provider → Google Gemini key and test**. Paste the key (it starts with `AIza`) and tap **Save**, then **Test connection**. The test calls `GET /v1beta/models` (no tokens used) and checks that the selected model is offered to your key.
+3. Pick a model under **AI provider → Gemini model**. The default is `gemini-2.5-flash-lite`.
+4. Try it in **AI test chat → Live AI**, then tap **Resume AI**.
+
+Limits, usage and the error log are on the **AI provider** screen. See `deliverables/ai-provider/AI_PROVIDER_REPORT.md`.
+
+## OpenAI (optional, paid; AI understanding)
 1. Create a key at platform.openai.com → API keys. Billing must be enabled on the account.
 2. Paste it into **OpenAI → API key** and tap **Test**. This calls `GET /v1/models`, which uses no tokens.
-3. Optional: change the model under **Settings → WhatsApp automation → OpenAI model**. The default is `gpt-4o-mini`.
+3. Select **OpenAI** in **Settings → AI provider** to use it. It is never used automatically. Optional: change the model under **Settings → WhatsApp automation → OpenAI model**. The default is `gpt-4o-mini`.
 
 **What the AI is trusted with:** only reading a customer's message into structured data (intent, language, dishes, quantities, name, address). It uses Chat Completions with a strict JSON schema. Prices, totals, availability, confirmation, delivery estimates and the reply wording all come from the app's own rules and your menu.
 
-**Cost:** one short request per incoming customer message while the AI is ACTIVE.
+**Cost:** one short request per incoming customer message while the AI is ACTIVE, capped by the limits on the AI provider screen.
 
 ## Google Maps (optional: address → coordinates)
 1. In Google Cloud Console, enable the **Geocoding API**, set up billing, and create an API key. Restrict it to the Geocoding API.

@@ -92,10 +92,14 @@ abstract class AppBindsModule {
     @Binds abstract fun customers(impl: CustomerRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.CustomerRepository
     @Binds abstract fun events(impl: EventRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.EventRepository
     @Binds abstract fun backup(impl: BackupRepositoryImpl): BackupRepository
-    @Binds abstract fun liveModel(impl: com.sapnaskitchen.aiagent.ai.OpenAiLanguageModel): com.sapnaskitchen.aiagent.ai.LanguageModel
+    /** Every live AI call goes through the gateway (cost limits, quota handling, no provider auto-switching). */
+    @Binds abstract fun liveModel(impl: com.sapnaskitchen.aiagent.ai.AiGateway): com.sapnaskitchen.aiagent.ai.LanguageModel
+    @Binds abstract fun aiUsage(impl: com.sapnaskitchen.aiagent.ai.PrefsAiUsageStore): com.sapnaskitchen.aiagent.ai.AiUsageStore
+    @Binds abstract fun aiAlerts(impl: com.sapnaskitchen.aiagent.ai.NotificationAiAlerts): com.sapnaskitchen.aiagent.ai.AiAlerts
     @Binds abstract fun notifier(impl: com.sapnaskitchen.aiagent.automation.AndroidOwnerNotifier): com.sapnaskitchen.aiagent.automation.OwnerNotifier
 
     @Binds @IntoSet abstract fun openAiTester(impl: OpenAiConnectionTester): ConnectionTester
+    @Binds @IntoSet abstract fun geminiTester(impl: com.sapnaskitchen.aiagent.integrations.gemini.GeminiConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun mapsTester(impl: MapsConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun whatsAppTester(impl: WhatsAppConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun porterTester(impl: PorterConnectionTester): ConnectionTester

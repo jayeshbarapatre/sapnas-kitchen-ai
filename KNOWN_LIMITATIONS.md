@@ -11,7 +11,9 @@ These are deliberate, or are caused by what official APIs allow.
 6. The Cloud API fields can be tested but are not used for sending.
 
 ## AI
-7. The AI needs an OpenAI key, a successful test, and the owner to tap **Resume AI**. After a reboot it is paused again.
+7. The AI needs a key for the selected provider (Gemini by default), a successful test, and the owner to tap **Resume AI**. After a reboot it is paused again.
+7a. Live Gemini answers in Hindi, Gujarati and English have **not** been tested against Google, because no real key was provided. Request format, parsing, quota, invalid-key and network handling are covered by unit tests, and invalid-key and network failures were also checked live on the emulator.
+7b. The app cannot tell whether billing is enabled on your Google project. Keep billing off to stay on the free tier. Free-tier prompts may be used by Google to improve its products.
 8. The offline simulator uses simple keyword rules. It is for trying the flow and is not as good as the real model.
 9. There is no conversation memory beyond the current order (dishes, name, address, stage). Long or unusual conversations are handed to you.
 10. Delivery charges are not calculated. The summary says charges "will be confirmed by us".

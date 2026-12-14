@@ -15,8 +15,8 @@ android {
         applicationId = "com.sapnaskitchen.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.1.0-redesign"
+        versionCode = 5
+        versionName = "2.2.0-gemini"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

@@ -120,16 +120,16 @@ class UseCaseTest {
 
         // Simulate both integrations having passed real tests.
         settings.configState.value = settings.configState.value.copy(whatsAppPhoneNumberId = "111")
-        creds.save(CredentialKey.OPENAI_API_KEY, "sk-x"); creds.save(CredentialKey.WHATSAPP_ACCESS_TOKEN, "t")
-        status.record(IntegrationType.OPENAI, ConnectionTestResult(true, "ok"))
+        creds.save(CredentialKey.GEMINI_API_KEY, "AIzaX"); creds.save(CredentialKey.WHATSAPP_ACCESS_TOKEN, "t")
+        status.record(IntegrationType.GEMINI, ConnectionTestResult(true, "ok"))
         status.record(IntegrationType.WHATSAPP, ConnectionTestResult(true, "ok"))
         assertEquals(ActionResult.Success, control.setAiStatus(AiStatus.ACTIVE))
 
         // Removing the key pauses AI and clears the verified status.
-        ManageCredentialsUseCase(creds, status, settings, audit).remove(IntegrationType.OPENAI)
+        ManageCredentialsUseCase(creds, status, settings, audit).remove(IntegrationType.GEMINI)
         assertEquals(AiStatus.PAUSED, settings.state.value.aiStatus)
-        assertFalse(status.state.value.containsKey(IntegrationType.OPENAI))
-        assertFalse(health().first().first { it.type == IntegrationType.OPENAI }.isConnected)
+        assertFalse(status.state.value.containsKey(IntegrationType.GEMINI))
+        assertFalse(health().first().first { it.type == IntegrationType.GEMINI }.isConnected)
     }
 
     @Test fun `saving a new key invalidates the previous verified status`() = runTest {

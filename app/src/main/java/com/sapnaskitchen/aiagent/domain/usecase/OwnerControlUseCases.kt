@@ -1,5 +1,6 @@
 package com.sapnaskitchen.aiagent.domain.usecase
 
+import com.sapnaskitchen.aiagent.domain.model.AiProvider
 import com.sapnaskitchen.aiagent.core.result.ActionResult
 import com.sapnaskitchen.aiagent.domain.model.AiStatus
 import com.sapnaskitchen.aiagent.domain.model.AuditCategory
@@ -22,12 +23,14 @@ object OwnerControlRules {
         else -> ActionResult.Success
     }
 
-    fun canSetAi(target: AiStatus, settings: OwnerSettings, health: List<IntegrationHealth>): ActionResult {
+    fun canSetAi(target: AiStatus, settings: OwnerSettings, health: List<IntegrationHealth>, provider: AiProvider = AiProvider.GEMINI): ActionResult {
         if (target == AiStatus.PAUSED) return ActionResult.Success
         val reasons = buildList {
             if (!settings.setupCompleted) add("Complete the initial setup.")
-            if (health.stateOf(IntegrationType.OPENAI) != ConnectionState.CONNECTED)
-                add("OpenAI must pass a connection test.")
+            val type = provider.integration
+            if (type == null) add("${provider.label} is not available yet. Choose another AI provider.")
+            else if (health.stateOf(type) != ConnectionState.CONNECTED)
+                add("${provider.label} must pass a connection test.")
             if (health.stateOf(IntegrationType.WHATSAPP) != ConnectionState.CONNECTED)
                 add("WhatsApp must pass a connection test.")
         }
@@ -70,9 +73,9 @@ object OwnerControlRules {
         settings.aiStatus == AiStatus.ACTIVE && conversationAiEnabled
 
     /** What the dashboard should show for the AI agent. */
-    fun aiDisplayState(settings: OwnerSettings, health: List<IntegrationHealth>): AiDisplayState {
+    fun aiDisplayState(settings: OwnerSettings, health: List<IntegrationHealth>, provider: AiProvider = AiProvider.GEMINI): AiDisplayState {
         if (settings.aiStatus == AiStatus.ACTIVE) return AiDisplayState.ACTIVE
-        val configured = listOf(IntegrationType.OPENAI, IntegrationType.WHATSAPP).all {
+        val configured = listOfNotNull(provider.integration, IntegrationType.WHATSAPP).size == 2 && listOfNotNull(provider.integration, IntegrationType.WHATSAPP).all {
             health.stateOf(it) != ConnectionState.NOT_CONFIGURED
         }
         return if (configured) AiDisplayState.PAUSED else AiDisplayState.NOT_CONFIGURED
@@ -109,7 +112,8 @@ class OwnerControlUseCase @Inject constructor(
 
     suspend fun setAiStatus(target: AiStatus): ActionResult {
         val settings = settingsRepository.settings.first()
-        val result = OwnerControlRules.canSetAi(target, settings, observeHealth().first())
+        val provider = settingsRepository.integrationConfig.first().aiProvider
+        val result = OwnerControlRules.canSetAi(target, settings, observeHealth().first(), provider)
         if (result is ActionResult.Success) {
             settingsRepository.update { it.copy(aiStatus = target) }
             audit.log(AuditCategory.SETTINGS, "AI ${target.label.uppercase()}", "Changed by owner")

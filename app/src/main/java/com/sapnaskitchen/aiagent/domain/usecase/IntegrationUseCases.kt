@@ -24,6 +24,7 @@ import javax.inject.Inject
 /** Which credential each integration needs. */
 fun IntegrationType.credentialKey(): CredentialKey = when (this) {
     IntegrationType.OPENAI -> CredentialKey.OPENAI_API_KEY
+    IntegrationType.GEMINI -> CredentialKey.GEMINI_API_KEY
     IntegrationType.MAPS -> CredentialKey.MAPS_API_KEY
     IntegrationType.WHATSAPP -> CredentialKey.WHATSAPP_ACCESS_TOKEN
     IntegrationType.PORTER -> CredentialKey.PORTER_API_KEY
@@ -43,6 +44,8 @@ fun buildIntegrationHealth(
         when (type) {
             IntegrationType.OPENAI ->
                 if (CredentialKey.OPENAI_API_KEY !in configured) add("OpenAI API key")
+            IntegrationType.GEMINI ->
+                if (CredentialKey.GEMINI_API_KEY !in configured) add("Gemini API key")
             IntegrationType.MAPS ->
                 if (CredentialKey.MAPS_API_KEY !in configured) add("Google Maps API key")
             IntegrationType.WHATSAPP -> {
@@ -145,7 +148,7 @@ class ManageCredentialsUseCase @Inject constructor(
 
     private suspend fun disableDependentAutomation(type: IntegrationType) {
         when (type) {
-            IntegrationType.OPENAI, IntegrationType.WHATSAPP -> settingsRepository.update {
+            IntegrationType.OPENAI, IntegrationType.GEMINI, IntegrationType.WHATSAPP -> settingsRepository.update {
                 if (it.aiStatus == AiStatus.ACTIVE) it.copy(aiStatus = AiStatus.PAUSED) else it
             }
             IntegrationType.PORTER -> settingsRepository.update { it.copy(porterAutomationEnabled = false) }

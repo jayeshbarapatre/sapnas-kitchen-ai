@@ -68,6 +68,13 @@ data class AgentDecision(
 
 /** What the model call returned. */
 sealed interface ModelResult {
-    data class Understood(val understanding: AiUnderstanding) : ModelResult
-    data class Failed(val message: String, val networkError: Boolean = false) : ModelResult
+    data class Understood(val understanding: AiUnderstanding, val tokensUsed: Int = 0) : ModelResult
+    data class Failed(
+        val message: String,
+        val networkError: Boolean = false,
+        val httpCode: Int? = null,
+        /** Provider error status, e.g. Google's RESOURCE_EXHAUSTED. */
+        val providerStatus: String? = null,
+        val tokensUsed: Int = 0,
+    ) : ModelResult
 }

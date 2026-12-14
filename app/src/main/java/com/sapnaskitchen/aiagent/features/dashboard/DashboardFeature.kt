@@ -183,9 +183,10 @@ data class DashboardUiState(
     val stats: DashboardStats = DashboardStats(),
     val connectivity: Connectivity = Connectivity.ONLINE,
     val chats: com.sapnaskitchen.aiagent.domain.repository.ChatAttention = com.sapnaskitchen.aiagent.domain.repository.ChatAttention(),
+    val aiProvider: com.sapnaskitchen.aiagent.domain.model.AiProvider = com.sapnaskitchen.aiagent.domain.model.AiProvider.GEMINI,
 ) {
     fun healthOf(type: IntegrationType) = health.firstOrNull { it.type == type }
-    val aiDisplay: AiDisplayState get() = OwnerControlRules.aiDisplayState(settings, health)
+    val aiDisplay: AiDisplayState get() = OwnerControlRules.aiDisplayState(settings, health, aiProvider)
     val porterDisplay: PorterDisplay get() = when (healthOf(IntegrationType.PORTER)?.state) {
         ConnectionState.CONNECTED -> PorterDisplay.AVAILABLE
         ConnectionState.NOT_CONFIGURED, null -> PorterDisplay.NOT_CONFIGURED
@@ -220,13 +221,13 @@ class DashboardViewModel @Inject constructor(
     }.distinctUntilChanged()
 
     val state: StateFlow<DashboardUiState> = combine(
-        settingsRepository.settings,
+        combine(settingsRepository.settings, settingsRepository.integrationConfig) { s, c -> s to c },
         observeHealth(),
         dayStart.flatMapLatest { orders.observeDashboardStats(it) },
         connectivity.status,
         conversations.observeAttention(),
-    ) { settings, health, stats, net, chats ->
-        DashboardUiState(false, settings, health, stats, net, chats)
+    ) { (settings, config), health, stats, net, chats ->
+        DashboardUiState(false, settings, health, stats, net, chats, config.aiProvider)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
     /** Last orders (any status) for the "Recent orders" list. Read-only. */
@@ -712,8 +713,8 @@ private fun AiStatusCard(display: AiDisplayState, onPause: () -> Unit, onResume:
         Text(
             when (display) {
                 AiDisplayState.ACTIVE -> "You have authorised AI. The global pause overrides every chat. The reply engine is not installed in this version, so nothing is sent automatically yet."
-                AiDisplayState.PAUSED -> "AI will not reply to anyone. Resuming needs OpenAI and WhatsApp to pass a real connection test."
-                AiDisplayState.NOT_CONFIGURED -> "Add and verify OpenAI and WhatsApp before AI can be resumed."
+                AiDisplayState.PAUSED -> "AI will not reply to anyone. Resuming needs your AI provider and WhatsApp to pass a real connection test."
+                AiDisplayState.NOT_CONFIGURED -> "Add and verify your AI provider and WhatsApp before AI can be resumed."
             },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

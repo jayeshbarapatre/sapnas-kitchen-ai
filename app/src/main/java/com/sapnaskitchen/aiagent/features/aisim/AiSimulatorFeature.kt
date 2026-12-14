@@ -41,7 +41,6 @@ import com.sapnaskitchen.aiagent.ai.AgentEffect
 import com.sapnaskitchen.aiagent.ai.AgentSession
 import com.sapnaskitchen.aiagent.ai.LanguageModel
 import com.sapnaskitchen.aiagent.ai.ModelResult
-import com.sapnaskitchen.aiagent.ai.OpenAiLanguageModel
 import com.sapnaskitchen.aiagent.ai.SimulatedLanguageModel
 import com.sapnaskitchen.aiagent.coreui.components.InfoBanner
 import com.sapnaskitchen.aiagent.coreui.components.SkScreen
@@ -74,19 +73,26 @@ data class SimState(
 
 /**
  * Test the agent safely: nothing is sent to WhatsApp and no order is saved. Uses the real local menu and settings.
- * With "OpenAI" selected the real API is called (needs a saved key); failures are shown, never replaced by fake replies.
+ * With "Live AI" selected the real provider chosen in AI provider settings is called through the [AiGateway]
+ * (same limits and quota handling as live chats; needs a saved key). Failures are shown, never replaced by fake replies.
  */
 @HiltViewModel
 class AiSimulatorViewModel @Inject constructor(
     private val simulated: SimulatedLanguageModel,
-    private val openAi: OpenAiLanguageModel,
+    private val openAi: com.sapnaskitchen.aiagent.ai.AiGateway,
     private val menu: MenuRepository,
     private val settings: SettingsRepository,
     credentials: CredentialRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SimState())
     val state: StateFlow<SimState> = _state
-    val openAiAvailable = credentials.configuredKeys.map { CredentialKey.OPENAI_API_KEY in it }
+    val openAiAvailable = kotlinx.coroutines.flow.combine(credentials.configuredKeys, settings.integrationConfig) { keys, cfg ->
+        when (cfg.aiProvider) {
+            com.sapnaskitchen.aiagent.domain.model.AiProvider.GEMINI -> CredentialKey.GEMINI_API_KEY in keys
+            com.sapnaskitchen.aiagent.domain.model.AiProvider.OPENAI -> CredentialKey.OPENAI_API_KEY in keys
+            com.sapnaskitchen.aiagent.domain.model.AiProvider.GROK -> false
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setUseOpenAi(on: Boolean) = _state.update { it.copy(useOpenAi = on) }
@@ -104,7 +110,7 @@ class AiSimulatorViewModel @Inject constructor(
             val out = mutableListOf<SimLine>()
             var next = session
             when (val r = model.understand(msg, items, session)) {
-                is ModelResult.Failed -> out += SimLine(SimSpeaker.SYSTEM, "${model.name} failed: ${r.message}. No reply was generated.")
+                is ModelResult.Failed -> out += SimLine(SimSpeaker.SYSTEM, "Live AI failed: ${r.message}. No reply was generated.")
                 is ModelResult.Understood -> {
                     val u = r.understanding
                     out += SimLine(SimSpeaker.SYSTEM, "Understood: ${u.intent} · ${u.language.label} · confidence ${"%.2f".format(u.confidence)}" +
@@ -145,7 +151,7 @@ fun AiSimulatorScreen(onBack: () -> Unit, vm: AiSimulatorViewModel = hiltViewMod
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.padding(vertical = Spacing.sm)) {
                 FilterChip(selected = !s.useOpenAi, onClick = { vm.setUseOpenAi(false) }, label = { Text("Offline simulation") })
                 FilterChip(selected = s.useOpenAi, enabled = keyAvailable, onClick = { vm.setUseOpenAi(true) },
-                    label = { Text(if (keyAvailable) "OpenAI (real API)" else "OpenAI · no key") })
+                    label = { Text(if (keyAvailable) "Live AI (selected provider)" else "Live AI · no key") })
             }
             LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (s.lines.isEmpty()) item {

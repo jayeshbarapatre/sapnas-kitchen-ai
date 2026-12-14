@@ -32,4 +32,5 @@ sealed interface Route {
     @Serializable data object AiSimulator : Route
     @Serializable data object AutomationSettings : Route
     @Serializable data object AiAgent : Route
+    @Serializable data object AiProvider : Route
 }

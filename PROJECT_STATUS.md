@@ -18,9 +18,17 @@ Checkpoint file. On resume, read this first, then run `git log --oneline` and `g
 | 11 | Security scan tests, permission review | ✅ Done |
 | 12 | Dashboard chat alerts, chat list badges | ✅ Done |
 | 13 | Final APK + docs | ✅ Done |
+| AI provider | Gemini free-tier integration, AI gateway, AI provider screen | ✅ Done (live answers pending the owner's key) |
 | UI v2 | Complete UI/UX redesign ("Chili & Cream", Space Grotesk, custom icons, logo, new navigation, AI Agent centre) | ✅ Done (DESIGN_SYSTEM.md, deliverables/ui-gallery-v2) |
 
-## Latest verified state (2026-12-14, UI v2)
+## Latest verified state (2026-12-14, v2.2.0-gemini)
+- AI provider: **Google Gemini** (default `gemini-2.5-flash-lite`, free tier) through `AiGateway`. It has cost caps, pauses AI and notifies on quota or bad key, never retries, and never switches provider. OpenAI is optional; Grok is planned and cannot be selected.
+- Unit tests **133/133** (21 new Gemini/gateway tests). Instrumented **6/6**.
+- Live: the real Google endpoint returns 400 API_KEY_INVALID for a fake key; the in-app test, chat flow, owner notification and network failure were all checked on the emulator. Real Gemini answers are **pending the owner's key**.
+- APK `deliverables/final/SapnasKitchenAiAgent-v2.2-gemini-debug.apk` (code 5). Report: `deliverables/ai-provider/AI_PROVIDER_REPORT.md`.
+- Earlier APKs are kept unchanged.
+
+## Verified state (2026-12-14, UI v2)
 - Unit tests: **112/112 pass**. Instrumented tests: **6/6 pass**.
 - APK `deliverables/final/SapnasKitchenAiAgent-v2.1-redesign-debug.apk`, v2.1.0-redesign (code 4), SHA-256 7723a99d…496d, debug-signed.
 - Gallery: `deliverables/ui-gallery-v2` (light and dark, small screen, v1→v2 comparison). Reports: `deliverables/final/BUILD_AND_REGRESSION_REPORT_v2.1.md` and `deliverables/ui-gallery-v2/UI_REDESIGN_REPORT.md`.

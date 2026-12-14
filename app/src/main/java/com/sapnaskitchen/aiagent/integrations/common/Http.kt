@@ -28,6 +28,7 @@ data class IntegrationEndpoints(
     val openAi: String = "https://api.openai.com",
     val googleMaps: String = "https://maps.googleapis.com",
     val metaGraph: String = "https://graph.facebook.com",
+    val gemini: String = "https://generativelanguage.googleapis.com",
 )
 
 data class HttpResult(val code: Int, val body: String) {
