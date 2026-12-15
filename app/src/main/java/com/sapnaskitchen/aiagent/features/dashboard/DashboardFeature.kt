@@ -677,7 +677,7 @@ private fun QuickToolsGrid(a: DashboardActions) {
         Triple("New Order", SkIcons.Receipt, a.newOrder),
         Triple("Kitchen Board", SkIcons.CookingPot, a.kitchen),
         Triple("Menu & Dishes", SkIcons.Restaurant, a.menu),
-        Triple("Takeover Center", SkIcons.Shield, a.takeoverCenter),
+        Triple("Takeover", SkIcons.Shield, a.takeoverCenter),
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         items.chunked(2).forEach { row ->

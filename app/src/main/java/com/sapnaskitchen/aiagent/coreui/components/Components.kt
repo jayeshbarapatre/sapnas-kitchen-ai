@@ -199,9 +199,9 @@ fun SkScreen(
                     Spacer(Modifier.width(Spacing.md))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) {
-                        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                             overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -435,6 +435,7 @@ fun PrimaryButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
     destructive: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = Spacing.xl),
 ) {
     val src = remember { MutableInteractionSource() }
     Button(
@@ -447,7 +448,7 @@ fun PrimaryButton(
         colors = if (destructive) ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
         ) else ButtonDefaults.buttonColors(),
-        contentPadding = PaddingValues(horizontal = Spacing.xl),
+        contentPadding = contentPadding,
     ) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
@@ -468,6 +469,7 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     destructive: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = Spacing.lg),
 ) {
     val src = remember { MutableInteractionSource() }
     OutlinedButton(
@@ -481,7 +483,7 @@ fun SecondaryButton(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         ),
-        contentPadding = PaddingValues(horizontal = Spacing.lg),
+        contentPadding = contentPadding,
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)

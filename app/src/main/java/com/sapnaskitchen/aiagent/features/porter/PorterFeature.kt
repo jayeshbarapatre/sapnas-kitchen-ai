@@ -196,10 +196,13 @@ fun PorterScreen(onBack: (() -> Unit)?, onOpenOrder: (Long) -> Unit, onOpenPorte
                             PrimaryAction.RECORD_BOOKING ->
                                 PrimaryButton(step.label, { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
                             PrimaryAction.TRANSITION, PrimaryAction.ADVANCE_TO_DELIVERY -> {
+                                val compactPadding = PaddingValues(horizontal = Spacing.sm)
                                 if (order.status == OrderStatus.BOOKED) {
-                                    SecondaryButton("Edit booking", { bookingFor = order.id }, Modifier.weight(1f), icon = Icons.Default.EditNote)
+                                    SecondaryButton("Edit booking", { bookingFor = order.id }, Modifier.weight(1f), contentPadding = compactPadding)
+                                    PrimaryButton(step.label, { vm.advance(order) }, Modifier.weight(1f), contentPadding = compactPadding)
+                                } else {
+                                    PrimaryButton(step.label, { vm.advance(order) }, Modifier.weight(1f), icon = Icons.Default.Check, contentPadding = compactPadding)
                                 }
-                                PrimaryButton(step.label, { vm.advance(order) }, Modifier.weight(1f), icon = Icons.Default.Check)
                             }
                             else -> SecondaryButton("Open order", { onOpenOrder(order.id) }, Modifier.weight(1f))
                         }

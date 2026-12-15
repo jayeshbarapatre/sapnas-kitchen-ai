@@ -174,7 +174,9 @@ fun GuidedCloudSetupScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
-    var urlInput by rememberSaveable(ui.backendUrl) { mutableStateOf(ui.backendUrl) }
+    var urlInput by rememberSaveable(ui.backendUrl) {
+        mutableStateOf(ui.backendUrl.ifBlank { "https://sapnas-kitchen-ai-backend.onrender.com" })
+    }
     var tokenInput by rememberSaveable { mutableStateOf("") }
     var setupLinkInput by rememberSaveable { mutableStateOf("") }
 
@@ -223,7 +225,7 @@ fun GuidedCloudSetupScreen(
                         onValueChange = { urlInput = it },
                         label = "Backend URL (from Render / Railway)",
                         error = ui.urlError,
-                        supporting = "Example: https://sapnas-kitchen-ai-backend.onrender.com",
+                        supporting = "Your 24/7 Render cloud server URL (pre-filled)",
                     )
                     Spacer(Modifier.height(Spacing.xs))
                     SkTextField(

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -157,7 +158,7 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
     var deleting by remember { mutableStateOf<MenuItem?>(null) }
     SkScreen(
         title = "Menu",
-        subtitle = "${state.total} items",
+        subtitle = if (state.total == 1) "1 dish" else "${state.total} dishes",
         onBack = onBack,
         messages = vm.messages,
         floatingActionButton = {
@@ -182,12 +183,13 @@ fun MenuScreen(onBack: () -> Unit, vm: MenuViewModel = hiltViewModel()) {
                                 com.sapnaskitchen.aiagent.coreui.components.DishThumb(dishIcon(item.name, item.category), size = 64.dp)
                                 Spacer(Modifier.padding(start = Spacing.md))
                                 Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(item.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                                        Spacer(Modifier.padding(start = Spacing.sm))
+                                    Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                         StatusPill(if (item.isVeg) "Veg" else "Non-veg", if (item.isVeg) StatusTone.Success else StatusTone.Danger)
+                                        if (item.isArchived) StatusPill("Archived", StatusTone.Neutral)
                                     }
-                                    if (item.isArchived) StatusPill("Archived", StatusTone.Neutral)
+                                    Spacer(Modifier.height(2.dp))
                                     Text("${formatRupees(item.pricePaise)} · ${item.prepTimeMinutes} min · ${item.category}",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (item.description.isNotBlank()) {
@@ -233,7 +235,7 @@ private fun MenuEditorSheet(existing: MenuItem?, onDismiss: () -> Unit, onSave: 
     SkBottomSheet(onDismiss = onDismiss, title = if (existing == null) "Add dish" else "Edit dish") {
         if (errors.isNotEmpty()) { InfoBanner(errors.joinToString("\n"), StatusTone.Danger); Spacer(Modifier.height(Spacing.sm)) }
         SkTextField(name, { name = it }, "Dish name")
-        SkTextField(category, { category = it }, "Category", supporting = "e.g. Thali, Snacks, Sweets")
+        SkTextField(category, { category = it }, "Category", supporting = "e.g. Starters, Dry, Curries")
         SkTextField(description, { description = it }, "Description", singleLine = false, minLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SkTextField(price, { price = it }, "Price", keyboardType = KeyboardType.Decimal, prefix = "₹", modifier = Modifier.weight(1f))

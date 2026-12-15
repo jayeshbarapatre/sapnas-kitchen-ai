@@ -191,11 +191,14 @@ fun OrderCard(order: Order, trailing: (@Composable () -> Unit)? = null, modifier
             Avatar(order.customerName, 44.dp)
             Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
-                Text(order.customerName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(order.customerName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(Spacing.xs))
+                    StatusPill(stage.label, stage.tone)
+                }
                 Text("#${order.orderNumber} · ${formatRelative(order.createdAt)}",
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            StatusPill(stage.label, stage.tone)
         }
         Spacer(Modifier.height(Spacing.md))
         Text(order.items.joinToString(" · ") { "${it.quantity}× ${it.name}" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2,

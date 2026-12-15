@@ -104,7 +104,12 @@ fun KitchenScreen(onBack: (() -> Unit)? = null, onOpenOrder: (Long) -> Unit, vm:
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 if (state.kitchenStatus != KitchenStatus.OPEN) {
-                    item { InfoBanner("Kitchen is ${state.kitchenStatus.label.lowercase()}. Existing orders can still be completed.", StatusTone.Warning) }
+                    val statusMsg = if (state.kitchenStatus == KitchenStatus.NEEDS_OWNER_SETUP) {
+                        "Kitchen setup is incomplete. Existing orders can still be completed."
+                    } else {
+                        "Kitchen is ${state.kitchenStatus.label.lowercase()}. Existing orders can still be completed."
+                    }
+                    item { InfoBanner(statusMsg, StatusTone.Warning) }
                 }
                 OrderStatus.kitchenQueue.forEach { status ->
                     val group = state.orders.filter { it.status == status }

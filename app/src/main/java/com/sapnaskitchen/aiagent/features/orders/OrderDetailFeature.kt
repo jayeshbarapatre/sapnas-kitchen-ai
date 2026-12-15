@@ -350,13 +350,10 @@ fun OrderDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     SkCard {
-                        Row {
-                            Column(Modifier.weight(1f)) {
-                                Text(o.customerName, style = MaterialTheme.typography.titleLarge)
-                                Text(PhoneValidator.display(o.customerPhone), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            StatusPill(o.status.label, o.status.tone())
-                        }
+                        StatusPill(o.status.label, o.status.tone())
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(o.customerName, style = MaterialTheme.typography.titleLarge)
+                        Text(PhoneValidator.display(o.customerPhone), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(Spacing.sm))
                         Text(o.deliveryAddress, style = MaterialTheme.typography.bodyMedium)
                         if (o.dropLatitude != null && o.dropLongitude != null) {

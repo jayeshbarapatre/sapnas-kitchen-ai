@@ -117,9 +117,9 @@ fun NotificationCenterScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    SecondaryButton("Mark all read", onClick = vm::markAllRead, modifier = Modifier.weight(1f))
+                    SecondaryButton("Mark read", onClick = vm::markAllRead, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Spacing.sm))
                     SecondaryButton(
-                        "Check Delays",
+                        "Delays",
                         onClick = {
                             scope.launch {
                                 val r = vm.checkTimeoutsNow()
@@ -127,8 +127,9 @@ fun NotificationCenterScreen(
                             }
                         },
                         modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = Spacing.sm),
                     )
-                    SecondaryButton("Settings", onClick = onOpenSettings, modifier = Modifier.weight(1f))
+                    SecondaryButton("Settings", onClick = onOpenSettings, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Spacing.sm))
                 }
                 watchdogNotice?.let {
                     Spacer(Modifier.height(Spacing.xs))
