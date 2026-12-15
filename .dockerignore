@@ -1,0 +1,13 @@
+.git
+.gradle
+.idea
+app
+gradle
+deliverables
+backend/node_modules
+backend/.env
+backend/.env.*
+backend/data
+backend/backups
+backend/*.db*
+backend/test
