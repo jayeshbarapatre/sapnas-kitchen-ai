@@ -1,18 +1,24 @@
 package com.sapnaskitchen.aiagent.features.orders
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -22,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -29,49 +37,46 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.core.format.formatRelative
 import com.sapnaskitchen.aiagent.core.format.formatRupees
+import com.sapnaskitchen.aiagent.coreui.components.Avatar
+import com.sapnaskitchen.aiagent.coreui.components.Divider
 import com.sapnaskitchen.aiagent.coreui.components.EmptyState
 import com.sapnaskitchen.aiagent.coreui.components.FilterChipRow
 import com.sapnaskitchen.aiagent.coreui.components.LoadingState
+import com.sapnaskitchen.aiagent.coreui.components.PrimaryButton
 import com.sapnaskitchen.aiagent.coreui.components.SkCard
 import com.sapnaskitchen.aiagent.coreui.components.SkScreen
 import com.sapnaskitchen.aiagent.coreui.components.SkSearchField
 import com.sapnaskitchen.aiagent.coreui.components.StatusPill
-import com.sapnaskitchen.aiagent.coreui.components.tone
-import com.sapnaskitchen.aiagent.coreui.theme.Spacing
-import com.sapnaskitchen.aiagent.coreui.theme.Radius
-import com.sapnaskitchen.aiagent.coreui.theme.MonoNumberStyle
-import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
-import com.sapnaskitchen.aiagent.coreui.components.Avatar
-import com.sapnaskitchen.aiagent.coreui.components.Divider
 import com.sapnaskitchen.aiagent.coreui.components.StatusTone
 import com.sapnaskitchen.aiagent.coreui.components.stage
-import com.sapnaskitchen.aiagent.domain.model.OrderSource
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.theme.MonoNumberStyle
+import com.sapnaskitchen.aiagent.coreui.theme.Radius
+import com.sapnaskitchen.aiagent.coreui.theme.Spacing
 import com.sapnaskitchen.aiagent.domain.model.Order
+import com.sapnaskitchen.aiagent.domain.model.OrderSource
 import com.sapnaskitchen.aiagent.domain.model.OrderStatus
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class OrderFilter(val label: String, val matches: (Order) -> Boolean) {
     ACTIVE("Active", { it.status.isActive }),
-    PENDING("Needs approval", { it.status == OrderStatus.PENDING_OWNER_CONFIRMATION || it.status == OrderStatus.AWAITING_CONFIRMATION }),
-    REVIEW("Manual review", { it.needsAttention }),
-    KITCHEN("In kitchen", { it.status in OrderStatus.kitchenQueue }),
+    NEEDS_ACTION("Needs Action", {
+        it.status == OrderStatus.PENDING_OWNER_CONFIRMATION ||
+            it.status == OrderStatus.AWAITING_CONFIRMATION ||
+            it.needsAttention
+    }),
+    KITCHEN("Kitchen", { it.status in OrderStatus.kitchenQueue }),
     DELIVERY("Delivery", { it.status in OrderStatus.deliveryQueue }),
-    PRIORITY("Priority requests", { it.priorityRequested && it.status.isActive }),
-    DONE("Delivered", { it.status == OrderStatus.DELIVERED }),
-    CANCELLED("Cancelled", { it.status == OrderStatus.CANCELLED }),
+    DONE("Done", { it.status == OrderStatus.DELIVERED || it.status == OrderStatus.CANCELLED }),
     ALL("All", { true }),
 }
 
@@ -81,12 +86,18 @@ data class OrdersUiState(
     val filter: OrderFilter = OrderFilter.ACTIVE,
     val orders: List<Order> = emptyList(),
     val totalCount: Int = 0,
+    val counts: Map<OrderFilter, Int> = emptyMap(),
 )
 
 @HiltViewModel
-class OrdersViewModel @Inject constructor(repository: OrderRepository) : ViewModel() {
+class OrdersViewModel @Inject constructor(
+    repository: OrderRepository,
+    private val actions: OrderActions,
+) : ViewModel() {
     private val query = MutableStateFlow("")
     private val filter = MutableStateFlow(OrderFilter.ACTIVE)
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
 
     val state = combine(repository.observeOrders(), query, filter) { all, q, f ->
         val needle = q.trim().lowercase()
@@ -95,11 +106,13 @@ class OrdersViewModel @Inject constructor(repository: OrderRepository) : ViewMod
                 it.customerName.lowercase().contains(needle) || it.customerPhone.contains(needle) ||
                 it.items.any { item -> item.name.lowercase().contains(needle) }
         }
-        OrdersUiState(false, q, f, filtered, all.size)
+        val counts = OrderFilter.entries.associateWith { ef -> all.count { ef.matches(it) } }
+        OrdersUiState(false, q, f, filtered, all.size, counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OrdersUiState())
 
     fun onQuery(q: String) { query.value = q }
     fun onFilter(f: OrderFilter) { filter.value = f }
+    fun advance(order: Order) = viewModelScope.launch { _messages.send(actions.advance(order)) }
 }
 
 @Composable
@@ -108,6 +121,7 @@ fun OrdersScreen(onOpenOrder: (Long) -> Unit, onNewOrder: () -> Unit, vm: Orders
     SkScreen(
         title = "Orders",
         subtitle = if (state.loading) null else "${state.totalCount} total · ${state.orders.size} shown",
+        messages = vm.messages,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNewOrder, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New order") },
@@ -119,7 +133,15 @@ fun OrdersScreen(onOpenOrder: (Long) -> Unit, onNewOrder: () -> Unit, vm: Orders
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.screen)) {
             SkSearchField(state.query, vm::onQuery, "Search name, phone, order no. or item")
             Spacer(Modifier.height(Spacing.sm))
-            FilterChipRow(OrderFilter.entries, state.filter, { it.label }, vm::onFilter)
+            FilterChipRow(
+                OrderFilter.entries,
+                state.filter,
+                { f ->
+                    val c = state.counts[f] ?: 0
+                    if (c > 0 && f != OrderFilter.ALL) "${f.label} ($c)" else f.label
+                },
+                vm::onFilter,
+            )
             when {
                 state.loading -> LoadingState()
                 state.totalCount == 0 -> EmptyState(
@@ -132,7 +154,28 @@ fun OrdersScreen(onOpenOrder: (Long) -> Unit, onNewOrder: () -> Unit, vm: Orders
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     contentPadding = PaddingValues(top = Spacing.md, bottom = 112.dp),
                 ) {
-                    items(state.orders, key = { it.id }) { order -> OrderCard(order, modifier = Modifier.animateItem()) { onOpenOrder(order.id) } }
+                    items(state.orders, key = { it.id }) { order ->
+                        val step = order.primaryStep()
+                        OrderCard(
+                            order = order,
+                            trailing = step?.let { s ->
+                                {
+                                    val canQuickAdvance = s.action == PrimaryAction.TRANSITION ||
+                                        s.action == PrimaryAction.CUSTOMER_CONFIRMED ||
+                                        s.action == PrimaryAction.ADVANCE_TO_DELIVERY
+                                    PrimaryButton(
+                                        text = s.label,
+                                        onClick = {
+                                            if (canQuickAdvance) vm.advance(order) else onOpenOrder(order.id)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        icon = Icons.Default.Check,
+                                    )
+                                }
+                            },
+                            modifier = Modifier.animateItem(),
+                        ) { onOpenOrder(order.id) }
+                    }
                 }
             }
         }

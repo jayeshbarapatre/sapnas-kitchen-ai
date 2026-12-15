@@ -11,6 +11,7 @@ import com.sapnaskitchen.aiagent.database.entity.OrderEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,16 +103,33 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
+    fun migration_4_to_5_adds_messaging_tables_and_keeps_bookings() {
+        val name = "migration-45.db"
+        helper.createDatabase(name, 4).apply {
+            execSQL("INSERT INTO orders (id,orderNumber,customerId,customerName,customerPhone,deliveryAddress,status,source,subtotalPaise,deliveryFeePaise,totalPaise,notes,estimatedDeliveryMinutes,createdAt,updatedAt,needsManualReview,receivedWhileClosed,priorityRequested,priorityNote) VALUES (1,'SK-1',NULL,'Asha','+919876543210','Addr','BOOKED','MANUAL',50000,0,50000,'',180,100,100,0,0,0,'')")
+            execSQL("INSERT INTO delivery_bookings (id,orderId,attempt,mode,status,porterReference,pickupAddress,dropAddress,paymentMode,createdAt,updatedAt,bookedAt) VALUES (1,1,1,'MANUAL','BOOKED','CRN1','Kitchen','Addr','NOT_RECORDED',100,100,100)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 5, true, SkDatabase.MIGRATION_4_5)
+        db.query("SELECT porterReference, trackingUrl FROM delivery_bookings WHERE id = 1").use {
+            it.moveToFirst(); assertEquals("CRN1", it.getString(0)); assertTrue(it.isNull(1))
+        }
+        db.query("SELECT COUNT(*) FROM automation_messages").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM payment_qrs").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM menu_documents").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+    }
+
+    @Test
     fun full_chain_1_to_4_opens_with_room() {
         val name = "chain.db"
         helper.createDatabase(name, 1).apply {
             execSQL("INSERT INTO orders (id,orderNumber,customerId,customerName,customerPhone,deliveryAddress,status,source,subtotalPaise,deliveryFeePaise,totalPaise,notes,estimatedDeliveryMinutes,createdAt,updatedAt) VALUES (1,'SK-1',NULL,'Asha','+919876543210','Addr','CONFIRMED','MANUAL',50000,0,50000,'',180,100,100)")
             close()
         }
-        helper.runMigrationsAndValidate(name, 4, true, SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4).close()
+        helper.runMigrationsAndValidate(name, 5, true, SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4, SkDatabase.MIGRATION_4_5).close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(ctx, SkDatabase::class.java, name)
-            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4).build()
+            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4, SkDatabase.MIGRATION_4_5).build()
         runTest {
             val o = room.orderDao().get(1)!!
             assertEquals("CONFIRMED", o.order.status)

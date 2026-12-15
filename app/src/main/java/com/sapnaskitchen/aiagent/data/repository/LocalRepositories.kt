@@ -78,7 +78,7 @@ internal fun DeliveryBookingEntity.toDomain() = Delivery(
     updatedAt = updatedAt, bookedAt = bookedAt, pickupAddress = pickupAddress, dropAddress = dropAddress,
     dropLatitude = dropLatitude, dropLongitude = dropLongitude,
     paymentMode = safeEnum(paymentMode, DeliveryPaymentMode.NOT_RECORDED),
-    failureReason = failureReason, createdAt = createdAt,
+    failureReason = failureReason, createdAt = createdAt, trackingUrl = trackingUrl,
 )
 
 internal fun Delivery.toEntity() = DeliveryBookingEntity(
@@ -86,7 +86,7 @@ internal fun Delivery.toEntity() = DeliveryBookingEntity(
     porterReference = porterReference, driverName = driverName, driverPhone = driverPhone, farePaise = farePaise,
     pickupAddress = pickupAddress, dropAddress = dropAddress, dropLatitude = dropLatitude, dropLongitude = dropLongitude,
     paymentMode = paymentMode.name, failureReason = failureReason, createdAt = createdAt, updatedAt = updatedAt,
-    bookedAt = bookedAt,
+    bookedAt = bookedAt, trackingUrl = trackingUrl,
 )
 
 internal fun OrderWithDetails.toDomain() = Order(
@@ -124,6 +124,10 @@ internal fun OrderWithDetails.toDomain() = Order(
     priorityNote = order.priorityNote,
     conversationId = order.conversationId,
     requestKey = order.requestKey,
+    paymentStatus = safeEnum(order.paymentStatus, com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.UNPAID),
+    paidAmountPaise = order.paidAmountPaise,
+    paymentVerifiedAt = order.paymentVerifiedAt,
+    paymentReference = order.paymentReference,
 )
 
 private fun Order.toEntity(customerId: Long?) = OrderEntity(
@@ -136,7 +140,8 @@ private fun Order.toEntity(customerId: Long?) = OrderEntity(
     ownerApprovedAt = ownerApprovedAt, confirmedAt = confirmedAt, estimatedDeliveryAt = estimatedDeliveryAt,
     readyAt = readyAt, deliveredAt = deliveredAt, cancelledAt = cancelledAt, cancelReason = cancelReason,
     priorityRequested = priorityRequested, priorityNote = priorityNote, conversationId = conversationId,
-    requestKey = requestKey,
+    requestKey = requestKey, paymentStatus = paymentStatus.name, paidAmountPaise = paidAmountPaise,
+    paymentVerifiedAt = paymentVerifiedAt, paymentReference = paymentReference,
 )
 
 private fun OrderEventEntity.toDomain() = OrderEvent(
@@ -162,6 +167,14 @@ internal fun ConversationEntity.toDomain() = Conversation(
     manualTakeover = manualTakeover, takeoverAt = takeoverAt,
     sendLockHolder = safeEnum(sendLockHolder, SendLockHolder.NONE), sendLockUntil = sendLockUntil,
     notificationTitle = notificationTitle, agentState = agentState,
+    workflowState = com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.fromStored(workflowState),
+    failedUnderstandCount = failedUnderstandCount,
+    takeoverReason = takeoverReason,
+    assignedAgentName = assignedAgentName,
+    takeoverBy = takeoverBy,
+    lastCompletedStep = lastCompletedStep,
+    activeIncidentKey = activeIncidentKey,
+    linkedOrderId = linkedOrderId,
 )
 
 private fun MessageEntity.toDomain() = Message(
@@ -195,6 +208,8 @@ class OrderRepositoryImpl @Inject constructor(
     override suspend fun getOrder(id: Long): Order? = orderDao.get(id)?.toDomain()
     override suspend fun findByRequestKey(key: String): Order? =
         orderDao.findByRequestKey(key)?.let { orderDao.get(it.id)?.toDomain() }
+    override suspend fun findByOrderNumber(orderNumber: String): Order? =
+        orderDao.findByOrderNumber(orderNumber)?.let { orderDao.get(it.id)?.toDomain() }
     override suspend fun recentActiveForPhone(phoneE164: String, since: Long): List<Order> =
         orderDao.recentActiveForPhone(phoneE164, since).map { it.toDomain() }
     override suspend fun ordersForPhoneWithStatus(phoneE164: String, statuses: Collection<OrderStatus>): List<Order> =
@@ -208,6 +223,13 @@ class OrderRepositoryImpl @Inject constructor(
             confirmed = it.confirmed, preparing = it.preparing, ready = it.ready, outForDelivery = it.outForDelivery,
             porterBookings = it.porterBookings, deliveredToday = it.deliveredToday, manualReview = it.manualReview,
             revenueTodayPaise = it.revenueTodayPaise, activeOrders = it.activeOrders,
+            verifiedTurnoverTodayPaise = it.verifiedTurnoverTodayPaise,
+            totalOrdersAllTime = it.totalOrdersAllTime,
+            paidOrdersCount = it.paidOrdersCount,
+            unpaidOrdersCount = it.unpaidOrdersCount,
+            pendingOrdersCount = it.pendingOrdersCount,
+            completedOrdersCount = it.completedOrdersCount,
+            averageVerifiedOrderValuePaise = it.averageVerifiedOrderValuePaise,
         )
     }
 
@@ -524,6 +546,22 @@ class ConversationRepositoryImpl @Inject constructor(
         dao.setSendLock(conversationId, holder.name, until)
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = dao.setNotificationTitle(conversationId, title)
     override suspend fun setAgentState(conversationId: Long, state: String) = dao.setAgentState(conversationId, state)
+    override suspend fun updateWorkflowState(
+        conversationId: Long,
+        state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState,
+        reason: String,
+        lastStep: String,
+        incidentKey: String?,
+        orderId: Long?,
+    ) = dao.updateWorkflowState(conversationId, state.name, reason, lastStep, incidentKey, orderId)
+
+    override suspend fun setFailedUnderstandCount(conversationId: Long, count: Int) = dao.setFailedUnderstandCount(conversationId, count)
+    override suspend fun assignAgent(conversationId: Long, agentName: String) =
+        dao.assignAgent(conversationId, agentName.trim(), clock.now())
+    override suspend fun ownerTakeOver(conversationId: Long, ownerName: String, lockUntil: Long) =
+        dao.ownerTakeOver(conversationId, ownerName.trim(), clock.now(), lockUntil)
+    override suspend fun setWorkflowStateOnly(conversationId: Long, state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState) =
+        dao.setWorkflowStateOnly(conversationId, state.name)
     override fun observeAttention() = kotlinx.coroutines.flow.combine(dao.observeDraftCount(), dao.observeTakeoverCount()) { d, t ->
         com.sapnaskitchen.aiagent.domain.repository.ChatAttention(d, t)
     }

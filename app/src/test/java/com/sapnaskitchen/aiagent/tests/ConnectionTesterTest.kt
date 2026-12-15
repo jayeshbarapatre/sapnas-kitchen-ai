@@ -96,7 +96,10 @@ class ConnectionTesterTest {
     }
 
     @Test fun `porter requires pickup coordinates before calling`() = runTest {
-        val settings = FakeSettingsRepository(config = IntegrationConfig(porterBaseUrl = server.url("/").toString()))
+        val settings = FakeSettingsRepository(
+            OwnerSettings(pickupLatitude = null, pickupLongitude = null),
+            IntegrationConfig(porterBaseUrl = server.url("/").toString()),
+        )
         val r = PorterConnectionTester(http, FakeCredentials(CredentialKey.PORTER_API_KEY to "pk"), settings).test()
         assertFalse(r.success)
         assertEquals(0, server.requestCount)

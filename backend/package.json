@@ -1,0 +1,20 @@
+{
+  "name": "sapnas-kitchen-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "24/7 Cloud Backend for Sapna's Kitchen AI (Meta WhatsApp Cloud API webhooks, AI order agent, Chef alerts, Porter, Payment verification, FCM)",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/server.test.mjs",
+    "test:pg": "node --test test/postgres.test.mjs",
+    "migrate:sqlite-to-pg": "node src/migrate-sqlite-to-pg.mjs",
+    "backup:pg": "node src/backup.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

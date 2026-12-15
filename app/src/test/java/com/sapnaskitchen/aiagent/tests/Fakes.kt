@@ -121,6 +121,8 @@ class FakeOrders(private val clock: Clock = TestClock()) : OrderRepository {
     override fun observeEvents(orderId: Long) = events.map { l -> l.filter { it.orderId == orderId } }
     override suspend fun getOrder(id: Long) = orders.value.firstOrNull { it.id == id }
     override suspend fun findByRequestKey(key: String) = orders.value.firstOrNull { it.requestKey == key }
+    override suspend fun findByOrderNumber(orderNumber: String) =
+        orders.value.firstOrNull { it.orderNumber.replace("-", "").equals(orderNumber.replace("-", ""), ignoreCase = true) }
     override suspend fun recentActiveForPhone(phoneE164: String, since: Long) =
         orders.value.filter { it.customerPhone == phoneE164 && it.createdAt >= since && it.status.isActive }
     override suspend fun ordersForPhoneWithStatus(phoneE164: String, statuses: Collection<OrderStatus>) =
@@ -244,6 +246,24 @@ class FakeConversations(private val clock: Clock = TestClock()) : ConversationRe
         edit(conversationId) { it.copy(sendLockHolder = holder, sendLockUntil = until) }
     override suspend fun setNotificationTitle(conversationId: Long, title: String?) = edit(conversationId) { it.copy(notificationTitle = title) }
     override suspend fun setAgentState(conversationId: Long, state: String) = edit(conversationId) { it.copy(agentState = state) }
+    override suspend fun updateWorkflowState(
+        conversationId: Long,
+        state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState,
+        reason: String,
+        lastStep: String,
+        incidentKey: String?,
+        orderId: Long?,
+    ) = edit(conversationId) {
+        it.copy(workflowState = state, takeoverReason = reason, lastCompletedStep = lastStep, activeIncidentKey = incidentKey, linkedOrderId = orderId ?: it.linkedOrderId)
+    }
+    override suspend fun setFailedUnderstandCount(conversationId: Long, count: Int) = edit(conversationId) { it.copy(failedUnderstandCount = count) }
+    override suspend fun assignAgent(conversationId: Long, agentName: String) = edit(conversationId) {
+        it.copy(assignedAgentName = agentName, workflowState = com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.HUMAN_ASSIGNED, manualTakeover = true, takeoverAt = it.takeoverAt ?: clock.now())
+    }
+    override suspend fun ownerTakeOver(conversationId: Long, ownerName: String, lockUntil: Long) = edit(conversationId) {
+        it.copy(takeoverBy = ownerName, takeoverAt = it.takeoverAt ?: clock.now(), manualTakeover = true, workflowState = com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.HUMAN_HANDLING, sendLockHolder = SendLockHolder.OWNER, sendLockUntil = lockUntil)
+    }
+    override suspend fun setWorkflowStateOnly(conversationId: Long, state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState) = edit(conversationId) { it.copy(workflowState = state) }
     override fun observeAttention() = kotlinx.coroutines.flow.combine(messages, conversations) { m, c ->
         com.sapnaskitchen.aiagent.domain.repository.ChatAttention(
             m.count { it.direction == MessageDirection.OUTGOING && it.outgoingState == OutgoingState.DRAFT }, c.count { it.manualTakeover })
@@ -293,3 +313,84 @@ fun createOrderUseCase(
     menu: MenuRepository = FakeMenu(THALI, KHICHDI, DHOKLA),
     clock: Clock = TestClock(),
 ) = com.sapnaskitchen.aiagent.domain.usecase.CreateManualOrderUseCase(orders, settings, audit, menu, clock)
+
+class FakePaymentRepository(private val orders: FakeOrders, private val clock: Clock) : com.sapnaskitchen.aiagent.domain.repository.PaymentRepository {
+    val records = MutableStateFlow<List<com.sapnaskitchen.aiagent.domain.model.PaymentRecord>>(emptyList())
+    private var nextId = 1L
+    override fun observeAll() = records
+    override fun observeForOrder(orderId: Long) = records.map { l -> l.filter { it.orderId == orderId } }
+    override suspend fun latestForOrder(orderId: Long) = records.value.filter { it.orderId == orderId }.maxByOrNull { it.createdAt }
+    override suspend fun findByDedupeKey(key: String) = records.value.firstOrNull { it.dedupeKey == key }
+    override suspend fun findByGatewayTxId(txId: String) = records.value.firstOrNull { it.gatewayTransactionId == txId }
+    override suspend fun insert(record: com.sapnaskitchen.aiagent.domain.model.PaymentRecord): Long {
+        if (records.value.any { it.dedupeKey == record.dedupeKey }) return -1L
+        val id = nextId++
+        records.update { it + record.copy(id = id) }
+        return id
+    }
+    override suspend fun update(record: com.sapnaskitchen.aiagent.domain.model.PaymentRecord) =
+        records.update { l -> l.map { if (it.id == record.id) record else it } }
+    override suspend fun updateOrderPayment(
+        orderId: Long,
+        paymentStatus: com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus,
+        paidAmountPaise: Long,
+        verifiedAt: Long?,
+        reference: String?,
+    ) = orders.orders.update { l ->
+        l.map {
+            if (it.id == orderId) it.copy(paymentStatus = paymentStatus, paidAmountPaise = paidAmountPaise, paymentVerifiedAt = verifiedAt, paymentReference = reference, updatedAt = clock.now())
+            else it
+        }
+    }
+}
+
+class FakeNotificationRepository(private val clock: Clock) : com.sapnaskitchen.aiagent.domain.repository.OwnerNotificationRepository {
+    val items = MutableStateFlow<List<com.sapnaskitchen.aiagent.domain.model.OwnerNotification>>(emptyList())
+    private var nextId = 1L
+    override fun observeAll(limit: Int) = items
+    override fun observeUnreadCount() = items.map { l -> l.count { !it.isRead } }
+    override fun observeCriticalUnreadCount() = items.map { l -> l.count { !it.isRead && it.category == com.sapnaskitchen.aiagent.domain.model.NotificationCategory.TAKEOVER } }
+    override suspend fun findByEventKey(eventKey: String) = items.value.firstOrNull { it.eventKey == eventKey }
+    override suspend fun retryable() = items.value.filter {
+        (it.deliveryStatus == com.sapnaskitchen.aiagent.domain.model.NotificationDeliveryStatus.FCM_FAILED ||
+            it.deliveryStatus == com.sapnaskitchen.aiagent.domain.model.NotificationDeliveryStatus.FCM_QUEUED) && it.retryCount < 3
+    }
+    override suspend fun insertIfAbsent(notification: com.sapnaskitchen.aiagent.domain.model.OwnerNotification): Long? {
+        if (items.value.any { it.eventKey == notification.eventKey }) return null
+        val id = nextId++
+        items.update { it + notification.copy(id = id) }
+        return id
+    }
+    override suspend fun markRead(id: Long) = items.update { l -> l.map { if (it.id == id) it.copy(isRead = true, updatedAt = clock.now()) else it } }
+    override suspend fun markAllRead() = items.update { l -> l.map { it.copy(isRead = true, updatedAt = clock.now()) } }
+    override suspend fun updateDelivery(id: Long, status: com.sapnaskitchen.aiagent.domain.model.NotificationDeliveryStatus, error: String?, retryCount: Int) =
+        items.update { l -> l.map { if (it.id == id) it.copy(deliveryStatus = status, deliveryError = error, retryCount = retryCount, updatedAt = clock.now()) else it } }
+}
+
+class FakeTakeoverRepository : com.sapnaskitchen.aiagent.domain.repository.TakeoverRepository {
+    val items = MutableStateFlow<List<com.sapnaskitchen.aiagent.domain.model.TakeoverIncident>>(emptyList())
+    private var nextId = 1L
+    override fun observeAll() = items
+    override fun observeActiveCount() = items.map { l ->
+        l.count {
+            it.state !in setOf(
+                com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.RESOLVED,
+                com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.AI_RESUMED,
+                com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.AI_ACTIVE,
+            )
+        }
+    }
+    override suspend fun activeForConversation(conversationId: Long) =
+        items.value.firstOrNull { it.conversationId == conversationId && it.state != com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState.RESOLVED }
+    override suspend fun latestForConversation(conversationId: Long) =
+        items.value.filter { it.conversationId == conversationId }.maxByOrNull { it.createdAt }
+    override suspend fun findByIncidentKey(key: String) = items.value.firstOrNull { it.incidentKey == key }
+    override suspend fun insertIfAbsent(incident: com.sapnaskitchen.aiagent.domain.model.TakeoverIncident): Long? {
+        if (items.value.any { it.incidentKey == incident.incidentKey }) return null
+        val id = nextId++
+        items.update { it + incident.copy(id = id) }
+        return id
+    }
+    override suspend fun update(incident: com.sapnaskitchen.aiagent.domain.model.TakeoverIncident) =
+        items.update { l -> l.map { if (it.id == incident.id) incident else it } }
+}

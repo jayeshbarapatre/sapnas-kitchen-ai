@@ -84,6 +84,7 @@ interface OrderRepository {
 
     suspend fun getOrder(id: Long): Order?
     suspend fun findByRequestKey(key: String): Order?
+    suspend fun findByOrderNumber(orderNumber: String): Order?
     suspend fun recentActiveForPhone(phoneE164: String, since: Long): List<Order>
     suspend fun ordersForPhoneWithStatus(phoneE164: String, statuses: Collection<OrderStatus>): List<Order>
     suspend fun ordersWithStatus(statuses: Collection<OrderStatus>): List<Order>
@@ -159,6 +160,18 @@ interface ConversationRepository {
     suspend fun setSendLock(conversationId: Long, holder: SendLockHolder, until: Long)
     suspend fun setNotificationTitle(conversationId: Long, title: String?)
     suspend fun setAgentState(conversationId: Long, state: String)
+    suspend fun updateWorkflowState(
+        conversationId: Long,
+        state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState,
+        reason: String,
+        lastStep: String,
+        incidentKey: String?,
+        orderId: Long? = null,
+    )
+    suspend fun setFailedUnderstandCount(conversationId: Long, count: Int)
+    suspend fun assignAgent(conversationId: Long, agentName: String)
+    suspend fun ownerTakeOver(conversationId: Long, ownerName: String, lockUntil: Long)
+    suspend fun setWorkflowStateOnly(conversationId: Long, state: com.sapnaskitchen.aiagent.domain.model.ConversationWorkflowState)
 
     /** Unsent reply drafts and chats the owner has taken over. */
     fun observeAttention(): Flow<ChatAttention>

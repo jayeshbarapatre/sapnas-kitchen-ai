@@ -69,12 +69,15 @@ import com.sapnaskitchen.aiagent.coreui.components.StatusTone
 import com.sapnaskitchen.aiagent.coreui.components.ToggleRow
 import com.sapnaskitchen.aiagent.coreui.components.tone
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.automation.messaging.ChefOrderTicket
 import com.sapnaskitchen.aiagent.domain.model.DeliveryPaymentMode
 import com.sapnaskitchen.aiagent.domain.model.Order
 import com.sapnaskitchen.aiagent.domain.model.OrderEvent
 import com.sapnaskitchen.aiagent.domain.model.OrderStatus
+import com.sapnaskitchen.aiagent.domain.model.OwnerSettings
 import com.sapnaskitchen.aiagent.domain.repository.ConversationRepository
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
+import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
 import com.sapnaskitchen.aiagent.domain.usecase.AdvanceToDeliveryUseCase
 import com.sapnaskitchen.aiagent.domain.usecase.ConfirmDropLocationUseCase
 import com.sapnaskitchen.aiagent.domain.usecase.MarkBookingFailedUseCase
@@ -108,7 +111,11 @@ fun Order.primaryStep(): PrimaryStep? = when (status) {
     OrderStatus.NEW -> PrimaryStep("Collect details", PrimaryAction.TRANSITION, OrderStatus.COLLECTING_DETAILS)
     OrderStatus.COLLECTING_DETAILS -> PrimaryStep("Details complete — ask customer to confirm", PrimaryAction.TRANSITION, OrderStatus.AWAITING_CONFIRMATION)
     OrderStatus.AWAITING_CONFIRMATION -> PrimaryStep("Customer confirmed", PrimaryAction.CUSTOMER_CONFIRMED)
-    OrderStatus.PENDING_OWNER_CONFIRMATION -> PrimaryStep("Approve order", PrimaryAction.TRANSITION, OrderStatus.CONFIRMED)
+    OrderStatus.PENDING_OWNER_CONFIRMATION -> if (customerConfirmedAt == null) {
+        PrimaryStep("Customer confirmed", PrimaryAction.CUSTOMER_CONFIRMED)
+    } else {
+        PrimaryStep("Approve order", PrimaryAction.TRANSITION, OrderStatus.CONFIRMED)
+    }
     OrderStatus.CONFIRMED -> PrimaryStep("Send to kitchen", PrimaryAction.TRANSITION, OrderStatus.SENT_TO_KITCHEN)
     OrderStatus.SENT_TO_KITCHEN -> PrimaryStep("Start preparing", PrimaryAction.TRANSITION, OrderStatus.PREPARING)
     OrderStatus.PREPARING -> PrimaryStep("Mark ready", PrimaryAction.TRANSITION, OrderStatus.READY)
@@ -161,9 +168,10 @@ class OrderActions @Inject constructor(
     suspend fun recordBooking(
         orderId: Long, reference: String, driver: String, driverPhone: String, fare: String,
         paymentMode: DeliveryPaymentMode = DeliveryPaymentMode.NOT_RECORDED,
+        trackingUrl: String = "",
     ): ActionResult {
         val farePaise = if (fare.isBlank()) null else parseRupeesToPaise(fare) ?: return ActionResult.Blocked("Fare is not a valid amount.")
-        return recordBooking(orderId, reference, driver, driverPhone, farePaise, paymentMode)
+        return recordBooking(orderId, reference, driver, driverPhone, farePaise, paymentMode, trackingUrl)
     }
 }
 
@@ -180,8 +188,61 @@ class OrderDetailViewModel @Inject constructor(
     private val confirmLocation: ConfirmDropLocationUseCase,
     private val markFailed: MarkBookingFailedUseCase,
     private val geocoder: com.sapnaskitchen.aiagent.integrations.maps.GeocodingClient,
+    private val messaging: com.sapnaskitchen.aiagent.automation.messaging.MessagingAutomation,
+    messagingRepo: com.sapnaskitchen.aiagent.domain.repository.MessagingRepository,
+    settingsRepository: SettingsRepository,
+    private val paymentWorkflow: com.sapnaskitchen.aiagent.domain.usecase.PaymentWorkflowUseCases,
+    paymentRepository: com.sapnaskitchen.aiagent.domain.repository.PaymentRepository,
 ) : ViewModel() {
     private val orderId = savedStateHandle.toRoute<Route.OrderDetail>().orderId
+
+    val ownerSettings = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OwnerSettings())
+
+    /** Automated WhatsApp messages for this order (payment QR, tracking link) with their real results. */
+    val autoMessages = messagingRepo.observeMessagesForOrder(orderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val paymentRecords = paymentRepository.observeForOrder(orderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun generatePaymentQr() = viewModelScope.launch {
+        report(paymentWorkflow.generatePaymentQrForOrder(orderId, "OWNER"), "Payment QR prepared for customer")
+    }
+
+    fun submitScreenshot(note: String) = viewModelScope.launch {
+        report(paymentWorkflow.submitScreenshotForReview(orderId, note), "Screenshot logged — verify TX ID before marking Paid")
+    }
+
+    fun verifyPaymentTx(txId: String, rupeesInput: String) = viewModelScope.launch {
+        val paise = parseRupeesToPaise(rupeesInput) ?: current()?.totalPaise ?: -1L
+        report(
+            paymentWorkflow.verifyPayment(
+                orderId = orderId,
+                transactionId = txId,
+                amountPaise = paise,
+                method = com.sapnaskitchen.aiagent.domain.model.PaymentMethod.MANUAL_RECONCILED,
+                verifiedBy = "OWNER",
+            ),
+            "Payment verified & recorded",
+        )
+    }
+
+    fun failPayment(reason: String) = viewModelScope.launch {
+        report(paymentWorkflow.markPaymentFailed(orderId, reason), "Payment marked failed; alert raised")
+    }
+
+    fun resendQr() = viewModelScope.launch {
+        _messages.send(com.sapnaskitchen.aiagent.features.messaging.MessagingAutomationViewModel.describe(messaging.resendQrManually(orderId)))
+    }
+
+    fun resendTracking() = viewModelScope.launch {
+        _messages.send(com.sapnaskitchen.aiagent.features.messaging.MessagingAutomationViewModel.describe(messaging.resendTrackingManually(orderId)))
+    }
+
+    fun retryMessage(id: Long) = viewModelScope.launch {
+        _messages.send(com.sapnaskitchen.aiagent.features.messaging.MessagingAutomationViewModel.describe(messaging.retry(id)))
+    }
 
     val state = combine(repository.observeOrder(orderId), repository.observeEvents(orderId)) { o, events ->
         if (o == null) LoadState.Missing else LoadState.Ready(OrderDetailUi(o, events))
@@ -204,9 +265,9 @@ class OrderDetailViewModel @Inject constructor(
     }
     fun cancel(reason: String) = viewModelScope.launch { current()?.let { _messages.send(actions.cancel(it, reason)) } }
 
-    fun recordBooking(reference: String, driver: String, phone: String, fare: String, payment: DeliveryPaymentMode, onDone: () -> Unit) =
+    fun recordBooking(reference: String, driver: String, phone: String, fare: String, payment: DeliveryPaymentMode, tracking: String, onDone: () -> Unit) =
         viewModelScope.launch {
-            when (val r = actions.recordBooking(orderId, reference, driver, phone, fare, payment)) {
+            when (val r = actions.recordBooking(orderId, reference, driver, phone, fare, payment, tracking)) {
                 ActionResult.Success -> { _messages.send("Booking details saved"); onDone() }
                 is ActionResult.Blocked -> _messages.send(r.message)
             }
@@ -272,6 +333,9 @@ fun OrderDetailScreen(
     var locationSheet by rememberSaveable { mutableStateOf(false) }
     var reviewSheet by rememberSaveable { mutableStateOf(false) }
     var prioritySheet by rememberSaveable { mutableStateOf(false) }
+    var verifyPaymentDialog by rememberSaveable { mutableStateOf(false) }
+    var screenshotDialog by rememberSaveable { mutableStateOf(false) }
+    var failPaymentDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.openConversation.collect(onOpenConversation) }
 
     val ui = (state as? LoadState.Ready)?.value
@@ -320,6 +384,20 @@ fun OrderDetailScreen(
                             }
                         }, Modifier.fillMaxWidth(), icon = Icons.Default.Check)
                     }
+                    val ownerSettings by vm.ownerSettings.collectAsStateWithLifecycle()
+                    if (o.status in OrderStatus.readyEligible && ownerSettings.operatorNumber.isNotBlank()) {
+                        SecondaryButton(
+                            "Send order to Chef (${PhoneValidator.display(ownerSettings.operatorNumber)})",
+                            {
+                                val ticket = ChefOrderTicket.format(o, ownerSettings)
+                                if (!ExternalApps.openWhatsAppChat(context, ownerSettings.operatorNumber, ticket)) {
+                                    vm.say("Could not open WhatsApp on this phone.")
+                                }
+                            },
+                            Modifier.fillMaxWidth(),
+                            icon = Icons.Default.Chat,
+                        )
+                    }
                     if (o.status.isActive) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             if (o.status.isPreConfirmation) {
@@ -349,6 +427,18 @@ fun OrderDetailScreen(
                         SkCard { Text(o.notes) }
                     }
                     DeliverySection(o, context, onBook = { bookingSheet = true }, onFailed = { failedDialog = true })
+                    val paymentRecords by vm.paymentRecords.collectAsStateWithLifecycle()
+                    PaymentVerificationSection(
+                        o = o,
+                        records = paymentRecords,
+                        onGenerateQr = vm::generatePaymentQr,
+                        onLogScreenshot = { screenshotDialog = true },
+                        onVerifyTx = { verifyPaymentDialog = true },
+                        onMarkFailed = { failPaymentDialog = true },
+                    )
+                    val autoMessages by vm.autoMessages.collectAsStateWithLifecycle()
+                    WhatsAppMessagesSection(o, autoMessages, onResendQr = vm::resendQr, onResendTracking = vm::resendTracking,
+                        onRetry = vm::retryMessage, onAddTracking = { bookingSheet = true })
                     SectionHeader("Timeline")
                     SkCard {
                         KeyValueRow("Enquiry / created", formatDateTime(o.createdAt))
@@ -388,8 +478,8 @@ fun OrderDetailScreen(
                     )
                 }
                 if (bookingSheet) {
-                    BookingSheet(o, onDismiss = { bookingSheet = false }) { ref, driver, phone, fare, payment ->
-                        vm.recordBooking(ref, driver, phone, fare, payment) { bookingSheet = false }
+                    BookingSheet(o, onDismiss = { bookingSheet = false }) { ref, driver, phone, fare, payment, tracking ->
+                        vm.recordBooking(ref, driver, phone, fare, payment, tracking) { bookingSheet = false }
                     }
                 }
                 if (failedDialog) {
@@ -404,6 +494,30 @@ fun OrderDetailScreen(
                 }
                 if (prioritySheet) {
                     PrioritySheet(o, onDismiss = { prioritySheet = false }) { requested, note -> vm.setPriorityRequest(requested, note); prioritySheet = false }
+                }
+                if (verifyPaymentDialog) {
+                    VerifyPaymentDialog(o, onDismiss = { verifyPaymentDialog = false }) { tx, amt ->
+                        vm.verifyPaymentTx(tx, amt)
+                        verifyPaymentDialog = false
+                    }
+                }
+                if (screenshotDialog) {
+                    ReasonDialog(
+                        title = "Log payment screenshot",
+                        text = "Screenshot upload NEVER marks an order Paid. Verify the transaction ID afterwards.",
+                        confirm = "Log for review",
+                        onConfirm = { note -> vm.submitScreenshot(note); screenshotDialog = false },
+                        onDismiss = { screenshotDialog = false },
+                    )
+                }
+                if (failPaymentDialog) {
+                    ReasonDialog(
+                        title = "Payment failed?",
+                        text = "Enter why payment failed or could not be reconciled.",
+                        confirm = "Mark failed",
+                        onConfirm = { r -> vm.failPayment(r); failPaymentDialog = false },
+                        onDismiss = { failPaymentDialog = false },
+                    )
                 }
             }
         }
@@ -495,13 +609,14 @@ fun ReasonDialog(title: String, text: String, confirm: String, onConfirm: (Strin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BookingSheet(order: Order, onDismiss: () -> Unit, onSave: (String, String, String, String, DeliveryPaymentMode) -> Unit) {
+fun BookingSheet(order: Order, onDismiss: () -> Unit, onSave: (String, String, String, String, DeliveryPaymentMode, String) -> Unit) {
     val d = order.delivery?.takeIf { it.status.isOpen }
     var ref by rememberSaveable { mutableStateOf(d?.porterReference.orEmpty()) }
     var driver by rememberSaveable { mutableStateOf(d?.driverName.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(d?.driverPhone?.let(PhoneValidator::display).orEmpty()) }
     var fare by rememberSaveable { mutableStateOf(d?.farePaise?.let { paiseToInput(it) }.orEmpty()) }
     var payment by rememberSaveable { mutableStateOf(d?.paymentMode ?: DeliveryPaymentMode.NOT_RECORDED) }
+    var tracking by rememberSaveable { mutableStateOf(d?.trackingUrl.orEmpty()) }
     SkBottomSheet(onDismiss = onDismiss, title = if (d == null) "Record Porter booking" else "Edit Porter booking") {
         InfoBanner(
             "Book the rider in the Porter app first (pickup: your kitchen, drop: ${order.deliveryAddress}), then save the details here. " +
@@ -512,6 +627,8 @@ fun BookingSheet(order: Order, onDismiss: () -> Unit, onSave: (String, String, S
         SkTextField(driver, { driver = it }, "Rider name")
         SkTextField(phone, { phone = it }, "Rider phone", keyboardType = KeyboardType.Phone)
         SkTextField(fare, { fare = it }, "Fare", keyboardType = KeyboardType.Decimal, prefix = "₹")
+        SkTextField(tracking, { tracking = it }, "Tracking link from Porter (optional)", keyboardType = KeyboardType.Uri,
+            supporting = "Paste the https:// tracking link Porter gives for this booking. It is sent to this order's customer only if tracking automation is on.")
         Text("Payment option you chose in the Porter app", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Spacing.sm))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             DeliveryPaymentMode.entries.forEach { m ->
@@ -527,7 +644,7 @@ fun BookingSheet(order: Order, onDismiss: () -> Unit, onSave: (String, String, S
             }
         }
         Spacer(Modifier.height(Spacing.md))
-        PrimaryButton("Save booking", { onSave(ref, driver, phone, fare, payment) }, Modifier.fillMaxWidth())
+        PrimaryButton("Save booking", { onSave(ref, driver, phone, fare, payment, tracking) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -589,4 +706,144 @@ private fun PrioritySheet(order: Order, onDismiss: () -> Unit, onSave: (Boolean,
         Spacer(Modifier.height(Spacing.md))
         PrimaryButton("Save", { onSave(requested, note) }, Modifier.fillMaxWidth())
     }
+}
+
+
+/** Payment QR / tracking-link messages for this order, plus manual resend. Payment status is never changed here. */
+@Composable
+private fun WhatsAppMessagesSection(
+    o: Order,
+    messages: List<com.sapnaskitchen.aiagent.domain.model.AutoMessage>,
+    onResendQr: () -> Unit,
+    onResendTracking: () -> Unit,
+    onRetry: (Long) -> Unit,
+    onAddTracking: () -> Unit,
+) {
+    val d = o.delivery
+    val booked = d != null && (d.status == com.sapnaskitchen.aiagent.domain.model.DeliveryStatus.BOOKED ||
+        d.status == com.sapnaskitchen.aiagent.domain.model.DeliveryStatus.PICKED_UP)
+    SectionHeader("WhatsApp messages")
+    SkCard {
+        if (booked) {
+            KeyValueRow("Tracking link", d?.trackingUrl ?: "Not added")
+        }
+        if (messages.isEmpty()) {
+            Text("No automated messages for this order yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        messages.forEach { m ->
+            Row(Modifier.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(m.type.label, style = MaterialTheme.typography.bodyMedium)
+                    Text(formatDateTime(m.createdAt) + (m.error?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall,
+                        color = if (m.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                }
+                StatusPill(m.status.name, when (m.status) {
+                    com.sapnaskitchen.aiagent.domain.model.AutoMessageStatus.SENT -> StatusTone.Success
+                    com.sapnaskitchen.aiagent.domain.model.AutoMessageStatus.FAILED -> StatusTone.Danger
+                    else -> StatusTone.Warning
+                })
+            }
+            if (m.status != com.sapnaskitchen.aiagent.domain.model.AutoMessageStatus.SENT) {
+                SecondaryButton("Retry", { onRetry(m.id) }, Modifier.fillMaxWidth())
+            }
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (o.status != OrderStatus.CANCELLED && o.confirmedAt != null) {
+                SecondaryButton("Resend payment QR", onResendQr, Modifier.weight(1f))
+            }
+            if (booked) {
+                if (d?.trackingUrl != null) SecondaryButton("Resend tracking", onResendTracking, Modifier.weight(1f))
+                else SecondaryButton("Add tracking link", onAddTracking, Modifier.weight(1f))
+            }
+        }
+        Text("Sending the QR does not mark the order as paid.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+    }
+}
+
+@Composable
+private fun PaymentVerificationSection(
+    o: Order,
+    records: List<com.sapnaskitchen.aiagent.domain.model.PaymentRecord>,
+    onGenerateQr: () -> Unit,
+    onLogScreenshot: () -> Unit,
+    onVerifyTx: () -> Unit,
+    onMarkFailed: () -> Unit,
+) {
+    val payTone = when (o.paymentStatus) {
+        com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.PAID_VERIFIED -> StatusTone.Success
+        com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.PAYMENT_FAILED -> StatusTone.Danger
+        com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.SCREENSHOT_SUBMITTED,
+        com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.QR_SENT -> StatusTone.Warning
+        else -> StatusTone.Neutral
+    }
+    SectionHeader("Payment & Verification")
+    SkCard {
+        Row {
+            Text("Payment status", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            StatusPill(o.paymentStatus.label, payTone)
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        KeyValueRow("Order amount", formatRupees(o.totalPaise))
+        KeyValueRow("Verified paid", formatRupees(o.paidAmountPaise), emphasize = true)
+        o.paymentReference?.let { KeyValueRow("Transaction ID", it) }
+        o.paymentVerifiedAt?.let { KeyValueRow("Verified at", formatDateTime(it)) }
+        if (records.isNotEmpty()) {
+            HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
+            records.forEach { rec ->
+                Text(
+                    "${rec.method.label} · ${rec.status.label} · ${formatRupees(rec.amountPaise)}" +
+                        (rec.gatewayTransactionId?.let { " · TX $it" } ?: "") +
+                        (rec.screenshotNote?.let { " · Shot: $it" } ?: "") +
+                        (rec.failureReason?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+        }
+        if (o.paymentStatus != com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.PAID_VERIFIED && o.status != OrderStatus.CANCELLED) {
+            Spacer(Modifier.height(Spacing.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SecondaryButton("Generate QR", onGenerateQr, Modifier.weight(1f))
+                SecondaryButton("Log screenshot", onLogScreenshot, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(Spacing.xs))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PrimaryButton("Verify TX ID", onVerifyTx, Modifier.weight(1f))
+                SecondaryButton("Mark failed", onMarkFailed, Modifier.weight(1f), destructive = true)
+            }
+            Text(
+                "Only verified transactions count in dashboard turnover. Screenshot review stays Unpaid until reconciled.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerifyPaymentDialog(order: Order, onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    var txId by rememberSaveable { mutableStateOf("") }
+    var amountRupees by rememberSaveable { mutableStateOf((order.totalPaise / 100L).toString()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Verify payment · ${order.orderNumber}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Enter the gateway or bank UPI transaction reference to mark Paid.", style = MaterialTheme.typography.bodySmall)
+                SkTextField(txId, { txId = it }, "Transaction ID (e.g. UTR / pay_...)")
+                SkTextField(amountRupees, { amountRupees = it }, "Amount received (₹)", keyboardType = KeyboardType.Number)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                enabled = txId.trim().length >= 4,
+                onClick = { onConfirm(txId.trim(), amountRupees.trim()) },
+            ) { Text("Verify Paid") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

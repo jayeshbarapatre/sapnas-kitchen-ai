@@ -82,6 +82,10 @@ class SimulatedLanguageModel @Inject constructor() : LanguageModel {
             val menuQ = contains(listOf("menu", "what do you have", "kya hai", "मेनू", "મેનુ", "dishes"))
             val priceQ = contains(listOf("price", "rate", "kitna", "kitne", "cost", "how much", "कितना", "કેટલા", "keemat"))
             val cancel = contains(listOf("cancel", "don t want", "nahi chahiye", "रद्द", "રદ"))
+            // "Which chicken dishes do you have?" names dishes but is a question, not an order.
+            val asking = (message.contains('?') || contains(listOf("which", "what", "do you have", "kaunsa", "konsa", "kaun sa", "kya kya", "कौन", "કયા", "કઈ"))) &&
+                !contains(listOf("want", "chahiye", "order", "give", "send me", "add", "joie", "जोइए", "चाहिए", "જોઈએ")) &&
+                words.none { w -> w.toIntOrNull() != null }
 
             // Free text answering a question we just asked.
             val awaitingName = session.stage == AgentStage.COLLECTING && session.items.isNotEmpty() && session.customerName == null
@@ -96,6 +100,7 @@ class SimulatedLanguageModel @Inject constructor() : LanguageModel {
                 session.stage == AgentStage.AWAITING_CONFIRMATION && items.isEmpty() && has(YES) -> AiIntent.CONFIRM_YES
                 session.stage == AgentStage.AWAITING_CONFIRMATION && items.isEmpty() && has(NO) -> AiIntent.CONFIRM_NO
                 priceQ && !has(listOf("chahiye", "want", "order")) -> AiIntent.PRICE_QUESTION
+                asking && (items.isNotEmpty() || menuQ) -> AiIntent.MENU_QUESTION
                 items.isNotEmpty() -> AiIntent.ORDER_ITEMS
                 menuQ -> AiIntent.MENU_QUESTION
                 eta -> AiIntent.DELIVERY_TIME_QUESTION
@@ -118,18 +123,29 @@ class SimulatedLanguageModel @Inject constructor() : LanguageModel {
 
         private fun extractItems(normalized: String, menu: List<MenuItem>): List<ExtractedItem> {
             val words = normalized.split(' ')
-            return menu.filter { !it.isArchived }.mapNotNull { item ->
-                val itemWords = MenuMatcher.normalize(item.name).split(' ').filter { it.length >= 3 }
-                // Any distinctive word of the dish name must appear (e.g. "thali" for "Gujarati Thali").
-                if (itemWords.isEmpty()) return@mapNotNull null
-                val idx = words.indexOfFirst { w -> itemWords.any { key -> w == key || (key.length >= 5 && w.startsWith(key.dropLast(1))) } }
-                if (idx < 0) return@mapNotNull null
-                val start = (idx - itemWords.size - 1).coerceAtLeast(0)
+            val live = menu.filter { !it.isArchived }
+            val nameWords = live.associateWith { item -> MenuMatcher.normalize(item.name).split(' ').filter { it.length >= 3 } }
+            fun matches(w: String, key: String) = w == key || (key.length >= 5 && w.startsWith(key.dropLast(1)))
+            fun find(item: MenuItem, keys: List<String>): ExtractedItem? {
+                if (keys.isEmpty()) return null
+                val idx = words.indexOfFirst { w -> keys.any { matches(w, it) } }
+                if (idx < 0) return null
+                val span = nameWords.getValue(item).size
+                val start = (idx - span - 1).coerceAtLeast(0)
                 val qty = (start until idx).reversed().firstNotNullOfOrNull { i ->
                     words[i].toIntOrNull()?.takeIf { it in 1..50 } ?: NUMBER_WORDS[words[i]]
                 } ?: 1
-                ExtractedItem(item.name, qty)
+                return ExtractedItem(item.name, qty)
             }
+            // Words that only this dish has ("dry", "tikka") decide which dish is meant; a word shared with other
+            // dishes ("chicken") must not change "Chicken Tikka" when the customer says "3 chicken dry".
+            val byDistinctive = live.mapNotNull { item ->
+                val others = nameWords.filterKeys { it != item }.values.flatten().toSet()
+                find(item, nameWords.getValue(item).filter { it !in others })
+            }
+            if (byDistinctive.isNotEmpty()) return byDistinctive
+            // Only shared words mentioned ("chicken dishes"): every dish with that word is meant.
+            return live.mapNotNull { find(it, nameWords.getValue(it)) }
         }
     }
 }
@@ -179,7 +195,7 @@ class OpenAiLanguageModel @Inject constructor(
             appendLine("Only list dishes the customer asked for, using the closest dish name from this menu (never invent dishes or prices):")
             menu.filter { !it.isArchived }.forEach { appendLine("- ${it.name}") }
             appendLine("Current order stage: ${session.stage}. If the stage is AWAITING_CONFIRMATION, 'yes/haan/ok' means CONFIRM_YES.")
-            appendLine("Use EARLY_DELIVERY_REQUEST when they want delivery sooner. Set needsHuman for complaints, refunds, abuse or anything unclear.")
+            appendLine("Use EARLY_DELIVERY_REQUEST when they want delivery sooner. Set needsHuman for complaints, refunds, abuse, or when the customer asks for a person, the owner, a manager or a call. If the message is unclear, set a low confidence instead.")
             appendLine("confidence is 0..1. Use null for unknown fields.")
         }
 

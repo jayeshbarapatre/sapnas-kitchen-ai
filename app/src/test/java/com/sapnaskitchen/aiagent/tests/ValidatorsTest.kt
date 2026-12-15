@@ -73,8 +73,8 @@ class ValidatorsTest {
     }
 
     @Test fun `owner form requires address and never invents one`() {
-        val form = OwnerForm()
-        assertEquals("", form.businessAddress)
+        assertEquals(OwnerSettings.OFFICIAL_ADDRESS, OwnerForm().businessAddress) // owner-supplied default
+        val form = OwnerForm(businessAddress = "")
         val errors = OwnerFormValidator.validate(form, setOf(FormSection.BUSINESS))
         assertTrue(errors.containsKey(Field.BUSINESS_ADDRESS))
         assertFalse(errors.containsKey(Field.BUSINESS_WHATSAPP)) // default +91 8866021829 is valid

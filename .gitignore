@@ -13,3 +13,6 @@
 *.apk
 /deliverables/**/*.db*
 /deliverables/**/*.pb
+.env
+.env.*
+!.env.example

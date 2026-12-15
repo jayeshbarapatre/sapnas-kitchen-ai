@@ -121,7 +121,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
             message?.let { InfoBanner(it, StatusTone.Info) }
             PermissionCard(Icons.Default.Language, "Internet", "Used only to reach services you configure (OpenAI, Google, Meta, Porter). Granted automatically by Android.",
                 PermissionStatus(true, "Allowed", StatusTone.Success))
-            PermissionCard(Icons.Default.Notifications, "Notifications", "Alerts for integration failures, and order alerts in later phases.", notifications) {
+            PermissionCard(Icons.Default.Notifications, "Notifications", "Order, payment, delivery and urgent AI takeover alerts on this phone. Without it you will miss them.", notifications) {
                 if (!notifications.granted) {
                     PrimaryButton("Allow notifications", {
                         if (Build.VERSION.SDK_INT >= 33 && !granted(context, Manifest.permission.POST_NOTIFICATIONS)) explain = "notifications"
@@ -135,7 +135,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 }
             }
             PermissionCard(Icons.Default.NotificationsActive, "Notification access",
-                "Prepared for a later phase to detect new WhatsApp Business messages. This version reads nothing.", listener) {
+                "Lets the app read incoming WhatsApp Business messages, only after you turn on message capture. Nothing is read otherwise.", listener) {
                 SecondaryButton(if (listener.granted) "Manage" else "Open settings", { ExternalApps.openNotificationAccessSettings(context) }, Modifier.fillMaxWidth())
             }
             PermissionCard(Icons.Default.LocationOn, "Location",

@@ -37,7 +37,7 @@ data class HttpResult(val code: Int, val body: String) {
 
 @Singleton
 class HttpExecutor @Inject constructor(private val client: OkHttpClient) {
-    suspend fun execute(request: Request): HttpResult = withContext(Dispatchers.IO) {
+    suspend fun execute(request: Request, maxBodyChars: Int = 8_000): HttpResult = withContext(Dispatchers.IO) {
         val call = client.newCall(request)
         suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
@@ -47,7 +47,7 @@ class HttpExecutor @Inject constructor(private val client: OkHttpClient) {
                 }
 
                 override fun onResponse(call: Call, response: Response) {
-                    val result = response.use { HttpResult(it.code, it.body?.string().orEmpty().take(8_000)) }
+                    val result = response.use { HttpResult(it.code, it.body?.string().orEmpty().take(maxBodyChars)) }
                     if (cont.isActive) cont.resume(result)
                 }
             })

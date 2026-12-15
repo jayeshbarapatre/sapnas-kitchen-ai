@@ -183,6 +183,7 @@ class ApiConfigDetailViewModel @Inject constructor(
             IntegrationType.MAPS -> SecretValidator.validateGoogleMapsKey(input)
             IntegrationType.WHATSAPP -> SecretValidator.validateGeneric(input, "Access token")
             IntegrationType.PORTER -> SecretValidator.validateGeneric(input, "API key")
+            IntegrationType.BACKEND -> SecretValidator.validateGeneric(input, "Backend API token")
         }
         local.update { it.copy(secretValidation = validation) }
         if (!validation.isValid) return@launch
@@ -213,16 +214,22 @@ class ApiConfigDetailViewModel @Inject constructor(
                         put("version", "Use the form v23.0")
                 }
                 IntegrationType.PORTER -> UrlValidator.httpsUrl(c.porterBaseUrl).error?.let { put("baseUrl", it) }
+                IntegrationType.BACKEND -> {
+                    val u = c.backendBaseUrl.trim()
+                    val isLocalTest = u.startsWith("http://10.0.2.2") || u.startsWith("http://127.0.0.1") || u.startsWith("http://localhost")
+                    if (!isLocalTest) UrlValidator.httpsUrl(u).error?.let { put("backendUrl", it) }
+                }
                 else -> Unit
             }
         }
         if (errors.isNotEmpty()) { local.update { it.copy(configErrors = errors) }; return@launch }
-        manage.updateConfig(type) {
+            manage.updateConfig(type) {
             it.copy(
                 whatsAppPhoneNumberId = c.whatsAppPhoneNumberId.trim(),
                 whatsAppBusinessAccountId = c.whatsAppBusinessAccountId.trim(),
                 whatsAppGraphApiVersion = c.whatsAppGraphApiVersion.trim(),
                 porterBaseUrl = c.porterBaseUrl.trim().trimEnd('/'),
+                backendBaseUrl = c.backendBaseUrl.trim().trimEnd('/'),
             )
         }
         local.update { it.copy(configDirty = false) }
@@ -333,6 +340,19 @@ fun ApiConfigDetailScreen(onBack: () -> Unit, onOpenBusinessProfile: () -> Unit,
                         SecondaryButton("Open Porter", { ExternalApps.openPorter(context) }, Modifier.fillMaxWidth(), icon = Icons.Default.OpenInNew)
                     }
                 }
+                IntegrationType.BACKEND -> {
+                    SectionHeader("Cloud server URL")
+                    SkCard {
+                        SkTextField(
+                            state.config.backendBaseUrl,
+                            { v -> vm.updateConfig { it.copy(backendBaseUrl = v) } },
+                            "Backend URL (e.g. https://sapnas-kitchen.onrender.com)",
+                            error = state.configErrors["backendUrl"],
+                            supporting = "Paste your Render / Railway / Cloud Run URL. Dashboard syncs automatically once connected.",
+                        )
+                        PrimaryButton("Save URL", vm::saveConfig, Modifier.fillMaxWidth(), enabled = state.configDirty)
+                    }
+                }
                 else -> Unit
             }
 
@@ -363,7 +383,7 @@ private fun WhatsAppDeviceCard() {
         Spacer(Modifier.height(Spacing.xs))
         Row { Text("Notification access", Modifier.weight(1f)); StatusPill(if (access) "Granted" else "Permission required", if (access) StatusTone.Success else StatusTone.Warning) }
         Spacer(Modifier.height(Spacing.sm))
-        Text("Notification access is prepared for a later phase. This version does not read any notifications.",
+        Text("Notification access lets the app read incoming WhatsApp Business messages once you turn on message capture.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(Spacing.sm))
         SecondaryButton(if (access) "Manage notification access" else "Grant notification access",
@@ -403,6 +423,12 @@ private fun setupSteps(type: IntegrationType): List<String> = when (type) {
         "Add pickup coordinates in Business profile — the test requests a fare quote from your pickup point.",
         "Tap Test connection. A quote is requested; no rider is booked.",
         "Until then, use Open Porter to book manually.",
+    )
+    IntegrationType.BACKEND -> listOf(
+        "Deploy the backend/ folder to Render.com (or Railway/Cloud Run) using the included Blueprint/Dockerfile.",
+        "Copy BACKEND_API_TOKEN from your host's Environment Variables and paste it under API key above.",
+        "Copy your cloud HTTPS URL above and tap Test connection.",
+        "Once Connected, the app automatically loads cloud orders, verified turnover, and takeover alerts.",
     )
 }
 

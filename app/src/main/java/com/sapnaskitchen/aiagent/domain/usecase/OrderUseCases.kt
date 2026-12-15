@@ -116,6 +116,9 @@ object OrderRules {
     fun summarize(range: ReportRange, orders: List<Order>): ReportSummary {
         val delivered = orders.filter { it.status == OrderStatus.DELIVERED }
         val revenue = delivered.sumOf { it.totalPaise }
+        val verifiedPaid = orders.filter { it.paymentStatus == com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.PAID_VERIFIED }
+        val verifiedTurnover = verifiedPaid.sumOf { it.paidAmountPaise }
+        val bookingsCount = orders.count { it.delivery?.status in setOf(DeliveryStatus.BOOKED, DeliveryStatus.PICKED_UP, DeliveryStatus.DELIVERED) }
         val top = delivered.flatMap { it.items }
             .groupBy { it.name }
             .map { (name, items) -> TopItem(name, items.sumOf { it.quantity }, items.sumOf { it.lineTotalPaise }) }
@@ -128,11 +131,20 @@ object OrderRules {
             cancelledOrders = orders.count { it.status == OrderStatus.CANCELLED },
             activeOrders = orders.count { it.status.isActive },
             revenuePaise = revenue,
-            averageOrderValuePaise = if (delivered.isEmpty()) 0 else revenue / delivered.size,
+            averageOrderValuePaise = if (verifiedPaid.isEmpty()) 0 else verifiedTurnover / verifiedPaid.size,
             topItems = top,
             ordersBySource = OrderSource.entries.associateWith { s -> orders.count { it.source == s } },
+            verifiedTurnoverPaise = verifiedTurnover,
+            paidOrders = verifiedPaid.size,
+            unpaidOrders = orders.count { it.paymentStatus != com.sapnaskitchen.aiagent.domain.model.OrderPaymentStatus.PAID_VERIFIED && it.status != OrderStatus.CANCELLED },
+            porterBookingsCount = bookingsCount,
         )
     }
+}
+
+interface OrderWorkflowListener {
+    suspend fun onOrderCreated(orderId: Long)
+    suspend fun onOrderTransitioned(order: Order, from: OrderStatus, to: OrderStatus, actor: String, note: String)
 }
 
 /**
@@ -143,6 +155,7 @@ class OrderLifecycle @Inject constructor(
     private val orders: OrderRepository,
     private val audit: AuditRepository,
     private val clock: Clock,
+    private val workflowListener: OrderWorkflowListener? = null,
 ) {
     suspend fun transition(orderId: Long, target: OrderStatus, actor: String, note: String = ""): ActionResult {
         val order = orders.getOrder(orderId) ?: return ActionResult.Blocked("Order not found.")
@@ -177,6 +190,8 @@ class OrderLifecycle @Inject constructor(
         orders.saveOrder(updated, event = OrderEvent(0, order.id, order.status, target, actor, note, now))
         syncBooking(order, target, note, now)
         audit.log(AuditCategory.ORDER, "${order.orderNumber} → ${target.label}", listOf(actor, note).filter { it.isNotBlank() }.joinToString(" · "))
+        val refreshed = orders.getOrder(order.id) ?: updated
+        runCatching { workflowListener?.onOrderTransitioned(refreshed, order.status, target, actor, note) }
         return ActionResult.Success
     }
 
@@ -288,12 +303,18 @@ class RecordCustomerConfirmationUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(orderId: Long, actor: String = "OWNER"): ActionResult {
         val order = orders.getOrder(orderId) ?: return ActionResult.Blocked("Order not found.")
-        if (order.status !in setOf(OrderStatus.NEW, OrderStatus.COLLECTING_DETAILS, OrderStatus.AWAITING_CONFIRMATION)) {
+        if (order.status !in setOf(OrderStatus.NEW, OrderStatus.COLLECTING_DETAILS, OrderStatus.AWAITING_CONFIRMATION) &&
+            !(order.status == OrderStatus.PENDING_OWNER_CONFIRMATION && order.customerConfirmedAt == null)
+        ) {
             return ActionResult.Blocked("This order is not waiting for customer confirmation.")
         }
         val errors = OrderRules.validateLines(order.items) + listOfNotNull(TextValidator.address(order.deliveryAddress).error)
         if (errors.isNotEmpty()) return ActionResult.Blocked(errors)
         val confirmed = order.copy(customerConfirmedAt = clock.now())
+        if (order.status == OrderStatus.PENDING_OWNER_CONFIRMATION) {
+            orders.saveOrder(confirmed, event = OrderEvent(0, order.id, order.status, OrderStatus.PENDING_OWNER_CONFIRMATION, actor, "Customer confirmed the order", clock.now()))
+            return ActionResult.Success
+        }
         val staged = if (order.status != OrderStatus.AWAITING_CONFIRMATION) confirmed.copy(status = OrderStatus.AWAITING_CONFIRMATION) else confirmed
         orders.saveOrder(staged, event = OrderEvent(0, order.id, order.status, OrderStatus.AWAITING_CONFIRMATION, actor, "Customer confirmed the order", clock.now()))
         val settings = settingsRepository.settings.first()
@@ -407,8 +428,15 @@ class RecordManualPorterBookingUseCase @Inject constructor(
         driverPhone: String,
         farePaise: Long?,
         paymentMode: DeliveryPaymentMode = DeliveryPaymentMode.NOT_RECORDED,
+        /** Tracking link copied from the Porter booking. Blank keeps the saved one. Never generated by the app. */
+        trackingUrl: String = "",
     ): ActionResult {
         val order = orders.getOrder(orderId) ?: return ActionResult.Blocked("Order not found.")
+        val tracking = if (trackingUrl.isBlank()) null else {
+            com.sapnaskitchen.aiagent.automation.messaging.TrackingUrls.extract(trackingUrl)
+                ?: com.sapnaskitchen.aiagent.automation.messaging.TrackingUrls.normalize(trackingUrl)
+                ?: return ActionResult.Blocked("Tracking link must be the https:// link from the Porter booking.")
+        }
         val editingExisting = order.status in setOf(OrderStatus.BOOKED, OrderStatus.PICKED_UP) && order.delivery?.status?.isOpen == true
         if (order.status !in OrderStatus.bookable && !editingExisting) {
             return ActionResult.Blocked("Only orders that are ready can be booked.")
@@ -441,6 +469,7 @@ class RecordManualPorterBookingUseCase @Inject constructor(
             paymentMode = paymentMode,
             updatedAt = now,
             bookedAt = base.bookedAt ?: now,
+            trackingUrl = tracking ?: base.trackingUrl,
         )
         if (open == null) orders.addBooking(booking) else orders.updateBooking(booking)
         audit.log(AuditCategory.DELIVERY, "Manual Porter booking recorded for ${order.orderNumber}", "Attempt ${booking.attempt}")

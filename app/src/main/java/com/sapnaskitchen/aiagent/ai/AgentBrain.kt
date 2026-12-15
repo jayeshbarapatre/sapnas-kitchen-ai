@@ -84,7 +84,9 @@ object AgentBrain {
         // ---- Merge what the customer told us ----
         val notes = mutableListOf<String>()
         var items = s.items
-        for (e in u.items) {
+        // A question about dishes or prices never changes the order.
+        val isQuestion = u.intent == AiIntent.MENU_QUESTION || u.intent == AiIntent.PRICE_QUESTION
+        for (e in if (isQuestion) emptyList() else u.items) {
             when (val m = MenuMatcher.match(e.name, menu)) {
                 is MenuMatcher.Match.Found -> {
                     if (!m.item.isOrderable) notes += t.unavailable(m.item.name)
@@ -104,7 +106,11 @@ object AgentBrain {
 
         // ---- Informational questions ----
         val info = when (u.intent) {
-            AiIntent.MENU_QUESTION -> t.menu(menu.filter { it.isOrderable })
+            AiIntent.MENU_QUESTION -> {
+                // Asked about specific dishes: answer with exactly those, with live price and availability.
+                val asked = u.items.mapNotNull { (MenuMatcher.match(it.name, menu) as? MenuMatcher.Match.Found)?.item }.distinctBy { it.id }
+                if (asked.isEmpty()) t.menu(menu.filter { it.isOrderable }) else t.prices(asked)
+            }
             AiIntent.PRICE_QUESTION -> if (u.items.isEmpty()) t.menu(menu.filter { it.isOrderable }) else t.prices(
                 u.items.mapNotNull { (MenuMatcher.match(it.name, menu) as? MenuMatcher.Match.Found)?.item },
             )
@@ -144,7 +150,12 @@ object AgentBrain {
                     settings.defaultDeliveryEstimateMinutes, s.priorityNote != null)
             }
         }
-        val reply = listOfNotNull(prefix.ifBlank { null }, next).joinToString("\n\n").ifBlank { t.askItems() }
+        // Items changed but the full summary is not shown yet: confirm quantities and the running total now.
+        val soFar = if (s.items != session.items && s.items.isNotEmpty() && s.stage != AgentStage.AWAITING_CONFIRMATION) {
+            val lines = s.items.mapNotNull { (id, q) -> orderable[id]?.let { Triple(it.name, q, it.pricePaise * q) } }
+            t.soFar(lines, lines.sumOf { it.third })
+        } else null
+        val reply = listOfNotNull(prefix.ifBlank { null }, soFar, next).joinToString("\n\n").ifBlank { t.askItems() }
         return AgentDecision(s, reply)
     }
 
@@ -259,6 +270,18 @@ class Templates(private val lang: Lang) {
 
     fun whatToChange() = pick("No problem — what would you like to change?", "Koi baat nahi — kya badalna hai?",
         "कोई बात नहीं — क्या बदलना है?", "કોઈ વાંધો નહીં — શું બદલવું છે?")
+
+    fun soFar(lines: List<Triple<String, Int, Long>>, totalPaise: Long): String =
+        pick("Your order so far:", "Aapka order abhi tak:", "आपका ऑर्डर अब तक:", "તમારો ઓર્ડર અત્યાર સુધી:") + "\n" +
+            lines.joinToString("\n") { (n, q, p) -> "• $q × $n — ${formatRupees(p)}" } + "\n" +
+            pick("Total", "Total", "कुल", "કુલ") + ": ${formatRupees(totalPaise)}"
+
+    fun clarify() = pick(
+        "Sorry, I didn't quite understand. Could you tell me which dishes you'd like, or what you need help with?",
+        "Sorry, samajh nahi aaya. Kaunsi dish chahiye ya kis cheez mein madad chahiye, bata dijiye?",
+        "माफ़ कीजिए, समझ नहीं आया। कौन सी डिश चाहिए या किस बात में मदद चाहिए, बता दीजिए?",
+        "માફ કરશો, સમજાયું નહીં. કઈ વાનગી જોઈએ છે અથવા શેમાં મદદ જોઈએ છે, જણાવશો?",
+    )
 
     fun draftCancelled() = pick("Okay, I've cleared this order. Message us any time to order again.",
         "Theek hai, yeh order cancel kar diya. Jab chahein phir order kar sakte hain.",

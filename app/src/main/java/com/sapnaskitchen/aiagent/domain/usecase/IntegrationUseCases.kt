@@ -28,6 +28,7 @@ fun IntegrationType.credentialKey(): CredentialKey = when (this) {
     IntegrationType.MAPS -> CredentialKey.MAPS_API_KEY
     IntegrationType.WHATSAPP -> CredentialKey.WHATSAPP_ACCESS_TOKEN
     IntegrationType.PORTER -> CredentialKey.PORTER_API_KEY
+    IntegrationType.BACKEND -> CredentialKey.BACKEND_API_TOKEN
 }
 
 /**
@@ -56,6 +57,10 @@ fun buildIntegrationHealth(
                 if (CredentialKey.PORTER_API_KEY !in configured) add("Porter API key")
                 if (config.porterBaseUrl.isBlank()) add("Porter API base URL")
                 if (!settings.hasPickupCoordinates) add("Pickup coordinates (Business profile)")
+            }
+            IntegrationType.BACKEND -> {
+                if (CredentialKey.BACKEND_API_TOKEN !in configured) add("Owner backend API token")
+                if (config.backendBaseUrl.isBlank()) add("Cloud backend URL")
             }
         }
     }
@@ -152,7 +157,7 @@ class ManageCredentialsUseCase @Inject constructor(
                 if (it.aiStatus == AiStatus.ACTIVE) it.copy(aiStatus = AiStatus.PAUSED) else it
             }
             IntegrationType.PORTER -> settingsRepository.update { it.copy(porterAutomationEnabled = false) }
-            IntegrationType.MAPS -> Unit
+            IntegrationType.MAPS, IntegrationType.BACKEND -> Unit
         }
     }
 }

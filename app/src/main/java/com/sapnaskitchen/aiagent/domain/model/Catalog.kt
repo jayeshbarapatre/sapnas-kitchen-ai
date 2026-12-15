@@ -58,7 +58,7 @@ enum class MessageAuthor(val label: String) {
 enum class MessageSource(val label: String) {
     MANUAL("Entered manually"),
     NOTIFICATION("Captured from a WhatsApp notification"),
-    SIMULATION("AI simulation"),
+    SIMULATION("Sandbox test message (not real WhatsApp)"),
     APP("Created in app"),
 }
 
@@ -91,8 +91,18 @@ data class Conversation(
     val notificationTitle: String? = null,
     /** Serialized AI agent session; empty when none. */
     val agentState: String = "",
+    /** Human-in-the-loop workflow state (10-state machine). */
+    val workflowState: ConversationWorkflowState = ConversationWorkflowState.AI_ACTIVE,
+    val failedUnderstandCount: Int = 0,
+    val takeoverReason: String = "",
+    val assignedAgentName: String? = null,
+    val takeoverBy: String? = null,
+    val lastCompletedStep: String = "",
+    val activeIncidentKey: String? = null,
+    val linkedOrderId: Long? = null,
 ) {
     fun lockHeldBy(now: Long): SendLockHolder = if (now < sendLockUntil) sendLockHolder else SendLockHolder.NONE
+    val canAiRespond: Boolean get() = aiEnabled && !manualTakeover && workflowState in ConversationWorkflowState.aiAllowedStates
 }
 
 enum class SendLockHolder { NONE, OWNER, AI }
@@ -148,7 +158,7 @@ data class AutomationEvent(
     val at: Long,
 )
 
-enum class AuditCategory { SETTINGS, SECURITY, INTEGRATION, KITCHEN, ORDER, MENU, DELIVERY, CONVERSATION, BACKUP, SYSTEM, CUSTOMER, AI, AUTOMATION }
+enum class AuditCategory { SETTINGS, SECURITY, INTEGRATION, KITCHEN, ORDER, MENU, DELIVERY, CONVERSATION, BACKUP, SYSTEM, CUSTOMER, AI, AUTOMATION, PAYMENT, TAKEOVER, NOTIFICATION }
 
 data class AuditEntry(
     val id: Long,
@@ -176,4 +186,8 @@ data class ReportSummary(
     val averageOrderValuePaise: Long,
     val topItems: List<TopItem>,
     val ordersBySource: Map<OrderSource, Int>,
+    val verifiedTurnoverPaise: Long = 0,
+    val paidOrders: Int = 0,
+    val unpaidOrders: Int = 0,
+    val porterBookingsCount: Int = 0,
 )

@@ -78,3 +78,19 @@ sealed interface ModelResult {
         val tokensUsed: Int = 0,
     ) : ModelResult
 }
+
+/**
+ * Deterministic safety net, independent of the AI provider: a customer who asks for a person always reaches one.
+ */
+object HumanRequest {
+    private val phrases = listOf(
+        "human", "real person", "a person", "talk to someone", "speak to someone", "owner", "manager", "call me",
+        "customer care", "insaan", "aadmi se", "owner se", "malik", "baat karni", "baat karao", "phone karo",
+        "call karo", "इंसान", "मालिक", "बात करनी", "बात कराओ", "फोन करो", "માલિક", "વાત કરવી", "વાત કરાવો", "ફોન કરો",
+    )
+
+    fun isRequested(message: String): Boolean {
+        val m = " " + message.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim() + " "
+        return phrases.any { p -> if (p.all { it.code < 128 }) m.contains(" $p ") else m.contains(p) }
+    }
+}

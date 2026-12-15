@@ -167,6 +167,8 @@ data class Delivery(
     val paymentMode: DeliveryPaymentMode = DeliveryPaymentMode.NOT_RECORDED,
     val failureReason: String? = null,
     val createdAt: Long = updatedAt,
+    /** Tracking URL taken from the real booking (Porter app share link or API response). Never invented. */
+    val trackingUrl: String? = null,
 )
 
 data class Order(
@@ -206,6 +208,10 @@ data class Order(
     val priorityNote: String = "",
     val conversationId: Long? = null,
     val requestKey: String? = null,
+    val paymentStatus: OrderPaymentStatus = OrderPaymentStatus.UNPAID,
+    val paidAmountPaise: Long = 0,
+    val paymentVerifiedAt: Long? = null,
+    val paymentReference: String? = null,
 ) {
     val itemCount: Int get() = items.sumOf { it.quantity }
 
@@ -239,6 +245,14 @@ data class DashboardStats(
     val manualReview: Int = 0,
     val revenueTodayPaise: Long = 0,
     val activeOrders: Int = 0,
+    /** Only PAID_VERIFIED payments are counted here. */
+    val verifiedTurnoverTodayPaise: Long = 0,
+    val totalOrdersAllTime: Int = 0,
+    val paidOrdersCount: Int = 0,
+    val unpaidOrdersCount: Int = 0,
+    val pendingOrdersCount: Int = 0,
+    val completedOrdersCount: Int = 0,
+    val averageVerifiedOrderValuePaise: Long = 0,
 ) {
     val isEmpty: Boolean get() = ordersToday == 0 && activeOrders == 0 && enquiries == 0 && deliveredToday == 0
 }

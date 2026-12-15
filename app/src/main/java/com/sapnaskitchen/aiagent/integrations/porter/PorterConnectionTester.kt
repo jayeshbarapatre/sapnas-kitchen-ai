@@ -42,7 +42,7 @@ class PorterConnectionTester @Inject constructor(
         if (lat == null || lng == null) {
             return ConnectionTestResult(false, "Add pickup coordinates in Business profile before testing Porter.")
         }
-        val mobile = PhoneValidator.normalizeIndianMobile(settings.businessWhatsAppNumber)?.removePrefix("+91")
+        val mobile = PhoneValidator.normalizeIndianMobile(settings.effectivePorterContact)?.removePrefix("+91")
             ?: return ConnectionTestResult(false, "Business number is invalid.")
         val body = buildJsonObject {
             putJsonObject("pickup_details") { put("lat", lat); put("lng", lng) }

@@ -54,17 +54,24 @@ import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ReportsViewModel @Inject constructor(observeReport: ObserveReportUseCase) : ViewModel() {
+class ReportsViewModel @Inject constructor(
+    observeReport: ObserveReportUseCase,
+    paymentRepository: com.sapnaskitchen.aiagent.domain.repository.PaymentRepository,
+) : ViewModel() {
     val range = MutableStateFlow(ReportRange.TODAY)
     val summary = range.flatMapLatest { observeReport(it) }
         .map<ReportSummary, ReportSummary?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val paymentHistory = paymentRepository.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
 @Composable
 fun ReportsScreen(onBack: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
     val range by vm.range.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
+    val payments by vm.paymentHistory.collectAsStateWithLifecycle()
     SkScreen(title = "Analytics", subtitle = "Calculated from orders on this phone", onBack = onBack) { padding ->
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             item { com.sapnaskitchen.aiagent.coreui.components.SegmentedTabs(ReportRange.entries, range, { it.label }, { vm.range.value = it }) }
@@ -78,24 +85,31 @@ fun ReportsScreen(onBack: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
                 else -> {
                     item {
                         com.sapnaskitchen.aiagent.coreui.components.HeroCard {
-                            Text("Delivered revenue", style = MaterialTheme.typography.labelMedium, color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroMuted)
-                            com.sapnaskitchen.aiagent.coreui.components.AnimatedNumber(s.revenuePaise, { formatRupees(it) }, MaterialTheme.typography.displaySmall,
+                            Text("Verified turnover", style = MaterialTheme.typography.labelMedium, color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroMuted)
+                            com.sapnaskitchen.aiagent.coreui.components.AnimatedNumber(s.verifiedTurnoverPaise, { formatRupees(it) }, MaterialTheme.typography.displaySmall,
                                 color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroOn)
-                            Text("${s.deliveredOrders} delivered · avg ${formatRupees(s.averageOrderValuePaise)}", style = MaterialTheme.typography.bodyMedium,
+                            Text("${s.paidOrders} paid · ${s.unpaidOrders} unpaid · avg verified ${formatRupees(s.averageOrderValuePaise)}", style = MaterialTheme.typography.bodyMedium,
                                 color = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.heroMuted)
                         }
                     }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            MetricTile("Delivered revenue", formatRupees(s.revenuePaise), Icons.Default.CurrencyRupee, Modifier.weight(1f))
-                            MetricTile("Avg. order value", formatRupees(s.averageOrderValuePaise), Icons.Default.Sell, Modifier.weight(1f))
+                            MetricTile("Verified turnover", formatRupees(s.verifiedTurnoverPaise), Icons.Default.CurrencyRupee, Modifier.weight(1f))
+                            MetricTile("Delivered value", formatRupees(s.revenuePaise), Icons.Default.Sell, Modifier.weight(1f))
                         }
                     }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             MetricTile("Orders", s.totalOrders.toString(), Icons.Default.ReceiptLong, Modifier.weight(1f))
-                            MetricTile("Delivered", s.deliveredOrders.toString(), Icons.Default.CheckCircle, Modifier.weight(1f))
-                            MetricTile("Cancelled", s.cancelledOrders.toString(), Icons.Default.Cancel, Modifier.weight(1f))
+                            MetricTile("Paid", s.paidOrders.toString(), Icons.Default.CheckCircle, Modifier.weight(1f))
+                            MetricTile("Unpaid", s.unpaidOrders.toString(), Icons.Default.Cancel, Modifier.weight(1f))
+                        }
+                    }
+                    item {
+                        SkCard {
+                            KeyValueRow("Delivered orders", s.deliveredOrders.toString())
+                            KeyValueRow("Cancelled orders", s.cancelledOrders.toString())
+                            KeyValueRow("Porter bookings", s.porterBookingsCount.toString())
                         }
                     }
                     item { SectionHeader("Order pipeline") }
@@ -116,6 +130,21 @@ fun ReportsScreen(onBack: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
                                 com.sapnaskitchen.aiagent.coreui.components.RankBar("${i + 1}. ${it.name} × ${it.quantity}", formatRupees(it.revenuePaise),
                                     it.quantity.toFloat() / maxQ,
                                     com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.chart[i % com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.chart.size])
+                            }
+                        }
+                    }
+                    item { SectionHeader("Payment history (${payments.size})") }
+                    item {
+                        SkCard {
+                            if (payments.isEmpty()) {
+                                Text("No payment records yet. Verified UPI/gateway receipts appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                payments.take(15).forEach { p ->
+                                    KeyValueRow(
+                                        "${p.orderNumber} · ${p.status.label}",
+                                        "${formatRupees(p.amountPaise)}${p.gatewayTransactionId?.let { " ($it)" }.orEmpty()}",
+                                    )
+                                }
                             }
                         }
                     }

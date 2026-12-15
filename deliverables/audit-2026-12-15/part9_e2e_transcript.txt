@@ -1,0 +1,35 @@
+=== PART 9 E2E TRANSCRIPT ===
+CUSTOMER: Hello
+AI: Hello! Welcome to Sapna's Kitchen. What would you like to order today? Ask for the menu any time.
+CUSTOMER: Which chicken dishes do you have?
+AI: • Chicken Dry — ₹100 / • Chicken Tikka — ₹200
+CUSTOMER: I want 2 chicken dry and 1 chicken tikka
+AI: Your order so far: / • 2 × Chicken Dry — ₹200 / • 1 × Chicken Tikka — ₹200 / Total: ₹400 /  / May I have your name for the order?
+CUSTOMER: make it 3 chicken dry
+AI: Your order so far: / • 3 × Chicken Dry — ₹300 / • 1 × Chicken Tikka — ₹200 / Total: ₹500 /  / May I have your name for the order?
+CUSTOMER: My name is Test Customer
+AI: Please share the full delivery address, with area and PIN code.
+CUSTOMER: Address: 12 Test Street, Maninagar, Ahmedabad 380008
+AI: Please check your order: / • 3 × Chicken Dry — ₹300 / • 1 × Chicken Tikka — ₹200 / Food total: ₹500 / Test Customer · 12 Test Street, Maninagar, Ahmedabad 380008 / Delivery charges, if any, will be confirmed by us. / Delivery is usually about 3 hours after we confirm the order (not guaranteed). / Reply YES to place the order, or tell me what to change.
+CUSTOMER: yes
+AI: Thank you! Your order is confirmed. Estimated delivery is about 3 hours from now (approximate, not guaranteed). Order ID: SK-TEST-1.
+ORDER: SK-TEST-1 +919876543210 [3x Chicken Dry, 1x Chicken Tikka] total=50000
+CHEF TICKET:
+*CONFIRMED ORDER #SK-TEST-1*
+Customer: Test Customer (+91 98765 43210)
+Ordered: 15 Jan 2027, 1:30 PM
+Items:
+• 3× Chicken Dry
+• 1× Chicken Tikka
+Drop: 12 Test Street, Maninagar, Ahmedabad 380008
+Notes: Taken by AI on WhatsApp
+Total: ₹500
+
+Reply on +91 88660 21829 with one of:
+ACCEPT SK-TEST-1
+REJECT SK-TEST-1
+PREPARING SK-TEST-1
+READY SK-TEST-1
+PAYMENT QR: upi://pay?pa=sapnaskitchen%40testupi&pn=Sapna%27s+Kitchen&am=500.00&cu=INR&tn=Order+SK-TEST-1&tr=SK-TEST-1
+NOTIFICATIONS: NEW_ORDER_RECEIVED(SK-TEST-1,+919876543210), ORDER_ACCEPTED_BY_CHEF(SK-TEST-1,+919876543210), ORDER_PREPARATION_STARTED(SK-TEST-1,+919876543210), ORDER_READY(SK-TEST-1,+919876543210), PORTER_BOOKING_REQUESTED(SK-TEST-1,+919876543210), PORTER_BOOKING_CONFIRMED(SK-TEST-1,+919876543210), PAYMENT_QR_SENT(SK-TEST-1,+919876543210), PAYMENT_RECEIVED_VERIFIED(SK-TEST-1,+919876543210)
+=== END ===

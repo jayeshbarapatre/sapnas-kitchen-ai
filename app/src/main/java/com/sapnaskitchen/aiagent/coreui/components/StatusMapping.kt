@@ -2,6 +2,7 @@ package com.sapnaskitchen.aiagent.coreui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.SmartToy
@@ -56,6 +57,7 @@ fun IntegrationType.icon(): ImageVector = when (this) {
     IntegrationType.MAPS -> Icons.Default.Map
     IntegrationType.WHATSAPP -> Icons.Default.Chat
     IntegrationType.PORTER -> Icons.Default.LocalShipping
+    IntegrationType.BACKEND -> Icons.Default.Cloud
 }
 
 /**

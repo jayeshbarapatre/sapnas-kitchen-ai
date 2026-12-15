@@ -98,9 +98,22 @@ abstract class AppBindsModule {
     @Binds abstract fun aiAlerts(impl: com.sapnaskitchen.aiagent.ai.NotificationAiAlerts): com.sapnaskitchen.aiagent.ai.AiAlerts
     @Binds abstract fun notifier(impl: com.sapnaskitchen.aiagent.automation.AndroidOwnerNotifier): com.sapnaskitchen.aiagent.automation.OwnerNotifier
 
+    @Binds abstract fun messaging(impl: com.sapnaskitchen.aiagent.data.repository.MessagingRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.MessagingRepository
+    @Binds abstract fun payments(impl: com.sapnaskitchen.aiagent.data.repository.PaymentRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.PaymentRepository
+    @Binds abstract fun ownerNotifications(impl: com.sapnaskitchen.aiagent.data.repository.OwnerNotificationRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.OwnerNotificationRepository
+    @Binds abstract fun takeovers(impl: com.sapnaskitchen.aiagent.data.repository.TakeoverRepositoryImpl): com.sapnaskitchen.aiagent.domain.repository.TakeoverRepository
+    @Binds abstract fun orderWorkflowListener(impl: com.sapnaskitchen.aiagent.automation.notifications.OwnerNotificationEngine): com.sapnaskitchen.aiagent.domain.usecase.OrderWorkflowListener
+    @Binds abstract fun paymentEventSink(impl: com.sapnaskitchen.aiagent.automation.notifications.OwnerNotificationEngine): com.sapnaskitchen.aiagent.domain.usecase.PaymentEventSink
+    @Binds abstract fun pushTransport(impl: com.sapnaskitchen.aiagent.integrations.push.FcmPushTransport): com.sapnaskitchen.aiagent.automation.notifications.PushTransport
+    @Binds abstract fun localNotificationPoster(impl: com.sapnaskitchen.aiagent.automation.notifications.AndroidLocalNotificationPoster): com.sapnaskitchen.aiagent.automation.notifications.LocalNotificationPoster
+    @Binds abstract fun privateFiles(impl: com.sapnaskitchen.aiagent.data.repository.InternalFileStore): com.sapnaskitchen.aiagent.data.repository.PrivateFileStore
+    @Binds abstract fun manualSendHandoff(impl: com.sapnaskitchen.aiagent.integrations.whatsapp.NotificationManualSendHandoff): com.sapnaskitchen.aiagent.integrations.whatsapp.ManualSendHandoff
+    @Binds abstract fun retryScheduler(impl: com.sapnaskitchen.aiagent.automation.messaging.WorkManagerRetryScheduler): com.sapnaskitchen.aiagent.automation.messaging.RetryScheduler
+
     @Binds @IntoSet abstract fun openAiTester(impl: OpenAiConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun geminiTester(impl: com.sapnaskitchen.aiagent.integrations.gemini.GeminiConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun mapsTester(impl: MapsConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun whatsAppTester(impl: WhatsAppConnectionTester): ConnectionTester
     @Binds @IntoSet abstract fun porterTester(impl: PorterConnectionTester): ConnectionTester
+    @Binds @IntoSet abstract fun backendTester(impl: com.sapnaskitchen.aiagent.integrations.backend.BackendConnectionTester): ConnectionTester
 }

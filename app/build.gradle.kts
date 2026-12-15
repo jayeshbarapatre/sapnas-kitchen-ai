@@ -15,8 +15,8 @@ android {
         applicationId = "com.sapnaskitchen.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.2.0-gemini"
+        versionCode = 6
+        versionName = "2.3.0-automation"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

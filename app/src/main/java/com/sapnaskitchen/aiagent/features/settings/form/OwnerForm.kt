@@ -9,13 +9,15 @@ import com.sapnaskitchen.aiagent.domain.model.OwnerSettings
 /** Editable string-based copy of [OwnerSettings] used by forms. */
 data class OwnerForm(
     val businessName: String = OwnerSettings.DEFAULT_BUSINESS_NAME,
-    val businessAddress: String = "",
+    val businessAddress: String = OwnerSettings.OFFICIAL_ADDRESS,
     val pickupSameAsBusiness: Boolean = true,
     val pickupAddress: String = "",
     val pickupLat: String = "",
     val pickupLng: String = "",
     val businessWhatsApp: String = PhoneValidator.display(OwnerSettings.DEFAULT_BUSINESS_WHATSAPP),
-    val operatorNumber: String = "",
+    val operatorNumber: String = PhoneValidator.display(OwnerSettings.DEFAULT_OPERATOR_NUMBER),
+    val porterContact: String = PhoneValidator.display(OwnerSettings.DEFAULT_PORTER_CONTACT),
+    val googleLocationId: String = OwnerSettings.DEFAULT_GOOGLE_LOCATION_ID,
     val deliveryEstimateMinutes: String = OwnerSettings.DEFAULT_DELIVERY_ESTIMATE_MINUTES.toString(),
     val serviceRadiusKm: String = "",
     val serviceAreaNotes: String = "",
@@ -33,6 +35,8 @@ object Field {
     const val BUSINESS_ADDRESS = "businessAddress"
     const val BUSINESS_WHATSAPP = "businessWhatsApp"
     const val OPERATOR = "operator"
+    const val PORTER_CONTACT = "porterContact"
+    const val GOOGLE_LOCATION_ID = "googleLocationId"
     const val PICKUP_ADDRESS = "pickupAddress"
     const val PICKUP_LAT = "pickupLat"
     const val PICKUP_LNG = "pickupLng"
@@ -51,6 +55,10 @@ object OwnerFormValidator {
             put(Field.BUSINESS_ADDRESS, TextValidator.address(form.businessAddress).error)
             put(Field.BUSINESS_WHATSAPP, PhoneValidator.validate(form.businessWhatsApp, required = true).error)
             put(Field.OPERATOR, PhoneValidator.validate(form.operatorNumber, required = false).error)
+            put(Field.PORTER_CONTACT, PhoneValidator.validate(form.porterContact, required = false).error)
+            if (form.googleLocationId.isNotBlank() && !form.googleLocationId.trim().all(Char::isDigit)) {
+                put(Field.GOOGLE_LOCATION_ID, "Location ID contains only digits")
+            }
         }
         if (FormSection.PICKUP in sections) {
             if (!form.pickupSameAsBusiness) put(Field.PICKUP_ADDRESS, TextValidator.address(form.pickupAddress).error)
@@ -77,6 +85,8 @@ fun OwnerSettings.toForm() = OwnerForm(
     pickupLng = pickupLongitude?.toString().orEmpty(),
     businessWhatsApp = PhoneValidator.display(businessWhatsAppNumber),
     operatorNumber = if (operatorNumber.isBlank()) "" else PhoneValidator.display(operatorNumber),
+    porterContact = if (porterContactNumber.isBlank()) "" else PhoneValidator.display(porterContactNumber),
+    googleLocationId = googleBusinessLocationId,
     deliveryEstimateMinutes = defaultDeliveryEstimateMinutes.toString(),
     serviceRadiusKm = serviceRadiusKm?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty(),
     serviceAreaNotes = serviceAreaNotes,
@@ -97,6 +107,8 @@ fun OwnerForm.applyTo(base: OwnerSettings) = base.copy(
     pickupLongitude = pickupLng.trim().toDoubleOrNull(),
     businessWhatsAppNumber = PhoneValidator.normalizeIndianMobile(businessWhatsApp) ?: businessWhatsApp.trim(),
     operatorNumber = PhoneValidator.normalizeIndianMobile(operatorNumber).orEmpty(),
+    porterContactNumber = PhoneValidator.normalizeIndianMobile(porterContact).orEmpty(),
+    googleBusinessLocationId = googleLocationId.trim(),
     defaultDeliveryEstimateMinutes = deliveryEstimateMinutes.trim().toIntOrNull() ?: OwnerSettings.DEFAULT_DELIVERY_ESTIMATE_MINUTES,
     serviceRadiusKm = serviceRadiusKm.trim().toDoubleOrNull(),
     serviceAreaNotes = serviceAreaNotes.trim(),

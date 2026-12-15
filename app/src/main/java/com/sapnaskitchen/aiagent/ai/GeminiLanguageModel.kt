@@ -85,7 +85,7 @@ class GeminiLanguageModel @Inject constructor(
             append(",\"items\":[{\"name\":dish name copied exactly from MENU,\"quantity\":int}],\"customerName\":string|null,")
             append("\"address\":string|null,\"earlyDeliveryNote\":string|null,\"needsHuman\":bool,\"confidence\":0..1}. ")
             append("Never invent dishes, prices, payment status or tracking links; dishes not in MENU go nowhere. ")
-            append("needsHuman=true for complaints, refunds, abuse or anything unclear. ")
+            append("needsHuman=true for complaints, refunds, abuse, or when the customer asks for a person, the owner, a manager or a call. If the message is unclear, set a low confidence instead. ")
             append("Stage=${session.stage}; if AWAITING_CONFIRMATION, yes/haan/ha/ok means CONFIRM_YES.\nMENU: ")
             append(menu.filter { !it.isArchived }.joinToString("; ") { it.name })
         }

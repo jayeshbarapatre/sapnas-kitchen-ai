@@ -8,6 +8,7 @@ enum class IntegrationType(val displayName: String, val shortDescription: String
     MAPS("Google Maps / Geocoding", "Customer locations and distance checks"),
     WHATSAPP("WhatsApp", "Customer conversations"),
     PORTER("Porter", "Delivery booking"),
+    BACKEND("Cloud Backend", "24/7 Webhook & Auto-Sync Server"),
 }
 
 /** Secrets stored only in the Keystore-protected credential vault. */
@@ -17,6 +18,7 @@ enum class CredentialKey {
     MAPS_API_KEY,
     WHATSAPP_ACCESS_TOKEN,
     PORTER_API_KEY,
+    BACKEND_API_TOKEN,
 }
 
 enum class ConnectionState(val label: String) {
@@ -34,6 +36,7 @@ data class IntegrationConfig(
     val whatsAppBusinessAccountId: String = "",
     val whatsAppGraphApiVersion: String = DEFAULT_GRAPH_VERSION,
     val porterBaseUrl: String = DEFAULT_PORTER_BASE_URL,
+    val backendBaseUrl: String = "",
     /** Chat model used for message understanding. Editable by the owner. */
     val openAiModel: String = DEFAULT_OPENAI_MODEL,
     /** Which provider the AI gateway uses. Never switched automatically. */

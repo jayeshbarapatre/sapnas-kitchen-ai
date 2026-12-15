@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: sapnas-kitchen-ai-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: DATABASE_URL
+        sync: false
+      - key: DRY_RUN
+        value: "true"
+      - key: BACKEND_API_TOKEN
+        generateValue: true
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: WHATSAPP_GRAPH_VERSION
+        value: v23.0
+      - key: BUSINESS_NAME
+        value: Sapna's Kitchen
+      - key: BUSINESS_WHATSAPP_NUMBER
+        value: "+918866021829"
+      - key: CHEF_WHATSAPP_NUMBER
+        value: "+917490070723"
+      - key: PICKUP_ADDRESS
+        value: A-32, Shivshakti Society, Opp. Ishwarkrupa Flat, Near Dhiraj Housing, Haripura, Maninagar East, Ahmedabad, Gujarat 380008, India
+      - key: PICKUP_LATITUDE
+        value: "22.99217718623359"
+      - key: PICKUP_LONGITUDE
+        value: "72.62476719215482"
+      - key: GOOGLE_BUSINESS_LOCATION_ID
+        value: "3110263210559690984"
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORTER_API_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: MERCHANT_UPI_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false

@@ -227,7 +227,7 @@ private fun MenuEditorSheet(existing: MenuItem?, onDismiss: () -> Unit, onSave: 
     var category by rememberSaveable { mutableStateOf(existing?.category.orEmpty()) }
     var price by rememberSaveable { mutableStateOf(existing?.pricePaise?.let(::paiseToInput).orEmpty()) }
     var prep by rememberSaveable { mutableStateOf(existing?.prepTimeMinutes?.toString() ?: "30") }
-    var veg by rememberSaveable { mutableStateOf(existing?.isVeg ?: true) }
+    var veg by rememberSaveable { mutableStateOf(existing?.isVeg ?: false) }
     var available by rememberSaveable { mutableStateOf(existing?.isAvailable ?: true) }
     var errors by remember { mutableStateOf(emptyList<String>()) }
     SkBottomSheet(onDismiss = onDismiss, title = if (existing == null) "Add dish" else "Edit dish") {

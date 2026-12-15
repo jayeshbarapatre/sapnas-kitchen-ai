@@ -48,6 +48,19 @@ fun BusinessSection(form: OwnerForm, errors: Map<String, String>, onChange: (Own
         SkTextField(form.operatorNumber, { onChange(form.copy(operatorNumber = it)) }, "Authorized kitchen operator number",
             error = errors[Field.OPERATOR], keyboardType = KeyboardType.Phone, leadingIcon = Icons.Default.SupportAgent,
             supporting = "Optional. The only other number allowed to send kitchen commands.")
+        SkTextField(form.porterContact, { onChange(form.copy(porterContact = it)) }, "Porter contact number",
+            error = errors[Field.PORTER_CONTACT], keyboardType = KeyboardType.Phone, leadingIcon = Icons.Default.Phone,
+            supporting = "Riders call this number at pickup. It is a phone number, not a Porter API key.")
+        SkTextField(form.googleLocationId, { onChange(form.copy(googleLocationId = it)) }, "Google Business location ID",
+            error = errors[Field.GOOGLE_LOCATION_ID], keyboardType = KeyboardType.Number, leadingIcon = Icons.Default.Place,
+            supporting = "Used to open your Google listing in Maps for directions.")
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val id = form.googleLocationId.trim()
+        if (id.isNotEmpty() && id.all(Char::isDigit)) {
+            androidx.compose.material3.TextButton(onClick = {
+                com.sapnaskitchen.aiagent.integrations.ExternalApps.openUrl(ctx, "https://www.google.com/maps?cid=$id")
+            }) { Text("Open listing in Google Maps") }
+        }
     }
 }
 

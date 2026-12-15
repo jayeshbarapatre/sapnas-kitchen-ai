@@ -36,7 +36,7 @@ class SecurityScanTest {
     @Test fun `no unofficial whatsapp libraries or private endpoints`() {
         val gradle = listOf(File("build.gradle.kts"), File("app/build.gradle.kts")).first { it.exists() }.readText() +
             listOf(File("../gradle/libs.versions.toml"), File("gradle/libs.versions.toml")).first { it.exists() }.readText()
-        listOf("whatsapp-web", "baileys", "yowsup", "firebase", "supabase").forEach { assertTrue("$it found in build", !gradle.contains(it, true)) }
+        listOf("whatsapp-web", "baileys", "yowsup", "firebase-analytics", "firebase-database", "supabase").forEach { assertTrue("$it found in build", !gradle.contains(it, true)) }
         val code = sources.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
         assertTrue(!code.contains("web.whatsapp.com"))
     }

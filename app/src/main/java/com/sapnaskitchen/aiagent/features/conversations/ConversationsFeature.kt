@@ -1,8 +1,7 @@
 package com.sapnaskitchen.aiagent.features.conversations
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,27 +26,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
-import com.sapnaskitchen.aiagent.automation.AgentOutcome
-import com.sapnaskitchen.aiagent.automation.ChatActions
-import com.sapnaskitchen.aiagent.automation.InboxResult
-import com.sapnaskitchen.aiagent.core.time.Clock
-import com.sapnaskitchen.aiagent.coreui.components.SecondaryButton
-import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
-import com.sapnaskitchen.aiagent.domain.model.MessageSource
-import com.sapnaskitchen.aiagent.domain.model.OutgoingState
-import com.sapnaskitchen.aiagent.domain.model.SendLockHolder
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -66,31 +57,44 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.sapnaskitchen.aiagent.app.navigation.Route
+import com.sapnaskitchen.aiagent.automation.AgentOutcome
+import com.sapnaskitchen.aiagent.automation.ChatActions
+import com.sapnaskitchen.aiagent.automation.InboxResult
 import com.sapnaskitchen.aiagent.core.format.formatRelative
+import com.sapnaskitchen.aiagent.core.time.Clock
 import com.sapnaskitchen.aiagent.core.validation.PhoneValidator
 import com.sapnaskitchen.aiagent.core.validation.TextValidator
+import com.sapnaskitchen.aiagent.coreui.components.Avatar
+import com.sapnaskitchen.aiagent.coreui.components.Divider
 import com.sapnaskitchen.aiagent.coreui.components.EmptyState
+import com.sapnaskitchen.aiagent.coreui.components.FilterChipRow
 import com.sapnaskitchen.aiagent.coreui.components.InfoBanner
 import com.sapnaskitchen.aiagent.coreui.components.LoadingState
 import com.sapnaskitchen.aiagent.coreui.components.PrimaryButton
+import com.sapnaskitchen.aiagent.coreui.components.SecondaryButton
 import com.sapnaskitchen.aiagent.coreui.components.SkBottomSheet
-import com.sapnaskitchen.aiagent.coreui.components.SkCard
 import com.sapnaskitchen.aiagent.coreui.components.SkScreen
 import com.sapnaskitchen.aiagent.coreui.components.SkSearchField
 import com.sapnaskitchen.aiagent.coreui.components.SkTextField
+import com.sapnaskitchen.aiagent.coreui.components.StatusPill
 import com.sapnaskitchen.aiagent.coreui.components.StatusTone
+import com.sapnaskitchen.aiagent.coreui.components.ToggleRow
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.theme.Radius
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
+import com.sapnaskitchen.aiagent.domain.model.AiStatus
 import com.sapnaskitchen.aiagent.domain.model.AuditCategory
 import com.sapnaskitchen.aiagent.domain.model.Conversation
 import com.sapnaskitchen.aiagent.domain.model.Message
+import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
 import com.sapnaskitchen.aiagent.domain.model.MessageDirection
+import com.sapnaskitchen.aiagent.domain.model.MessageSource
+import com.sapnaskitchen.aiagent.domain.model.OutgoingState
+import com.sapnaskitchen.aiagent.domain.model.SendLockHolder
 import com.sapnaskitchen.aiagent.domain.repository.AuditRepository
 import com.sapnaskitchen.aiagent.domain.repository.ConversationRepository
 import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
-import com.sapnaskitchen.aiagent.domain.model.AiStatus
 import com.sapnaskitchen.aiagent.domain.usecase.OwnerControlRules
-import com.sapnaskitchen.aiagent.coreui.components.ToggleRow
-import com.sapnaskitchen.aiagent.coreui.components.SkCard as Card2
 import com.sapnaskitchen.aiagent.features.orders.LoadState
 import com.sapnaskitchen.aiagent.integrations.ExternalApps
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,17 +102,25 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.sapnaskitchen.aiagent.coreui.components.SkCard as Card2
+
+enum class InboxFilter(val label: String, val matches: (Conversation) -> Boolean) {
+    ALL("All", { true }),
+    NEEDS_REPLY("Needs Reply", { it.unreadCount > 0 || it.manualTakeover }),
+    AI_HANDLING("AI Active", { it.aiEnabled && !it.manualTakeover }),
+}
 
 data class ConversationsUiState(
     val loading: Boolean = true,
     val query: String = "",
+    val filter: InboxFilter = InboxFilter.ALL,
     val all: List<Conversation> = emptyList(),
     val visible: List<Conversation> = emptyList(),
+    val counts: Map<InboxFilter, Int> = emptyMap(),
 )
 
 @HiltViewModel
@@ -117,9 +129,14 @@ class ConversationsViewModel @Inject constructor(
     private val audit: AuditRepository,
 ) : ViewModel() {
     private val query = MutableStateFlow("")
-    val state = combine(repository.observeConversations(), query) { all, q ->
+    private val filter = MutableStateFlow(InboxFilter.ALL)
+    val state = combine(repository.observeConversations(), query, filter) { all, q, f ->
         val n = q.trim().lowercase()
-        ConversationsUiState(false, q, all, all.filter { n.isEmpty() || it.customerName.lowercase().contains(n) || it.customerPhone.contains(n) })
+        val visible = all.filter { f.matches(it) }.filter {
+            n.isEmpty() || it.customerName.lowercase().contains(n) || it.customerPhone.contains(n)
+        }
+        val counts = InboxFilter.entries.associateWith { ef -> all.count { ef.matches(it) } }
+        ConversationsUiState(false, q, f, all, visible, counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConversationsUiState())
 
     private val _opened = Channel<Long>(Channel.BUFFERED)
@@ -128,6 +145,7 @@ class ConversationsViewModel @Inject constructor(
     val messages = _messages.receiveAsFlow()
 
     fun onQuery(q: String) { query.value = q }
+    fun onFilter(f: InboxFilter) { filter.value = f }
 
     fun create(name: String, phone: String) = viewModelScope.launch {
         val normalized = PhoneValidator.normalizeIndianMobile(phone)
@@ -154,24 +172,31 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
         messages = vm.messages,
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = { showNew = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Customer") },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.sapnaskitchen.aiagent.coreui.theme.Radius.control),
+                shape = RoundedCornerShape(Radius.control),
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.screen)) {
-            InfoBanner(
-                "Messages appear here when WhatsApp capture is on (Settings → WhatsApp automation). Replies are sent by you in WhatsApp.",
-                StatusTone.Info, icon = Icons.Default.Chat,
-            )
-            Spacer(Modifier.size(Spacing.sm))
-            if (state.all.isNotEmpty()) SkSearchField(state.query, vm::onQuery, "Search customers")
+            if (state.all.isNotEmpty()) {
+                SkSearchField(state.query, vm::onQuery, "Search customers")
+                Spacer(Modifier.height(Spacing.sm))
+                FilterChipRow(
+                    InboxFilter.entries,
+                    state.filter,
+                    { f ->
+                        val c = state.counts[f] ?: 0
+                        if (c > 0 && f != InboxFilter.ALL) "${f.label} ($c)" else f.label
+                    },
+                    vm::onFilter,
+                )
+            }
             when {
                 state.loading -> LoadingState()
                 state.all.isEmpty() -> EmptyState(
-                    com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Inbox, "No conversations yet",
-                    "Threads are created from captured WhatsApp messages, from orders, or with the + Customer button.",
+                    SkIcons.Inbox, "No conversations yet",
+                    "Turn on WhatsApp capture in Settings → WhatsApp & Auto-Replies, or tap + Customer to start a chat.",
                 )
-                state.visible.isEmpty() -> EmptyState(Icons.Default.SearchOff, "No match", "Try another name or number.")
+                state.visible.isEmpty() -> EmptyState(Icons.Default.SearchOff, "No match", "Try another name, number, or filter.")
                 else -> LazyColumn(contentPadding = PaddingValues(top = Spacing.sm, bottom = 112.dp)) {
                     items(state.visible, key = { it.id }) { c -> ConversationRow(c) { onOpen(c.id) } }
                 }
@@ -194,23 +219,23 @@ fun ConversationsScreen(onOpen: (Long) -> Unit, vm: ConversationsViewModel = hil
 private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
     val name = c.customerName.ifBlank { PhoneValidator.display(c.customerPhone) }
     Row(
-        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(com.sapnaskitchen.aiagent.coreui.theme.Radius.tile))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.tile))
             .clickable(onClick = onClick).padding(vertical = Spacing.md, horizontal = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
-            com.sapnaskitchen.aiagent.coreui.components.Avatar(name, 52.dp)
+            Avatar(name, 52.dp)
             if (c.aiEnabled && !c.manualTakeover) {
                 Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp)
                     .clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                    Icon(com.sapnaskitchen.aiagent.coreui.icons.SkIcons.Sparkle, "AI allowed", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(10.dp))
+                    Icon(SkIcons.Sparkle, "AI allowed", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(10.dp))
                 }
             }
         }
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f))
                 Text(formatRelative(c.lastMessageAt), style = MaterialTheme.typography.labelSmall,
                     color = if (c.unreadCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -218,16 +243,16 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.lastMessagePreview.ifBlank { PhoneValidator.display(c.customerPhone) }, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f))
-                if (c.manualTakeover) com.sapnaskitchen.aiagent.coreui.components.StatusPill("You", StatusTone.Warning)
+                if (c.manualTakeover) StatusPill("Your Turn", StatusTone.Warning)
                 else if (c.unreadCount > 0) Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                     Text("${c.unreadCount}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
     }
-    com.sapnaskitchen.aiagent.coreui.components.Divider(Modifier.padding(start = 68.dp))
+    Divider(Modifier.padding(start = 68.dp))
 }
 
 // ------------------------------------------------------------------ Detail
@@ -283,6 +308,8 @@ class ConversationDetailViewModel @Inject constructor(
     fun discard(messageId: Long) = viewModelScope.launch { actions.discard(messageId) }
     fun takeOver() = viewModelScope.launch { actions.takeOver(id) }
     fun resumeAi() = viewModelScope.launch { actions.resumeAi(id) }
+    fun assignAgent(name: String) = viewModelScope.launch { actions.assignToAgent(id, name) }
+    fun resolve() = viewModelScope.launch { actions.resolveTakeover(id) }
 
     fun setChatAi(enabled: Boolean) = viewModelScope.launch {
         repository.setAiEnabled(id, enabled)
@@ -296,6 +323,8 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
     val context = LocalContext.current
     var draft by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(Composer.REPLY) }
+    var assignDialog by rememberSaveable { mutableStateOf(false) }
+    var agentName by rememberSaveable { mutableStateOf("") }
     val ready = (state as? LoadState.Ready<ConversationDetailUi>)?.value
     val listState = rememberLazyListState()
     LaunchedEffect(ready?.messages?.size) { ready?.messages?.size?.takeIf { it > 0 }?.let { listState.animateScrollToItem(it + 1) } }
@@ -354,6 +383,14 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
                 val c = s.value.conversation
                 item {
                     Card2(contentPadding = PaddingValues(Spacing.sm)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("State: ${c.workflowState.label}", style = MaterialTheme.typography.labelLarge)
+                            c.assignedAgentName?.let { Text("Agent: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                        }
+                        if (c.takeoverReason.isNotBlank()) {
+                            Text("Takeover reason: ${c.takeoverReason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = Spacing.sm))
+                        }
                         ToggleRow(
                             "AI for this chat", c.aiEnabled, vm::setChatAi,
                             subtitle = when {
@@ -364,9 +401,28 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
                             },
                         )
                         Row(Modifier.padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            if (c.manualTakeover) SecondaryButton("Resume AI", { vm.resumeAi() })
-                            else SecondaryButton("Take over chat", { vm.takeOver() })
+                            if (c.manualTakeover) {
+                                SecondaryButton("Resume AI", { vm.resumeAi() })
+                                SecondaryButton("Resolve", { vm.resolve() })
+                            } else {
+                                SecondaryButton("Take over chat", { vm.takeOver() })
+                            }
+                            SecondaryButton("Assign", { assignDialog = true })
                         }
+                    }
+                    if (assignDialog) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { assignDialog = false },
+                            title = { Text("Assign conversation") },
+                            text = { SkTextField(agentName, { agentName = it }, "Agent name") },
+                            confirmButton = {
+                                TextButton(enabled = agentName.isNotBlank(), onClick = {
+                                    vm.assignAgent(agentName)
+                                    assignDialog = false
+                                }) { Text("Assign") }
+                            },
+                            dismissButton = { TextButton(onClick = { assignDialog = false }) { Text("Cancel") } },
+                        )
                     }
                 }
                 if (c.lockHeldBy(s.value.now) != SendLockHolder.NONE) item {
@@ -410,8 +466,9 @@ private fun MessageBubble(m: Message, onSend: (() -> Unit)?, onDiscard: () -> Un
             Text(m.body, style = MaterialTheme.typography.bodyMedium)
             Text(formatRelative(m.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (m.direction == MessageDirection.OUTGOING && m.outgoingState == OutgoingState.DRAFT) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (onSend != null) TextButton(onClick = onSend) { Text("Send via WhatsApp") }
+                Spacer(Modifier.height(Spacing.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    if (onSend != null) PrimaryButton("Send on WhatsApp", onSend, Modifier.weight(1f))
                     TextButton(onClick = onDiscard) { Text("Discard") }
                 }
             }

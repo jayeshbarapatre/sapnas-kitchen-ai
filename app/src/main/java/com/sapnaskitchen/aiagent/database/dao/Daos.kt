@@ -178,6 +178,12 @@ interface OrderDao {
     @Query("SELECT * FROM orders WHERE requestKey = :key")
     suspend fun findByRequestKey(key: String): OrderEntity?
 
+    @Query("SELECT * FROM orders WHERE UPPER(REPLACE(orderNumber, '-', '')) = UPPER(REPLACE(:orderNumber, '-', '')) LIMIT 1")
+    suspend fun findByOrderNumber(orderNumber: String): OrderEntity?
+
+    @Query("UPDATE orders SET paymentStatus = :paymentStatus, paidAmountPaise = :paidAmountPaise, paymentVerifiedAt = :verifiedAt, paymentReference = :reference, updatedAt = :now WHERE id = :orderId")
+    suspend fun updatePayment(orderId: Long, paymentStatus: String, paidAmountPaise: Long, verifiedAt: Long?, reference: String?, now: Long)
+
     @Query("SELECT COUNT(*) FROM orders WHERE createdAt >= :since")
     suspend fun countSince(since: Long): Int
 
@@ -234,7 +240,14 @@ interface OrderDao {
           (SELECT COUNT(*) FROM orders WHERE status = 'DELIVERED' AND COALESCE(deliveredAt, updatedAt) >= :since) AS deliveredToday,
           (SELECT COUNT(*) FROM orders WHERE (needsManualReview = 1 OR status = 'NEEDS_MANUAL_REVIEW') AND status NOT IN ('DELIVERED', 'CANCELLED')) AS manualReview,
           (SELECT COALESCE(SUM(totalPaise), 0) FROM orders WHERE status = 'DELIVERED' AND COALESCE(deliveredAt, updatedAt) >= :since) AS revenueTodayPaise,
-          (SELECT COUNT(*) FROM orders WHERE status NOT IN ('DELIVERED', 'CANCELLED')) AS activeOrders
+          (SELECT COUNT(*) FROM orders WHERE status NOT IN ('DELIVERED', 'CANCELLED')) AS activeOrders,
+          (SELECT COALESCE(SUM(paidAmountPaise), 0) FROM orders WHERE paymentStatus = 'PAID_VERIFIED' AND COALESCE(paymentVerifiedAt, updatedAt) >= :since) AS verifiedTurnoverTodayPaise,
+          (SELECT COUNT(*) FROM orders) AS totalOrdersAllTime,
+          (SELECT COUNT(*) FROM orders WHERE paymentStatus = 'PAID_VERIFIED') AS paidOrdersCount,
+          (SELECT COUNT(*) FROM orders WHERE paymentStatus != 'PAID_VERIFIED' AND status != 'CANCELLED') AS unpaidOrdersCount,
+          (SELECT COUNT(*) FROM orders WHERE status IN ('NEW', 'COLLECTING_DETAILS', 'AWAITING_CONFIRMATION', 'PENDING_OWNER_CONFIRMATION', 'CONFIRMED', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'LOCATION_VALIDATION', 'AWAITING_BOOKING', 'BOOKING_IN_PROGRESS', 'NEEDS_MANUAL_REVIEW', 'BOOKING_FAILED')) AS pendingOrdersCount,
+          (SELECT COUNT(*) FROM orders WHERE status = 'DELIVERED') AS completedOrdersCount,
+          (SELECT COALESCE(AVG(paidAmountPaise), 0) FROM orders WHERE paymentStatus = 'PAID_VERIFIED' AND paidAmountPaise > 0) AS averageVerifiedOrderValuePaise
         """
     )
     fun observeDashboardStats(since: Long): Flow<DashboardStatsRow>
@@ -330,6 +343,24 @@ interface ConversationDao {
 
     @Query("UPDATE conversations SET notificationTitle = :title WHERE id = :id")
     suspend fun setNotificationTitle(id: Long, title: String?)
+
+    @Query("UPDATE conversations SET workflowState = :state, takeoverReason = :reason, lastCompletedStep = :lastStep, activeIncidentKey = :incidentKey, linkedOrderId = COALESCE(:orderId, linkedOrderId) WHERE id = :id")
+    suspend fun updateWorkflowState(id: Long, state: String, reason: String, lastStep: String, incidentKey: String?, orderId: Long?)
+
+    @Query("UPDATE conversations SET failedUnderstandCount = :count WHERE id = :id")
+    suspend fun setFailedUnderstandCount(id: Long, count: Int)
+
+    @Query("UPDATE conversations SET assignedAgentName = :agent, workflowState = 'HUMAN_ASSIGNED', manualTakeover = 1, takeoverAt = COALESCE(takeoverAt, :now) WHERE id = :id")
+    suspend fun assignAgent(id: Long, agent: String, now: Long)
+
+    @Query("UPDATE conversations SET takeoverBy = :by, takeoverAt = COALESCE(takeoverAt, :now), manualTakeover = 1, workflowState = 'HUMAN_HANDLING', sendLockHolder = 'OWNER', sendLockUntil = :lockUntil WHERE id = :id")
+    suspend fun ownerTakeOver(id: Long, by: String, now: Long, lockUntil: Long)
+
+    @Query("UPDATE conversations SET workflowState = :state WHERE id = :id")
+    suspend fun setWorkflowStateOnly(id: Long, state: String)
+
+    @Query("SELECT * FROM conversations WHERE workflowState IN ('AI_PROCESSING', 'NEEDS_HUMAN', 'HUMAN_ASSIGNED', 'HUMAN_HANDLING', 'WAITING_FOR_CUSTOMER', 'AI_UNCERTAIN', 'SYSTEM_ERROR')")
+    suspend fun attentionQueue(): List<ConversationEntity>
 
     @Query("SELECT * FROM conversations")
     suspend fun all(): List<ConversationEntity>

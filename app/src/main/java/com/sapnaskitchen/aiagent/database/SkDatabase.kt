@@ -45,8 +45,14 @@ import javax.inject.Singleton
         KitchenEventEntity::class,
         AutomationEventEntity::class,
         AuditLogEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.AutomationMessageEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.MenuDocumentEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.PaymentQrEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.PaymentRecordEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.OwnerNotificationEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.TakeoverIncidentEntity::class,
     ],
-    version = 4,
+    version = 6,
     exportSchema = true,
 )
 abstract class SkDatabase : RoomDatabase() {
@@ -56,6 +62,10 @@ abstract class SkDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun auditDao(): AuditDao
     abstract fun eventDao(): EventDao
+    abstract fun messagingDao(): com.sapnaskitchen.aiagent.database.dao.MessagingDao
+    abstract fun paymentDao(): com.sapnaskitchen.aiagent.database.dao.PaymentDao
+    abstract fun ownerNotificationDao(): com.sapnaskitchen.aiagent.database.dao.OwnerNotificationDao
+    abstract fun takeoverDao(): com.sapnaskitchen.aiagent.database.dao.TakeoverDao
 
     companion object {
         const val NAME = "sapnas_kitchen.db"
@@ -194,6 +204,102 @@ abstract class SkDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE conversations ADD COLUMN agentState TEXT NOT NULL DEFAULT ''")
             }
         }
+
+        /** v5: WhatsApp automation outbox/history, menu documents, payment QRs, booking tracking URL. Additive only. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE delivery_bookings ADD COLUMN trackingUrl TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `automation_messages` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`type` TEXT NOT NULL, `customerPhone` TEXT NOT NULL, `customerName` TEXT NOT NULL, `orderId` INTEGER, " +
+                        "`orderNumber` TEXT, `conversationId` INTEGER, `content` TEXT NOT NULL, `attachmentKind` TEXT NOT NULL, " +
+                        "`attachmentId` INTEGER, `dedupeKey` TEXT NOT NULL, `status` TEXT NOT NULL, `error` TEXT, " +
+                        "`retryCount` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `sentAt` INTEGER, " +
+                        "`providerMessageId` TEXT, `networkError` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_automation_messages_dedupeKey` ON `automation_messages` (`dedupeKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_automation_messages_status` ON `automation_messages` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_automation_messages_orderId` ON `automation_messages` (`orderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_automation_messages_createdAt` ON `automation_messages` (`createdAt`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `menu_documents` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `kind` TEXT NOT NULL, `fileName` TEXT NOT NULL, `mimeType` TEXT NOT NULL, " +
+                        "`sizeBytes` INTEGER NOT NULL, `active` INTEGER NOT NULL, `uploadedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_menu_documents_active` ON `menu_documents` (`active`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `payment_qrs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`label` TEXT NOT NULL, `upiId` TEXT NOT NULL, `payeeName` TEXT NOT NULL, `notes` TEXT NOT NULL, " +
+                        "`fileName` TEXT NOT NULL, `mimeType` TEXT NOT NULL, `active` INTEGER NOT NULL, `validUntil` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_payment_qrs_active` ON `payment_qrs` (`active`)")
+            }
+        }
+
+        /** v6: Verified payments, owner notifications center/delivery diagnostics, and AI takeover workflow states & incidents. Additive only. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE orders ADD COLUMN paymentStatus TEXT NOT NULL DEFAULT 'UNPAID'")
+                db.execSQL("ALTER TABLE orders ADD COLUMN paidAmountPaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE orders ADD COLUMN paymentVerifiedAt INTEGER")
+                db.execSQL("ALTER TABLE orders ADD COLUMN paymentReference TEXT")
+
+                db.execSQL("ALTER TABLE conversations ADD COLUMN workflowState TEXT NOT NULL DEFAULT 'AI_ACTIVE'")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN failedUnderstandCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN takeoverReason TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN assignedAgentName TEXT")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN takeoverBy TEXT")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN lastCompletedStep TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN activeIncidentKey TEXT")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN linkedOrderId INTEGER")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `payment_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`orderId` INTEGER NOT NULL, `orderNumber` TEXT NOT NULL, `customerPhone` TEXT NOT NULL, " +
+                        "`amountPaise` INTEGER NOT NULL, `method` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                        "`gatewayTransactionId` TEXT, `qrPayload` TEXT, `screenshotNote` TEXT, `dedupeKey` TEXT NOT NULL, " +
+                        "`failureReason` TEXT, `verifiedAt` INTEGER, `verifiedBy` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`orderId`) REFERENCES `orders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_payment_records_orderId` ON `payment_records` (`orderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_payment_records_status` ON `payment_records` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_payment_records_createdAt` ON `payment_records` (`createdAt`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_payment_records_dedupeKey` ON `payment_records` (`dedupeKey`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_payment_records_gatewayTransactionId` ON `payment_records` (`gatewayTransactionId`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `owner_notifications` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`eventKey` TEXT NOT NULL, `category` TEXT NOT NULL, `eventType` TEXT NOT NULL, `priority` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `body` TEXT NOT NULL, `orderId` INTEGER, `orderNumber` TEXT, `conversationId` INTEGER, " +
+                        "`customerPhone` TEXT, `statusLabel` TEXT, `amountPaise` INTEGER, `takeoverReason` TEXT, `lastCustomerMessage` TEXT, " +
+                        "`lastCompletedStep` TEXT, `requiredAction` TEXT, `isRead` INTEGER NOT NULL, `deliveryStatus` TEXT NOT NULL, " +
+                        "`deliveryError` TEXT, `retryCount` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_owner_notifications_eventKey` ON `owner_notifications` (`eventKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_owner_notifications_category` ON `owner_notifications` (`category`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_owner_notifications_isRead` ON `owner_notifications` (`isRead`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_owner_notifications_createdAt` ON `owner_notifications` (`createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_owner_notifications_orderId` ON `owner_notifications` (`orderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_owner_notifications_conversationId` ON `owner_notifications` (`conversationId`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `takeover_incidents` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`incidentKey` TEXT NOT NULL, `conversationId` INTEGER NOT NULL, `customerPhone` TEXT NOT NULL, " +
+                        "`customerName` TEXT NOT NULL, `orderId` INTEGER, `orderNumber` TEXT, `state` TEXT NOT NULL, " +
+                        "`reason` TEXT NOT NULL, `reasonDetail` TEXT NOT NULL, `lastCustomerMessage` TEXT NOT NULL, " +
+                        "`lastCompletedStep` TEXT NOT NULL, `requiredAction` TEXT NOT NULL, `assignedAgent` TEXT, " +
+                        "`takenOverBy` TEXT, `takenOverAt` INTEGER, `resolvedBy` TEXT, `resolvedAt` INTEGER, " +
+                        "`escalatedCount` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`conversationId`) REFERENCES `conversations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_takeover_incidents_incidentKey` ON `takeover_incidents` (`incidentKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_takeover_incidents_conversationId` ON `takeover_incidents` (`conversationId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_takeover_incidents_state` ON `takeover_incidents` (`state`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_takeover_incidents_orderId` ON `takeover_incidents` (`orderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_takeover_incidents_createdAt` ON `takeover_incidents` (`createdAt`)")
+            }
+        }
     }
 }
 
@@ -204,7 +310,13 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): SkDatabase =
         Room.databaseBuilder(context, SkDatabase::class.java, SkDatabase.NAME)
-            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4)
+            .addMigrations(
+                SkDatabase.MIGRATION_1_2,
+                SkDatabase.MIGRATION_2_3,
+                SkDatabase.MIGRATION_3_4,
+                SkDatabase.MIGRATION_4_5,
+                SkDatabase.MIGRATION_5_6,
+            )
             .build()
 
     @Provides fun menuDao(db: SkDatabase) = db.menuDao()
@@ -213,4 +325,8 @@ object DatabaseModule {
     @Provides fun conversationDao(db: SkDatabase) = db.conversationDao()
     @Provides fun auditDao(db: SkDatabase) = db.auditDao()
     @Provides fun eventDao(db: SkDatabase) = db.eventDao()
+    @Provides fun messagingDao(db: SkDatabase) = db.messagingDao()
+    @Provides fun paymentDao(db: SkDatabase) = db.paymentDao()
+    @Provides fun ownerNotificationDao(db: SkDatabase) = db.ownerNotificationDao()
+    @Provides fun takeoverDao(db: SkDatabase) = db.takeoverDao()
 }

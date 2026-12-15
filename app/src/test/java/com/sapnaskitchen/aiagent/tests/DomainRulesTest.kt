@@ -22,7 +22,10 @@ import org.junit.Test
 class DomainRulesTest {
 
     private val allKeys = CredentialKey.entries.toSet()
-    private val fullConfig = IntegrationConfig(whatsAppPhoneNumberId = "123456789")
+    private val fullConfig = IntegrationConfig(
+        whatsAppPhoneNumberId = "123456789",
+        backendBaseUrl = "https://sapnas-kitchen.example.com",
+    )
     private val setUp = OwnerSettings(setupCompleted = true, businessAddress = "12 MG Road, Ahmedabad", kitchenStatus = KitchenStatus.CLOSED,
         pickupLatitude = 23.0, pickupLongitude = 72.5)
 
@@ -34,14 +37,20 @@ class DomainRulesTest {
         assertEquals(AiStatus.PAUSED, s.aiStatus)
         assertFalse(s.porterAutomationEnabled)
         assertFalse(s.setupCompleted)
-        assertEquals("", s.businessAddress)
+        // The owner supplied this address (2026-12-15); it is not invented.
+        assertEquals(OwnerSettings.OFFICIAL_ADDRESS, s.businessAddress)
+        assertTrue(s.businessAddress.contains("Maninagar East") && s.businessAddress.contains("380008"))
+        assertEquals("+918866021829", s.effectivePorterContact)
+        assertEquals("https://www.google.com/maps?cid=3110263210559690984", s.googleMapsUrl)
+        assertEquals(OwnerSettings.OFFICIAL_PICKUP_LATITUDE, s.pickupLatitude!!, 0.000001)
+        assertEquals(OwnerSettings.OFFICIAL_PICKUP_LONGITUDE, s.pickupLongitude!!, 0.000001)
         assertEquals("+918866021829", s.businessWhatsAppNumber)
         assertEquals(180, s.defaultDeliveryEstimateMinutes)
     }
 
     @Test fun `every integration starts NOT_CONFIGURED`() {
         val health = buildIntegrationHealth(emptySet(), IntegrationConfig(), OwnerSettings(), emptyMap())
-        assertEquals(5, health.size) // Gemini, OpenAI, Maps, WhatsApp, Porter
+        assertEquals(6, health.size) // Gemini, OpenAI, Maps, WhatsApp, Porter, Backend
         assertTrue(health.all { it.state == ConnectionState.NOT_CONFIGURED })
     }
 
@@ -126,7 +135,7 @@ class DomainRulesTest {
     }
 
     @Test fun `setup validation requires the owner's address`() {
-        assertTrue(OwnerControlRules.validateSetup(OwnerSettings()) is ActionResult.Blocked)
+        assertTrue(OwnerControlRules.validateSetup(OwnerSettings(businessAddress = "")) is ActionResult.Blocked)
         assertTrue(OwnerControlRules.validateSetup(setUp) is ActionResult.Success)
     }
 

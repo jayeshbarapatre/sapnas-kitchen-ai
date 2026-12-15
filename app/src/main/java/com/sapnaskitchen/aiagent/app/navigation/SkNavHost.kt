@@ -1,44 +1,47 @@
 package com.sapnaskitchen.aiagent.app.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
-import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
-import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
-import com.sapnaskitchen.aiagent.coreui.theme.Spacing
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -48,7 +51,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
+import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.coreui.theme.Spacing
 import com.sapnaskitchen.aiagent.domain.model.IntegrationType
+import com.sapnaskitchen.aiagent.domain.model.OrderStatus
+import com.sapnaskitchen.aiagent.domain.repository.ConversationRepository
+import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
 import com.sapnaskitchen.aiagent.features.conversations.ConversationDetailScreen
 import com.sapnaskitchen.aiagent.features.conversations.ConversationsScreen
 import com.sapnaskitchen.aiagent.features.dashboard.DashboardActions
@@ -72,8 +81,48 @@ import com.sapnaskitchen.aiagent.features.settings.PermissionsScreen
 import com.sapnaskitchen.aiagent.features.settings.SettingsScreen
 import com.sapnaskitchen.aiagent.features.setup.SetupScreen
 import com.sapnaskitchen.aiagent.features.setup.SplashScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 private data class TopLevel(val route: Route, val label: String, val icon: ImageVector)
+
+data class NavBadges(
+    val inbox: Int = 0,
+    val orders: Int = 0,
+    val delivery: Int = 0,
+) {
+    fun countFor(route: Route): Int = when (route) {
+        Route.Conversations -> inbox
+        Route.Orders -> orders
+        Route.Porter -> delivery
+        else -> 0
+    }
+}
+
+@HiltViewModel
+class NavBadgeViewModel @Inject constructor(
+    orders: OrderRepository,
+    conversations: ConversationRepository,
+) : ViewModel() {
+    val badges = combine(
+        orders.observeOrders(),
+        conversations.observeConversations(),
+        conversations.observeAttention(),
+    ) { allOrders, allChats, attention ->
+        val pendingOrders = allOrders.count {
+            it.status == OrderStatus.PENDING_OWNER_CONFIRMATION ||
+                it.status == OrderStatus.AWAITING_CONFIRMATION ||
+                it.needsAttention
+        }
+        val deliveryOrders = allOrders.count { it.status in OrderStatus.deliveryQueue }
+        val unreadChats = allChats.count { it.unreadCount > 0 }
+        val inboxCount = maxOf(unreadChats, attention.drafts + attention.takenOver)
+        NavBadges(inbox = inboxCount, orders = pendingOrders, delivery = deliveryOrders)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NavBadges())
+}
 
 private val topLevel = listOf(
     TopLevel(Route.Dashboard, "Home", SkIcons.Home),
@@ -83,9 +132,9 @@ private val topLevel = listOf(
     TopLevel(Route.More, "Settings", SkIcons.Gear),
 )
 
-/** Floating pill navigation bar with an animated indicator. */
+/** Floating pill navigation bar with an animated indicator and live attention badges. */
 @Composable
-private fun SkBottomBar(destination: androidx.navigation.NavDestination?, onSelect: (Route) -> Unit) {
+private fun SkBottomBar(destination: androidx.navigation.NavDestination?, badges: NavBadges, onSelect: (Route) -> Unit) {
     val b = SkBrand.tokens
     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding()
         .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.sm)) {
@@ -98,13 +147,27 @@ private fun SkBottomBar(destination: androidx.navigation.NavDestination?, onSele
                 val selected = destination?.hierarchy?.any { it.hasRoute(t.route::class) } == true
                 val bg by animateColorAsState(if (selected) b.navIndicator else Color.Transparent, label = "nav")
                 val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "navfg")
+                val count = badges.countFor(t.route)
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(bg)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(t.route) })
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(t.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    BadgedBox(
+                        badge = {
+                            if (count > 0) {
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ) {
+                                    Text(if (count > 99) "99+" else count.toString(), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(t.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    }
                     Spacer(Modifier.height(2.dp))
                     Text(t.label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
                 }
@@ -119,18 +182,44 @@ fun NavHostController.navigateTopLevel(route: Route) = navigate(route) {
     restoreState = true
 }
 
+data class PendingNotificationDeepLink(
+    val orderId: Long? = null,
+    val conversationId: Long? = null,
+)
+
 @Composable
-fun SkNavHost(navController: NavHostController = rememberNavController()) {
+fun SkNavHost(
+    navController: NavHostController = rememberNavController(),
+    badgeVm: NavBadgeViewModel = hiltViewModel(),
+    deepLink: PendingNotificationDeepLink? = null,
+    onConsumeDeepLink: () -> Unit = {},
+) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val showBottomBar = topLevel.any { t -> destination?.hierarchy?.any { it.hasRoute(t.route::class) } == true }
+    val badges by badgeVm.badges.collectAsStateWithLifecycle()
+
+    LaunchedEffect(deepLink, destination) {
+        if (deepLink != null && destination != null && !destination.hasRoute(Route.Splash::class)) {
+            when {
+                deepLink.conversationId != null && deepLink.orderId == null ->
+                    navController.navigate(Route.ConversationDetail(deepLink.conversationId))
+                deepLink.orderId != null ->
+                    navController.navigate(Route.OrderDetail(deepLink.orderId))
+                deepLink.conversationId != null ->
+                    navController.navigate(Route.ConversationDetail(deepLink.conversationId))
+                else -> navController.navigate(Route.NotificationCenter)
+            }
+            onConsumeDeepLink()
+        }
+    }
 
     Scaffold(
         // Only the bottom bar's own height is passed down; each screen handles system bars itself.
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             AnimatedVisibility(showBottomBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                SkBottomBar(destination) { navController.navigateTopLevel(it) }
+                SkBottomBar(destination, badges) { navController.navigateTopLevel(it) }
             }
         },
     ) { inner ->
@@ -177,6 +266,9 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                         aiAgent = { nav.navigate(Route.AiAgent) },
                         customers = { nav.navigate(Route.Customers) },
                         reports = { nav.navigate(Route.Reports) },
+                        notificationCenter = { nav.navigate(Route.NotificationCenter) },
+                        takeoverCenter = { nav.navigate(Route.HumanIntervention) },
+                        cloudSetup = { nav.navigate(Route.CloudSetup) },
                     ),
                 )
             }
@@ -213,6 +305,9 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onApiConfig = { nav.navigate(Route.AiProvider) },
                 )
             }
+            composable<Route.MessagingAutomation> {
+                com.sapnaskitchen.aiagent.features.messaging.MessagingAutomationScreen(onBack = back)
+            }
             composable<Route.AiProvider> {
                 com.sapnaskitchen.aiagent.features.aiprovider.AiProviderScreen(onBack = back, onOpenIntegration = openIntegration,
                     onAiTest = { nav.navigate(Route.AiSimulator) })
@@ -237,6 +332,7 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onBusinessProfile = { nav.navigate(Route.BusinessProfile) },
                     onApiConfig = { nav.navigate(Route.ApiConfiguration) },
                     onAutomation = { nav.navigate(Route.AutomationSettings) },
+                    onMessaging = { nav.navigate(Route.MessagingAutomation) },
                     onPermissions = { nav.navigate(Route.Permissions) },
                     onMenu = { nav.navigate(Route.Menu) },
                     onReports = { nav.navigate(Route.Reports) },
@@ -244,6 +340,46 @@ fun SkNavHost(navController: NavHostController = rememberNavController()) {
                     onAbout = { nav.navigate(Route.About) },
                     onCustomers = { nav.navigate(Route.Customers) },
                     onAiTest = { nav.navigate(Route.AiSimulator) },
+                    onBackup = { nav.navigate(Route.Backup) },
+                    onAuditLog = { nav.navigate(Route.AuditLog) },
+                    onIntegrationHealth = { nav.navigate(Route.IntegrationHealth) },
+                    onNotificationCenter = { nav.navigate(Route.NotificationCenter) },
+                    onNotificationSettings = { nav.navigate(Route.NotificationSettings) },
+                    onHumanIntervention = { nav.navigate(Route.HumanIntervention) },
+                    onWorkflowSimulator = { nav.navigate(Route.WorkflowSimulator) },
+                    onCloudSetup = { nav.navigate(Route.CloudSetup) },
+                )
+            }
+            composable<Route.CloudSetup> {
+                com.sapnaskitchen.aiagent.features.setup.GuidedCloudSetupScreen(
+                    onBack = back,
+                    onOpenNotificationsPermission = { nav.navigate(Route.Permissions) },
+                    onOpenDashboard = { nav.navigateTopLevel(Route.Dashboard) },
+                )
+            }
+            composable<Route.NotificationCenter> {
+                com.sapnaskitchen.aiagent.features.notifications.NotificationCenterScreen(
+                    onBack = back,
+                    onOpenOrder = { nav.navigate(Route.OrderDetail(it)) },
+                    onOpenConversation = { nav.navigate(Route.ConversationDetail(it)) },
+                    onOpenSettings = { nav.navigate(Route.NotificationSettings) },
+                )
+            }
+            composable<Route.NotificationSettings> {
+                com.sapnaskitchen.aiagent.features.notifications.NotificationSettingsScreen(onBack = back)
+            }
+            composable<Route.HumanIntervention> {
+                com.sapnaskitchen.aiagent.features.takeover.HumanInterventionScreen(
+                    onBack = back,
+                    onOpenConversation = { nav.navigate(Route.ConversationDetail(it)) },
+                    onOpenOrder = { nav.navigate(Route.OrderDetail(it)) },
+                )
+            }
+            composable<Route.WorkflowSimulator> {
+                com.sapnaskitchen.aiagent.features.settings.WorkflowSimulatorScreen(
+                    onBack = back,
+                    onOpenTakeoverCenter = { nav.navigate(Route.HumanIntervention) },
+                    onOpenNotifications = { nav.navigate(Route.NotificationCenter) },
                 )
             }
             composable<Route.Porter> {

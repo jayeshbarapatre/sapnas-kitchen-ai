@@ -33,4 +33,10 @@ sealed interface Route {
     @Serializable data object AutomationSettings : Route
     @Serializable data object AiAgent : Route
     @Serializable data object AiProvider : Route
+    @Serializable data object MessagingAutomation : Route
+    @Serializable data object NotificationCenter : Route
+    @Serializable data object NotificationSettings : Route
+    @Serializable data object HumanIntervention : Route
+    @Serializable data object WorkflowSimulator : Route
+    @Serializable data object CloudSetup : Route
 }
