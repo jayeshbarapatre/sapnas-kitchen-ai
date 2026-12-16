@@ -751,7 +751,7 @@ export function createWorkflowEngine(db, cfg) {
         const verifiedPrice = matchedVar ? Number(matchedVar.pricePaise) : Number(live.pricePaise);
         const existing = session.items.find((x) => Number(x.menuItemId) === Number(live.id) && (x.variant || null) === (it.variant || null));
         if (existing) {
-          existing.quantity += it.quantity;
+          existing.quantity = u.replaceQty ? it.quantity : existing.quantity + it.quantity;
           existing.pricePaise = verifiedPrice;
         } else {
           session.items.push({

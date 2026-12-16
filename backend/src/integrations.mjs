@@ -271,7 +271,7 @@ function matchDishesInClauses(text, availableItems, allMenuItems = availableItem
     const words = norm.split(' ');
     let qty = 1;
     let qtyConsumed = false;
-    for (let i = 0; i < Math.min(2, words.length); i++) {
+    for (let i = 0; i < words.length; i++) {
       const n = parseHinglishNumber(words[i]);
       if (n != null) {
         qty = n;
@@ -494,8 +494,9 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
   if (unavailableMatches.length > 0 && matchedItems.length === 0) {
     return { intent: 'UNAVAILABLE_DISH', lang, confidence: 0.94, needsHuman: false, items: [], unavailableMatches, address: null, customerName: null, cookingNote };
   }
+  const isReplaceQty = /\b(make it|change to|sirf|only|kar do|kardo|update to)\b/i.test(lower);
   if (matchedItems.length > 0) {
-    const hasExplicitQty = /\b(\d+|ek|do|teen|char|paanch|plate|plates|pack|kar|kardo|bhej|bhejo|moklo|chahiye|want|order)\b/i.test(lower);
+    const hasExplicitQty = /\b(\d+|ek|do|teen|char|paanch|plate|plates|pack|kar|kardo|bhej|bhejo|moklo|chahiye|want|order|make)\b/i.test(lower);
     if (!hasExplicitQty) {
       if (/\?/.test(text) || /\b(che|chhe|hai|available|छै|છે|है)\b/i.test(lower)) {
         return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.94, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
@@ -504,7 +505,7 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
         return { intent: 'DISH_SELECTION_NO_QTY', lang, confidence: 0.92, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
       }
     }
-    return { intent: 'ORDER_ITEMS', lang, confidence: 0.91, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    return { intent: 'ORDER_ITEMS', lang, replaceQty: isReplaceQty, confidence: 0.91, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
   }
   if (ambiguousMatches.length > 1) {
     return { intent: 'AMBIGUOUS_DISH', lang, confidence: 0.85, needsHuman: false, items: [], ambiguousMatches, address: null, customerName: null, cookingNote };

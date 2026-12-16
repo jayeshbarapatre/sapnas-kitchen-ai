@@ -131,6 +131,10 @@ test('50+ realistic multi-message intent understanding tests (context, short rep
   const r50 = await send('919200000008', 'U8', 'Human se baat karni hai');
   assert.equal(r50.escalated, true);
 
+  // Conversation 9 (51-52): Real customer phrasing caught in live logs ("I want chicken dry 2 plates", "Make it 2 chicken dry")
+  assert.match(await send('919200000009', 'U9', 'I want chicken dry 2 plates'), /2× Chicken Dry/);
+  assert.match(await send('919200000009', 'U9', 'Make it 3 chicken dry'), /3× Chicken Dry/);
+
   await db.close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
