@@ -66,6 +66,26 @@ export async function createAppServer(envOverride = null) {
         });
       }
 
+      // 1b. Public Privacy Policy page (required by Meta App Review / Publish)
+      if (method === 'GET' && (pathname === '/privacy' || pathname === '/privacy-policy')) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy — ${cfg.businessName}</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#222}h1{color:#b91c1c}</style>
+</head><body>
+<h1>Privacy Policy — ${cfg.businessName}</h1>
+<p><strong>${cfg.businessName}</strong> operates WhatsApp ordering and delivery coordination for customers in Ahmedabad, Gujarat.</p>
+<h2>Information We Collect</h2>
+<p>When you message us on WhatsApp, we receive your WhatsApp phone number, profile name, order items, and delivery address solely to confirm, prepare, and deliver your food order.</p>
+<h2>How We Use Information</h2>
+<p>Your details are used only for order processing, kitchen preparation, Porter rider dispatch, and payment verification. We never sell or share customer data with third-party marketers.</p>
+<h2>Data Deletion &amp; Contact</h2>
+<p>To request deletion of your order or chat records, contact ${cfg.businessName} at <strong>${cfg.businessWhatsAppNumber}</strong> or visit ${cfg.pickupAddress}.</p>
+</body></html>`);
+        return;
+      }
+
       // 2. Meta WhatsApp Cloud API Webhook Challenge Verification
       if (method === 'GET' && pathname === '/webhook/whatsapp') {
         const mode = url.searchParams.get('hub.mode');
