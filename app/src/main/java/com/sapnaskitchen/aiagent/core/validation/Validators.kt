@@ -63,12 +63,14 @@ object SecretValidator {
         else FieldValidation.Ok
     }
 
-    /** Google AI Studio keys look like "AIza" + 35 characters. */
+    /** Google AI Studio keys look like "AIza" + 35 characters or newer "AQ." keys. */
     fun validateGeminiKey(key: String): FieldValidation {
         val base = validateGeneric(key, "API key")
         if (!base.isValid) return base
-        return if (!key.trim().startsWith("AIza") || key.trim().length < 30)
-            FieldValidation.error("Gemini API keys from Google AI Studio start with \"AIza\"")
+        val trimmed = key.trim()
+        val validPrefix = trimmed.startsWith("AIza") || trimmed.startsWith("AQ.")
+        return if (!validPrefix || trimmed.length < 30)
+            FieldValidation.error("Gemini API keys from Google AI Studio start with \"AIza\" or \"AQ.\"")
         else FieldValidation.Ok
     }
 

@@ -395,7 +395,7 @@ private fun setupSteps(type: IntegrationType): List<String> = when (type) {
     IntegrationType.GEMINI -> listOf(
         "Open aistudio.google.com with your Google account and choose Get API key → Create API key.",
         "Leave billing OFF on that Google Cloud project to stay on the free tier. The app never enables billing and never switches to a paid provider.",
-        "Paste the key above (it starts with \"AIza\") and tap Save. It is encrypted on this phone and never written to logs.",
+        "Paste the key above (starts with \"AIza\" or \"AQ.\") and tap Save. It is encrypted on this phone and never written to logs.",
         "Tap Test connection. The app lists your available models (no tokens used) and checks that the selected model is offered to your key.",
         "Free-tier note: Google may use free-tier prompts to improve its products. Only the message text and menu names are sent — never phone numbers.",
     )
