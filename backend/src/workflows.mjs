@@ -604,6 +604,19 @@ export function createWorkflowEngine(db, cfg) {
         hinglish: `${target.name} (${priceLabel(target)}) ki kitni plate chahiye?`,
         en: `How many plates of ${target.name} (${priceLabel(target)}) would you like?`,
       });
+    } else if (u.intent === 'DISH_INTEREST' && u.items.length > 0) {
+      const target = available.find((m) => Number(m.id) === Number(u.items[0].menuItemId)) || u.items[0];
+      session.lastDishId = target.id || target.menuItemId;
+      session.pendingDishId = session.lastDishId;
+      session.lastDishName = target.name;
+      session.stage = 'COLLECTING_QUANTITY';
+      replyText = whenLang(lang, {
+        gu: `${target.name} (${priceLabel(target)}) તાજું ઉપલબ્ધ છે. શું તમે ઓર્ડર કરવા માંગો છો?`,
+        gu_roman: `${target.name} (${priceLabel(target)}) fresh available che. Shu tame order karva mango cho?`,
+        hi: `${target.name} (${priceLabel(target)}) ताज़ा उपलब्ध है। क्या आप ऑर्डर करना चाहेंगे?`,
+        hinglish: `${target.name} (${priceLabel(target)}) fresh available hai. Kya aap order karna chahenge?`,
+        en: `${target.name} (${priceLabel(target)}) is freshly available. Would you like to order it?`,
+      });
     } else if (u.intent === 'SHOW_MORE_MENU') {
       const others = available.filter((m) => Number(m.id) !== Number(session.lastDishId));
       const list = others.length > 0 ? others : available;
@@ -886,6 +899,22 @@ export function createWorkflowEngine(db, cfg) {
         hi: 'आप क्या ऑर्डर करना चाहेंगे? मेन्यू देखने के लिए "menu" लिखें।',
         hinglish: 'Aap kya order karna chahenge? Menu dekhne ke liye "menu" likhein.',
         en: `How can I help with your order from ${cfg.businessName}? Ask for the 'menu' or share dish names.`,
+      });
+    }
+
+    // Step 8: Verify outgoing reply before sending
+    const customerUsedBhai = /\bbhai\b/i.test(bodyText);
+    if (!customerUsedBhai) {
+      replyText = replyText.replace(/\b(bhai|sir)\b[,!]?\s*/gi, '').trim();
+    }
+    replyText = replyText.replace(/[\u{1F300}-\u{1FAFF}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+    if (!replyText) {
+      replyText = whenLang(lang, {
+        gu: 'તમે શું ઓર્ડર કરવા માંગો છો?',
+        gu_roman: 'Tame shu order karva mango cho?',
+        hi: 'आप क्या ऑर्डर करना चाहेंगे?',
+        hinglish: 'Aap kya order karna chahenge?',
+        en: 'How can I help with your order?',
       });
     }
 

@@ -235,11 +235,11 @@ function parseHinglishNumber(token) {
 export function extractCookingNote(text) {
   const matches = [];
   const lower = String(text || '').toLowerCase();
-  if (/\b(extra spicy|zyada spicy|bahut teekha|full spicy)\b/i.test(lower)) matches.push('Extra spicy');
-  else if (/\b(less spicy|kam spicy|kam mirchi|not spicy|mild)\b/i.test(lower)) matches.push('Less spicy');
-  else if (/\b(thoda spicy|spicy|teekha|chatpata)\b/i.test(lower)) matches.push('Spicy');
-  if (/\b(no onion|bina pyaz)\b/i.test(lower)) matches.push('No onion');
-  if (/\b(no garlic|bina lehsun)\b/i.test(lower)) matches.push('No garlic');
+  if (/\b(extra spicy|zyada spicy|bahut teekha|full spicy)\b/i.test(lower) || /(ज्यादा तीखा|વધુ તીખું)/.test(lower)) matches.push('Extra spicy');
+  else if (/\b(less spicy|kam spicy|kam mirchi|not spicy|mild)\b/i.test(lower) || /(कम मिर्च|कम तीखा|ઓછું તીખું)/.test(lower)) matches.push('Less spicy');
+  else if (/\b(thoda spicy|spicy|teekha|chatpata)\b/i.test(lower) || /(तीखा|स्पाइसी|તીખું)/.test(lower)) matches.push('Spicy');
+  if (/\b(no onion|bina pyaz)\b/i.test(lower) || /(बिना प्याज|ડુંગળી વગર)/.test(lower)) matches.push('No onion');
+  if (/\b(no garlic|bina lehsun)\b/i.test(lower) || /(बिना लहसुन|લસણ વગર)/.test(lower)) matches.push('No garlic');
   if (/\b(boneless)\b/i.test(lower)) matches.push('Boneless');
   if (/\b(extra gravy|gravy zyada)\b/i.test(lower)) matches.push('Extra gravy');
   return matches.join(', ');
@@ -390,6 +390,81 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
   const cookingNote = extractCookingNote(text);
   const lang = detectCustomerLanguage(text, session.language || 'en');
 
+  // Self-correction: "Nahi, 2 nahi 3 plate", "2 nahi 3", "sorry 3 kar do"
+  const selfCorrectMatch = lower.match(/(?:\d+|ek|do|teen|char|paanch)\s*(?:nahi|nai|not)\s*,?\s*(\d+|ek|do|teen|char|paanch)/i);
+  if (selfCorrectMatch) {
+    const correctedQty = parseHinglishNumber(selfCorrectMatch[1]) || 1;
+    const { matchedItems } = matchDishesInClauses(text, availableItems, menuItems);
+    const targetId = matchedItems[0]?.menuItemId || session.pendingDishId || session.lastDishId || session.items?.[session.items.length - 1]?.menuItemId;
+    const targetDish = availableItems.find((m) => Number(m.id) === Number(targetId));
+    if (targetDish) {
+      const v = findBestVariant(targetDish, lower);
+      return {
+        intent: 'ORDER_ITEMS',
+        lang,
+        replaceQty: true,
+        confidence: 0.94,
+        needsHuman: false,
+        items: [{ menuItemId: targetDish.id, name: targetDish.name, variant: v.variantName, pricePaise: v.pricePaise, quantity: correctedQty }],
+        address: null,
+        customerName: null,
+        cookingNote,
+      };
+    }
+  }
+
+  // Anaphoric increment: "Usme ek aur add karo", "Ek aur add karo", "Add 1 more"
+  if (/\b(usme|ek aur|aur add|1 more|one more)\b/i.test(lower) && (session.items?.length > 0 || session.lastDishId)) {
+    const targetId = session.items?.[session.items.length - 1]?.menuItemId || session.lastDishId;
+    const targetDish = availableItems.find((m) => Number(m.id) === Number(targetId));
+    if (targetDish) {
+      const qtyMatch = lower.match(/\b(\d+|ek|one|do|two|teen)\b/i);
+      const addQty = qtyMatch ? (parseHinglishNumber(qtyMatch[1]) || 1) : 1;
+      return {
+        intent: 'ORDER_ITEMS',
+        lang,
+        replaceQty: false,
+        confidence: 0.92,
+        needsHuman: false,
+        items: [{ menuItemId: targetDish.id, name: targetDish.name, variant: null, pricePaise: Number(targetDish.pricePaise), quantity: addQty }],
+        address: null,
+        customerName: null,
+        cookingNote,
+      };
+    }
+  }
+
+  // Anaphoric reference: "Wahi wala", "Wahi wala 2 plate", "Same"
+  if (/\b(wahi wala|wahi|same dish|that one)\b/i.test(lower) && session.lastDishId) {
+    const targetDish = availableItems.find((m) => Number(m.id) === Number(session.lastDishId));
+    if (targetDish) {
+      const qtyMatch = lower.match(/\b(\d+|ek|do|teen|char|paanch)\b/i);
+      if (qtyMatch) {
+        const qty = parseHinglishNumber(qtyMatch[1]) || 1;
+        return {
+          intent: 'ORDER_ITEMS',
+          lang,
+          confidence: 0.91,
+          needsHuman: false,
+          items: [{ menuItemId: targetDish.id, name: targetDish.name, variant: null, pricePaise: Number(targetDish.pricePaise), quantity: qty }],
+          address: null,
+          customerName: null,
+          cookingNote,
+        };
+      }
+      return {
+        intent: 'DISH_SELECTION_NO_QTY',
+        lang,
+        confidence: 0.91,
+        needsHuman: false,
+        items: [{ menuItemId: targetDish.id, name: targetDish.name, variant: null, pricePaise: Number(targetDish.pricePaise), quantity: 1 }],
+        address: null,
+        customerName: null,
+        cookingNote,
+      };
+    }
+  }
+
   if (/\b(human|manager|owner|agent|person|staff|call me|baat karni|insaan|aadmi)\b/i.test(lower) || /(માણસ|વાત કરવી|इंसान|बात करनी)/.test(lower)) {
     return { intent: 'HUMAN_REQUEST', lang, confidence: 0.99, needsHuman: true, items: [], address: null, customerName: null, cookingNote };
   }
@@ -496,7 +571,11 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
   }
   const isReplaceQty = /\b(make it|change to|sirf|only|kar do|kardo|update to)\b/i.test(lower);
   if (matchedItems.length > 0) {
+    const isInterestOnly = /\b(achha lagta|pasand|soch raha|soch rahi|try karna|dekhna tha|interested|looks good)\b/i.test(lower);
     const hasExplicitQty = /\b(\d+|ek|do|teen|char|paanch|plate|plates|pack|kar|kardo|bhej|bhejo|moklo|chahiye|want|order|make)\b/i.test(lower);
+    if (isInterestOnly && !/\b(\d+|plate|plates|bhej|order|kar)\b/i.test(lower)) {
+      return { intent: 'DISH_INTEREST', lang, confidence: 0.9, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    }
     if (!hasExplicitQty) {
       if (/\?/.test(text) || /\b(che|chhe|hai|available|छै|છે|है)\b/i.test(lower)) {
         return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.94, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
