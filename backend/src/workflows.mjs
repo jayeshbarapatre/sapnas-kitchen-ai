@@ -580,7 +580,9 @@ export function createWorkflowEngine(db, cfg) {
     } else if (u.intent === 'DISH_AVAILABILITY_QUESTION' && u.items.length > 0) {
       const target = available.find((m) => Number(m.id) === Number(u.items[0].menuItemId)) || u.items[0];
       session.lastDishId = target.id || target.menuItemId;
+      session.pendingDishId = session.lastDishId;
       session.lastDishName = target.name;
+      session.stage = 'COLLECTING_QUANTITY';
       const p = priceLabel(target);
       replyText = whenLang(lang, {
         gu: `હા, ${target.name} available છે (${p}). કેટલી quantity જોઈએ?`,
@@ -589,6 +591,84 @@ export function createWorkflowEngine(db, cfg) {
         hinglish: `Haan, ${target.name} available hai (${p}). Kitni plate chahiye?`,
         en: `Yes, ${target.name} is available (${p}). How many would you like?`,
       });
+    } else if (u.intent === 'DISH_SELECTION_NO_QTY' && u.items.length > 0) {
+      const target = available.find((m) => Number(m.id) === Number(u.items[0].menuItemId)) || u.items[0];
+      session.lastDishId = target.id || target.menuItemId;
+      session.pendingDishId = session.lastDishId;
+      session.lastDishName = target.name;
+      session.stage = 'COLLECTING_QUANTITY';
+      replyText = whenLang(lang, {
+        gu: `${target.name} (${priceLabel(target)}) ની કેટલી પ્લેટ જોઈએ?`,
+        gu_roman: `${target.name} (${priceLabel(target)}) ni ketli plate joiye?`,
+        hi: `${target.name} (${priceLabel(target)}) की कितनी प्लेट चाहिए?`,
+        hinglish: `${target.name} (${priceLabel(target)}) ki kitni plate chahiye?`,
+        en: `How many plates of ${target.name} (${priceLabel(target)}) would you like?`,
+      });
+    } else if (u.intent === 'SHOW_MORE_MENU') {
+      const others = available.filter((m) => Number(m.id) !== Number(session.lastDishId));
+      const list = others.length > 0 ? others : available;
+      replyText = list.length > 0
+        ? `${whenLang(lang, {
+            gu: 'આ ઉપરાંત અમારી પાસે આ વાનગીઓ છે:',
+            gu_roman: 'Aa uparant amari pase aa dishes che:',
+            hi: 'इसके अलावा हमारे पास ये व्यंजन उपलब्ध हैं:',
+            hinglish: 'Iske alawa hamare paas ye dishes available hain:',
+            en: 'We also have these dishes available:',
+          })}\n${list.map(formatItemLine).join('\n')}`
+        : whenLang(lang, {
+            gu: 'અત્યારે આટલી જ વાનગીઓ ઉપલબ્ધ છે.',
+            gu_roman: 'Atyare aatli j dishes available che.',
+            hi: 'अभी यही व्यंजन उपलब्ध हैं।',
+            hinglish: 'Abhi yahi dishes available hain.',
+            en: 'These are all the dishes currently available.',
+          });
+    } else if (u.intent === 'LOCATION_REQUEST') {
+      const mapsUrl = cfg.googleMapsUrl || `https://www.google.com/maps?q=${cfg.pickupLatitude},${cfg.pickupLongitude}`;
+      replyText = `${cfg.businessName}\n${cfg.pickupAddress}\nMaps: ${mapsUrl}`;
+    } else if (u.intent === 'TAKEAWAY_PARCEL') {
+      session.orderType = 'TAKEAWAY';
+      session.address = `Takeaway / Self-pickup at ${cfg.businessName}`;
+      session.notes = session.notes ? `${session.notes}, Parcel/Takeaway` : 'Parcel/Takeaway';
+      if (session.items.length > 0) {
+        session.stage = 'AWAITING_CONFIRMATION';
+        const summary = buildSummary(session);
+        replyText = whenLang(lang, {
+          gu: `પાર્સલ/ટેકઅવે નોંધ્યું છે.\n${summary.text}\nઓર્ડર કન્ફર્મ કરવા "હા" લખો.`,
+          gu_roman: `Parcel/Takeaway note karyu che.\n${summary.text}\nOrder confirm karva "Ha" lakho.`,
+          hi: `पार्सल/टेकअवे नोट कर लिया है।\n${summary.text}\nकन्फर्म करने के लिए "हाँ" लिखें।`,
+          hinglish: `Parcel/Takeaway note kar liya hai.\n${summary.text}\nConfirm karne ke liye "Haan" likhein.`,
+          en: `Noted for Parcel/Takeaway.\n${summary.text}\nReply YES to confirm your order.`,
+        });
+      } else {
+        replyText = whenLang(lang, {
+          gu: 'પાર્સલ નોંધ્યું છે. તમે કઈ વાનગી ઓર્ડર કરવા માંગો છો?',
+          gu_roman: 'Parcel note karyu che. Tame kai dish mangavva mango cho?',
+          hi: 'पार्सल नोट कर लिया है। आप क्या ऑर्डर करना चाहेंगे?',
+          hinglish: 'Parcel note kar liya hai. Aap kya order karna chahenge?',
+          en: 'Noted for Parcel/Takeaway. Which dishes would you like to order?',
+        });
+      }
+    } else if (u.intent === 'NO_MORE_ITEMS') {
+      const summary = buildSummary(session);
+      if (!session.address) {
+        session.stage = 'COLLECTING_ADDRESS';
+        replyText = whenLang(lang, {
+          gu: `ઠીક છે.\n${summary.text}\nકૃપા કરીને તમારું ડિલિવરી સરનામું મોકલો.`,
+          gu_roman: `Thik che.\n${summary.text}\nKrupa karine tamaru delivery address moklo.`,
+          hi: `ठीक है।\n${summary.text}\nकृपया अपना डिलीवरी पता भेजें।`,
+          hinglish: `Theek hai.\n${summary.text}\nKripya apna delivery address bhejein.`,
+          en: `Got it.\n${summary.text}\nPlease share your delivery address.`,
+        });
+      } else {
+        session.stage = 'AWAITING_CONFIRMATION';
+        replyText = whenLang(lang, {
+          gu: `ઓર્ડર વિગત:\n${summary.text}\nસરનામું: ${session.address}\nકન્ફર્મ કરવા "હા" લખો.`,
+          gu_roman: `Order summary:\n${summary.text}\nAddress: ${session.address}\nConfirm karva "Ha" lakho.`,
+          hi: `ऑर्डर सारांश:\n${summary.text}\nपता: ${session.address}\nकन्फर्म करने के लिए "हाँ" लिखें।`,
+          hinglish: `Theek hai, aapka order summary ye hai:\n${summary.text}\nAddress: ${session.address}\nConfirm karne ke liye "Haan" likhein.`,
+          en: `Order summary:\n${summary.text}\nAddress: ${session.address}\nReply YES to confirm your order.`,
+        });
+      }
     } else if (u.intent === 'MENU_QUESTION') {
       const filtered = u.categoryFilter
         ? available.filter((m) => `${m.category} ${m.name} ${m.description}`.toLowerCase().includes(u.categoryFilter))
@@ -642,6 +722,9 @@ export function createWorkflowEngine(db, cfg) {
           return dbItem ? formatItemLine(dbItem) : `• ${it.name} — ${formatRupees(it.pricePaise)}`;
         });
         replyText = `Latest prices from ${cfg.businessName}:\n${lines.join('\n')}\nReply with quantity to order (e.g. 2 ${u.items[0].name}).`;
+      } else if (session.items.length > 0 && /\b(total|bill|hua)\b/i.test(bodyText)) {
+        const summary = buildSummary(session);
+        replyText = `${summary.text}${session.address ? `\nAddress: ${session.address}\nReply YES to confirm.` : ''}`;
       } else if (session.lastDishId) {
         const remembered = available.find((m) => Number(m.id) === Number(session.lastDishId));
         if (remembered) {
@@ -680,6 +763,7 @@ export function createWorkflowEngine(db, cfg) {
           });
         }
         session.lastDishId = live.id;
+        session.pendingDishId = null;
         session.lastDishName = live.name;
       }
       if (u.cookingNote) {
@@ -691,7 +775,7 @@ export function createWorkflowEngine(db, cfg) {
       const summary = buildSummary(session);
       if (!session.address) {
         session.stage = 'COLLECTING_ADDRESS';
-        replyText = `Added to your order:\n${summary.text}\n\nPlease share your full delivery address.`;
+        replyText = `Added to your order:\n${summary.text}\n\nAur kuch chahiye, ya delivery address bhejein?`;
       } else {
         session.stage = 'AWAITING_CONFIRMATION';
         replyText = `Order summary:\n${summary.text}\nAddress: ${session.address}\nReply YES to confirm your order.`;
@@ -764,7 +848,15 @@ export function createWorkflowEngine(db, cfg) {
         replyText = `Order ${latest.orderNumber} status: ${latest.status}\nTotal: ${formatRupees(latest.totalPaise)}${latest.porterTrackingUrl ? `\nTrack delivery: ${latest.porterTrackingUrl}` : ''}`;
       }
     } else if (u.intent === 'DELIVERY_QUESTION') {
-      replyText = `We deliver across Ahmedabad from ${cfg.pickupAddress} via Porter! Typical delivery takes 35–55 mins after preparation. Share your dish name & address to place an order.`;
+      const latest = await db.get(
+        'SELECT * FROM orders WHERE "customerPhone" = ? ORDER BY "createdAt" DESC LIMIT 1',
+        [conv.customerPhone],
+      );
+      if (latest && latest.status !== 'DELIVERED' && latest.status !== 'CANCELLED') {
+        replyText = `Order ${latest.orderNumber} is currently ${latest.status}. Delivery via Porter typically takes 35–55 mins total.${latest.porterTrackingUrl ? `\nTrack: ${latest.porterTrackingUrl}` : ''}`;
+      } else {
+        replyText = `We deliver across Ahmedabad from ${cfg.pickupAddress} via Porter. Typical delivery takes 35–55 mins after preparation.`;
+      }
     } else if (u.intent === 'PROVIDE_ADDRESS') {
       session.address = u.address;
       if (session.items.length === 0) {
@@ -777,7 +869,7 @@ export function createWorkflowEngine(db, cfg) {
       }
     } else if (u.intent === 'CONFIRM_YES' && session.items.length > 0 && session.address) {
       const created = await createOrderFromSession(conv, session);
-      session = { stage: 'SUBMITTED', items: [], notes: '', language: lang, customerName: conv.customerName, address: session.address, turns: session.turns };
+      session = { stage: 'SUBMITTED', items: [], notes: '', orderType: null, pendingDishId: null, language: lang, customerName: conv.customerName, address: null, turns: session.turns };
       replyText = whenLang(lang, {
         gu: `ઓર્ડર કન્ફર્મ થઈ ગયો છે.\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,
         gu_roman: `Order confirm thai gayo che.\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,

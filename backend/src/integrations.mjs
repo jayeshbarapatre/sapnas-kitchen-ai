@@ -398,6 +398,18 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
     return { intent: 'CANCEL_ORDER', lang, confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
+  if (/\b(location|location bhejo|dukaan kahan|shop address|restaurant address|kahan hai aapki|maps link)\b/i.test(lower) || /(દુકાન ક્યાં|લોકેશન|दुकान कहाँ|लोकेशन)/.test(lower)) {
+    return { intent: 'LOCATION_REQUEST', lang, confidence: 0.95, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  }
+
+  if (/\b(parcel|takeaway|take away|pickup|pick up|khud lene)\b/i.test(lower) || /(પાર્સલ|पार्सल)/.test(lower)) {
+    return { intent: 'TAKEAWAY_PARCEL', lang, confidence: 0.94, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  }
+
+  if (/\b(aur dikhao|aur kya hai|baki kya hai|show more|more items|more dishes|anything else)\b/i.test(lower) || /(બીજું શું|और दिखाओ|बाकी क्या)/.test(lower)) {
+    return { intent: 'SHOW_MORE_MENU', lang, confidence: 0.94, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  }
+
   if (/\b(order status|status|kaha pahuncha|kahan hai|track|kab tak aayega)\b/i.test(lower) || /(ક્યાં પહોંચ્યું|સ્ટેટસ|कहाँ पहुंचा)/.test(lower)) {
     return { intent: 'ORDER_STATUS', lang, confidence: 0.94, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
@@ -431,7 +443,7 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
     return { intent: 'CAN_ORDER_QUESTION', lang, confidence: 0.95, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(price|rate|kitne ka|kitna hai|cost|kitne ki|kitne ke|ketla|ketli)\b/i.test(lower) || /(ભાવ|કિંમત|दाम|कीमत|कितने का|कितने की)/.test(lower)) {
+  if (/\b(price|rate|kitne ka|kitna hai|cost|kitne ki|kitne ke|ketla|ketli|total|bill|kitna hua)\b/i.test(lower) || /(ભાવ|કિંમત|દाम|कीमत|कितने का|कितने की)/.test(lower)) {
     const { matchedItems } = matchDishesInClauses(text, availableItems);
     return {
       intent: 'PRICE_QUESTION',
@@ -465,13 +477,17 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
     return { intent: 'MENU_QUESTION', lang, confidence: 0.96, needsHuman: false, items: [], categoryFilter: filterWord, address: null, customerName: null, cookingNote };
   }
 
-  if ((/^(yes|haan|ha|hanji|ji haan|confirm|ok confirm|place order|done|bhej do confirm)[.!?]*$/i.test(lower) || /^(હા|हाँ|जी हाँ)[.!?]*$/.test(lower)) && session.items?.length > 0 && session.address) {
-    return { intent: 'CONFIRM_YES', lang, confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  if (/^(nahi bas|bas|bas itna|bas itna hi|no more|nothing else|that'?s all|thats all|done adding|no|nahi|ના|નહીં|नहीं|बस इतना ही)[.!?]*$/i.test(lower) && session.items?.length > 0) {
+    return { intent: 'NO_MORE_ITEMS', lang, confidence: 0.95, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  // Also allow "Yes" / "Haan" right after CAN_ORDER_QUESTION ("Kya aap menu dekhna chahenge?")
-  if (/^(yes|haan|ha|hanji|ji haan|हाँ|હા)[.!?]*$/i.test(lower) && session.stage === 'OFFERED_MENU') {
-    return { intent: 'MENU_QUESTION', lang, confidence: 0.95, needsHuman: false, items: [], categoryFilter: null, address: null, customerName: null, cookingNote };
+  if (/^(yes|haan|ha|hanji|ji haan|confirm|ok confirm|place order|done|bhej do confirm)[.!?]*$/i.test(lower) || /^(હા|हाँ|जी हाँ)[.!?]*$/.test(lower)) {
+    if (session.stage === 'AWAITING_CONFIRMATION' && session.items?.length > 0 && (session.address || session.orderType === 'TAKEAWAY')) {
+      return { intent: 'CONFIRM_YES', lang, confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+    }
+    if (session.stage === 'OFFERED_MENU') {
+      return { intent: 'MENU_QUESTION', lang, confidence: 0.95, needsHuman: false, items: [], categoryFilter: null, address: null, customerName: null, cookingNote };
+    }
   }
 
   const { matchedItems, ambiguousMatches, unavailableMatches } = matchDishesInClauses(text, availableItems, menuItems);
@@ -479,10 +495,14 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
     return { intent: 'UNAVAILABLE_DISH', lang, confidence: 0.94, needsHuman: false, items: [], unavailableMatches, address: null, customerName: null, cookingNote };
   }
   if (matchedItems.length > 0) {
-    // If user asks "Chicken tikka hai?" (question with no quantity), answer availability rather than adding to cart immediately
     const hasExplicitQty = /\b(\d+|ek|do|teen|char|paanch|plate|plates|pack|kar|kardo|bhej|bhejo|moklo|chahiye|want|order)\b/i.test(lower);
-    if (!hasExplicitQty && (/\?/.test(text) || /\b(che|chhe|hai|available|छै|છે|है)\b/i.test(lower))) {
-      return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.94, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    if (!hasExplicitQty) {
+      if (/\?/.test(text) || /\b(che|chhe|hai|available|छै|છે|है)\b/i.test(lower)) {
+        return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.94, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+      }
+      if (matchedItems.length === 1 && lower.split(/\s+/).length <= 3) {
+        return { intent: 'DISH_SELECTION_NO_QTY', lang, confidence: 0.92, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+      }
     }
     return { intent: 'ORDER_ITEMS', lang, confidence: 0.91, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
   }
@@ -490,17 +510,19 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {},
     return { intent: 'AMBIGUOUS_DISH', lang, confidence: 0.85, needsHuman: false, items: [], ambiguousMatches, address: null, customerName: null, cookingNote };
   }
 
-  if (session.lastDishId) {
-    const remembered = availableItems.find((m) => Number(m.id) === Number(session.lastDishId));
+  const targetDishId = session.pendingDishId || session.lastDishId;
+  if (targetDishId) {
+    const remembered = availableItems.find((m) => Number(m.id) === Number(targetDishId));
     if (remembered) {
-      const qtyMatch = lower.match(/\b(\d+|ek|do|teen|char|paanch)\s*(?:plate|plates|pack|piece|pcs|bhej|chahiye|kar|kardo|moklo|joiye)?\b/i);
-      if (qtyMatch && /\b(plate|plates|pack|bhej|chahiye|de do|dedo|kar|kardo|moklo|joiye|order|lelo)\b/i.test(lower)) {
+      const bareNum = lower.match(/^(\d+|ek|do|teen|char|paanch)[.!?]*$/i);
+      const qtyMatch = bareNum || lower.match(/\b(\d+|ek|do|teen|char|paanch)\s*(?:plate|plates|pack|piece|pcs|bhej|chahiye|kar|kardo|moklo|joiye)?\b/i);
+      if (bareNum || (qtyMatch && /\b(plate|plates|pack|bhej|chahiye|de do|dedo|kar|kardo|moklo|joiye|order|lelo)\b/i.test(lower))) {
         const qty = parseHinglishNumber(qtyMatch[1]) || 1;
         const v = findBestVariant(remembered, lower);
         return {
           intent: 'ORDER_ITEMS',
           lang,
-          confidence: 0.89,
+          confidence: 0.9,
           needsHuman: false,
           items: [{ menuItemId: remembered.id, name: remembered.name, variant: v.variantName, pricePaise: v.pricePaise, quantity: qty }],
           address: null,
