@@ -52,7 +52,7 @@ import javax.inject.Singleton
         com.sapnaskitchen.aiagent.database.entity.OwnerNotificationEntity::class,
         com.sapnaskitchen.aiagent.database.entity.TakeoverIncidentEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class SkDatabase : RoomDatabase() {
@@ -300,6 +300,16 @@ abstract class SkDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_takeover_incidents_createdAt` ON `takeover_incidents` (`createdAt`)")
             }
         }
+
+        /** v7: rich menu management (food photo, variants, add-ons, temporary availability). */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `menu_items` ADD COLUMN `photoUri` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `menu_items` ADD COLUMN `variantsJson` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `menu_items` ADD COLUMN `addonsJson` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `menu_items` ADD COLUMN `availableUntil` INTEGER")
+            }
+        }
     }
 }
 
@@ -316,6 +326,7 @@ object DatabaseModule {
                 SkDatabase.MIGRATION_3_4,
                 SkDatabase.MIGRATION_4_5,
                 SkDatabase.MIGRATION_5_6,
+                SkDatabase.MIGRATION_6_7,
             )
             .build()
 

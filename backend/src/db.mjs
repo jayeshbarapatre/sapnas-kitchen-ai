@@ -33,7 +33,24 @@ const PG_SCHEMA_SQL = `
     "isVeg" INTEGER NOT NULL DEFAULT 0,
     "isAvailable" INTEGER NOT NULL DEFAULT 1,
     "prepTimeMinutes" INTEGER NOT NULL DEFAULT 25,
+    "photoUrl" TEXT NOT NULL DEFAULT '',
+    "variantsJson" TEXT NOT NULL DEFAULT '[]',
+    "addonsJson" TEXT NOT NULL DEFAULT '[]',
+    "availableUntil" BIGINT,
+    "isArchived" INTEGER NOT NULL DEFAULT 0,
     "updatedAt" BIGINT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS menu_audit_logs (
+    id BIGSERIAL PRIMARY KEY,
+    "menuItemId" BIGINT,
+    "itemName" TEXT NOT NULL,
+    action TEXT NOT NULL,
+    "summary" TEXT NOT NULL,
+    "oldPricePaise" BIGINT,
+    "newPricePaise" BIGINT,
+    "actor" TEXT NOT NULL DEFAULT 'OWNER',
+    "createdAt" BIGINT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS conversations (
@@ -197,7 +214,24 @@ const SQLITE_SCHEMA_SQL = `
     "isVeg" INTEGER NOT NULL DEFAULT 0,
     "isAvailable" INTEGER NOT NULL DEFAULT 1,
     "prepTimeMinutes" INTEGER NOT NULL DEFAULT 25,
+    "photoUrl" TEXT NOT NULL DEFAULT '',
+    "variantsJson" TEXT NOT NULL DEFAULT '[]',
+    "addonsJson" TEXT NOT NULL DEFAULT '[]',
+    "availableUntil" INTEGER,
+    "isArchived" INTEGER NOT NULL DEFAULT 0,
     "updatedAt" INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS menu_audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    "menuItemId" INTEGER,
+    "itemName" TEXT NOT NULL,
+    action TEXT NOT NULL,
+    "summary" TEXT NOT NULL,
+    "oldPricePaise" INTEGER,
+    "newPricePaise" INTEGER,
+    "actor" TEXT NOT NULL DEFAULT 'OWNER',
+    "createdAt" INTEGER NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS conversations (
@@ -344,6 +378,7 @@ const SQLITE_SCHEMA_SQL = `
 const ALL_TABLES = [
   'kv_settings',
   'menu_items',
+  'menu_audit_logs',
   'conversations',
   'messages',
   'orders',
@@ -373,9 +408,16 @@ export async function openDatabase({ databaseUrl = '', dbPath = './data/sapnas_k
 
     // Apply idempotent DDL & seed defaults
     await pool.query(PG_SCHEMA_SQL);
+    await pool.query(`
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "photoUrl" TEXT NOT NULL DEFAULT '';
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "variantsJson" TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "addonsJson" TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "availableUntil" BIGINT;
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "isArchived" INTEGER NOT NULL DEFAULT 0;
+    `);
     await pool.query(
       'INSERT INTO schema_migrations (id, "appliedAt") VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
-      ['v1_initial', Date.now()],
+      ['v2_menu_rich_audit', Date.now()],
     );
     await pool.query(
       `INSERT INTO kv_settings (key, value) VALUES ('kitchenStatus', 'OPEN'), ('aiStatus', 'ACTIVE') ON CONFLICT (key) DO NOTHING`,
@@ -442,7 +484,13 @@ export async function openDatabase({ databaseUrl = '', dbPath = './data/sapnas_k
   raw.exec('PRAGMA journal_mode = WAL;');
   raw.exec('PRAGMA foreign_keys = ON;');
   raw.exec(SQLITE_SCHEMA_SQL);
-  raw.prepare('INSERT OR IGNORE INTO schema_migrations (id, "appliedAt") VALUES (?, ?)').run('v1_initial', Date.now());
+  const cols = new Set(raw.prepare('PRAGMA table_info(menu_items)').all().map((c) => c.name));
+  if (!cols.has('photoUrl')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "photoUrl" TEXT NOT NULL DEFAULT ''`);
+  if (!cols.has('variantsJson')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "variantsJson" TEXT NOT NULL DEFAULT '[]'`);
+  if (!cols.has('addonsJson')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "addonsJson" TEXT NOT NULL DEFAULT '[]'`);
+  if (!cols.has('availableUntil')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "availableUntil" INTEGER`);
+  if (!cols.has('isArchived')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "isArchived" INTEGER NOT NULL DEFAULT 0`);
+  raw.prepare('INSERT OR IGNORE INTO schema_migrations (id, "appliedAt") VALUES (?, ?)').run('v2_menu_rich_audit', Date.now());
   const kvStmt = raw.prepare('INSERT OR IGNORE INTO kv_settings (key, value) VALUES (?, ?)');
   kvStmt.run('kitchenStatus', 'OPEN');
   kvStmt.run('aiStatus', 'ACTIVE');

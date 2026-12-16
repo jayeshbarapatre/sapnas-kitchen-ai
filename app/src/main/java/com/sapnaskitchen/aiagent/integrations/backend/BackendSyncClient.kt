@@ -10,7 +10,9 @@ import com.sapnaskitchen.aiagent.domain.model.Delivery
 import com.sapnaskitchen.aiagent.domain.model.DeliveryBookingMode
 import com.sapnaskitchen.aiagent.domain.model.DeliveryStatus
 import com.sapnaskitchen.aiagent.domain.model.IntegrationType
+import com.sapnaskitchen.aiagent.domain.model.MenuAddon
 import com.sapnaskitchen.aiagent.domain.model.MenuItem
+import com.sapnaskitchen.aiagent.domain.model.MenuVariant
 import com.sapnaskitchen.aiagent.domain.model.MessageAuthor
 import com.sapnaskitchen.aiagent.domain.model.MessageDirection
 import com.sapnaskitchen.aiagent.domain.model.MessageSource
@@ -238,10 +240,7 @@ class BackendSyncEngine @Inject constructor(
                     append("{\"items\":[")
                     existingMenu.values.filter { !it.isArchived }.forEachIndexed { idx, item ->
                         if (idx > 0) append(',')
-                        val safeName = item.name.replace("\\", "\\\\").replace("\"", "\\\"")
-                        val safeDesc = item.description.replace("\\", "\\\\").replace("\"", "\\\"")
-                        val safeCat = item.category.replace("\\", "\\\\").replace("\"", "\\\"")
-                        append("{\"name\":\"$safeName\",\"description\":\"$safeDesc\",\"category\":\"$safeCat\",\"pricePaise\":${item.pricePaise},\"isVeg\":${item.isVeg},\"isAvailable\":${item.isAvailable},\"prepTimeMinutes\":${item.prepTimeMinutes}}")
+                        append(menuItemToJson(item))
                     }
                     append("]}")
                 }
@@ -255,19 +254,53 @@ class BackendSyncEngine @Inject constructor(
                     )
                 }
             } else {
+                val jsonCodec = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
                 for (el in cloudMenu) {
                     val m = el.jsonObject
                     val name = m["name"]?.jsonPrimitive?.contentOrNull?.trim() ?: continue
-                    if (name.lowercase() !in existingMenu) {
+                    val variantsRaw = m["variantsJson"]?.jsonPrimitive?.contentOrNull ?: "[]"
+                    val addonsRaw = m["addonsJson"]?.jsonPrimitive?.contentOrNull ?: "[]"
+                    val parsedVariants = runCatching { jsonCodec.decodeFromString<List<MenuVariant>>(variantsRaw) }.getOrDefault(emptyList())
+                    val parsedAddons = runCatching { jsonCodec.decodeFromString<List<MenuAddon>>(addonsRaw) }.getOrDefault(emptyList())
+                    val cloudPrice = m["pricePaise"]?.jsonPrimitive?.longOrNull ?: 0L
+                    val cloudAvail = (m["isAvailable"]?.jsonPrimitive?.intOrNull ?: 1) == 1
+                    val cloudArchived = (m["isArchived"]?.jsonPrimitive?.intOrNull ?: 0) == 1
+                    val cloudUntil = m["availableUntil"]?.jsonPrimitive?.longOrNull
+                    val existing = existingMenu[name.lowercase()]
+                    if (existing == null) {
                         menuRepository.upsert(
                             MenuItem(
                                 name = name,
                                 description = m["description"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                                 category = m["category"]?.jsonPrimitive?.contentOrNull ?: "Main",
-                                pricePaise = m["pricePaise"]?.jsonPrimitive?.longOrNull ?: 0L,
+                                pricePaise = cloudPrice,
                                 isVeg = (m["isVeg"]?.jsonPrimitive?.intOrNull ?: 0) == 1,
-                                isAvailable = (m["isAvailable"]?.jsonPrimitive?.intOrNull ?: 1) == 1,
+                                isAvailable = cloudAvail,
                                 prepTimeMinutes = m["prepTimeMinutes"]?.jsonPrimitive?.intOrNull ?: 25,
+                                isArchived = cloudArchived,
+                                photoUri = m["photoUrl"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                                variants = parsedVariants,
+                                addons = parsedAddons,
+                                availableUntil = cloudUntil,
+                            ),
+                        )
+                    } else if (
+                        existing.pricePaise != cloudPrice ||
+                        existing.isAvailable != cloudAvail ||
+                        existing.isArchived != cloudArchived ||
+                        existing.variants != parsedVariants ||
+                        existing.addons != parsedAddons
+                    ) {
+                        menuRepository.upsert(
+                            existing.copy(
+                                description = m["description"]?.jsonPrimitive?.contentOrNull ?: existing.description,
+                                category = m["category"]?.jsonPrimitive?.contentOrNull ?: existing.category,
+                                pricePaise = cloudPrice,
+                                isAvailable = cloudAvail,
+                                isArchived = cloudArchived,
+                                variants = parsedVariants,
+                                addons = parsedAddons,
+                                availableUntil = cloudUntil,
                             ),
                         )
                     }
@@ -578,6 +611,37 @@ class BackendSyncEngine @Inject constructor(
         settingsRepository.updateIntegrationConfig { it.copy(backendBaseUrl = url) }
         credentials.save(CredentialKey.BACKEND_API_TOKEN, token)
         return syncNow()
+    }
+
+    private fun menuItemToJson(item: MenuItem): String {
+        val esc = { s: String -> s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") }
+        val variantsJson = item.variants.joinToString(",", "[", "]") {
+            "{\"name\":\"${esc(it.name)}\",\"pricePaise\":${it.pricePaise}}"
+        }
+        val addonsJson = item.addons.joinToString(",", "[", "]") {
+            "{\"name\":\"${esc(it.name)}\",\"pricePaise\":${it.pricePaise}}"
+        }
+        val untilJson = item.availableUntil?.toString() ?: "null"
+        return "{\"name\":\"${esc(item.name)}\",\"description\":\"${esc(item.description)}\",\"category\":\"${esc(item.category)}\"," +
+            "\"pricePaise\":${item.pricePaise},\"isVeg\":${item.isVeg},\"isAvailable\":${item.isAvailable}," +
+            "\"prepTimeMinutes\":${item.prepTimeMinutes},\"isArchived\":${item.isArchived}," +
+            "\"photoUrl\":\"${esc(item.photoUri)}\",\"variants\":$variantsJson,\"addons\":$addonsJson,\"availableUntil\":$untilJson}"
+    }
+
+    suspend fun pushMenuItemIfConfigured(item: MenuItem): Boolean {
+        val baseUrl = settingsRepository.integrationConfig.first().backendBaseUrl.trim().trimEnd('/')
+        val apiToken = credentials.get(CredentialKey.BACKEND_API_TOKEN)
+        if (baseUrl.isBlank() || apiToken.isNullOrBlank()) return false
+        return runCatching {
+            val res = http.execute(
+                Request.Builder()
+                    .url("$baseUrl/api/menu")
+                    .header("Authorization", "Bearer $apiToken")
+                    .post(menuItemToJson(item).toRequestBody("application/json".toMediaType()))
+                    .build(),
+            )
+            res.isSuccessful
+        }.getOrDefault(false)
     }
 
     suspend fun pushFcmTokenIfConfigured(token: String) {

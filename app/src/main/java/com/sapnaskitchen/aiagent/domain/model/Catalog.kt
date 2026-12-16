@@ -1,5 +1,17 @@
 package com.sapnaskitchen.aiagent.domain.model
 
+@kotlinx.serialization.Serializable
+data class MenuVariant(
+    val name: String,
+    val pricePaise: Long,
+)
+
+@kotlinx.serialization.Serializable
+data class MenuAddon(
+    val name: String,
+    val pricePaise: Long,
+)
+
 data class MenuItem(
     val id: Long = 0,
     val name: String,
@@ -11,8 +23,13 @@ data class MenuItem(
     val prepTimeMinutes: Int,
     /** Archived items are hidden from the menu and cannot be ordered; past orders keep their price snapshots. */
     val isArchived: Boolean = false,
+    val photoUri: String = "",
+    val variants: List<MenuVariant> = emptyList(),
+    val addons: List<MenuAddon> = emptyList(),
+    val availableUntil: Long? = null,
 ) {
-    val isOrderable: Boolean get() = isAvailable && !isArchived
+    val isOrderable: Boolean
+        get() = isAvailable && !isArchived && (availableUntil == null || availableUntil > System.currentTimeMillis())
 }
 
 data class Customer(

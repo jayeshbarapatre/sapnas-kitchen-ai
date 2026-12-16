@@ -1,5 +1,5 @@
 import { normalizeIndianPhone } from './config.mjs';
-import { analyzeCustomerMessage, geocodeAddress, requestPorterBooking, sendFcmPush, sendWhatsAppText } from './integrations.mjs';
+import { analyzeCustomerMessage, geocodeAddress, isMenuItemOrderable, parseJsonSafe, requestPorterBooking, sendFcmPush, sendWhatsAppText } from './integrations.mjs';
 
 const HUMAN_CONTROLLED_STATES = new Set([
   'NEEDS_HUMAN',
@@ -226,7 +226,7 @@ export function createWorkflowEngine(db, cfg) {
         subtotalPaise,
         deliveryFeePaise: 0,
         totalPaise: subtotalPaise,
-        notes: 'WhatsApp Cloud AI order',
+        notes: session.notes ? `WhatsApp Cloud AI order · ${session.notes}` : 'WhatsApp Cloud AI order',
         status: 'CONFIRMED',
         requestKey: reqKey,
         customerConfirmedAt: now,
@@ -258,7 +258,8 @@ export function createWorkflowEngine(db, cfg) {
     const chefMsg = [
       `🍳 NEW ORDER — ${order.orderNumber}`,
       `Customer: ${order.customerName} (${order.customerPhone})`,
-      `Items: ${session.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}`,
+      `Items: ${session.items.map((i) => `${i.name}${i.variant ? ` (${i.variant})` : ''} × ${i.quantity}`).join(', ')}`,
+      ...(session.notes ? [`Note: ${session.notes}`] : []),
       `Total: ${formatRupees(order.totalPaise)}`,
       `Address: ${order.deliveryAddress}`,
       `Reply: ACCEPT ${order.orderNumber}, PREPARING ${order.orderNumber}, or READY ${order.orderNumber}`,
@@ -534,42 +535,177 @@ export function createWorkflowEngine(db, cfg) {
     await db.run('UPDATE conversations SET "failedUnderstandCount" = 0 WHERE id = ?', [conv.id]);
 
     let replyText = '';
+    const available = menuItems.filter((m) => isMenuItemOrderable(m));
+    const formatItemLine = (m) => {
+      const variants = parseJsonSafe(m.variantsJson, []);
+      const priceStr = variants.length > 0
+        ? variants.map((v) => `${v.name} ${formatRupees(v.pricePaise)}`).join(' / ')
+        : formatRupees(m.pricePaise);
+      return `• ${m.name} — ${priceStr}${m.description ? ` (${m.description})` : ''}`;
+    };
+    const buildSummary = (s) => {
+      const total = s.items.reduce((sum, x) => sum + Number(x.pricePaise) * Number(x.quantity), 0);
+      const itemLines = s.items.map((x) => `• ${x.quantity}× ${x.name}${x.variant ? ` (${x.variant})` : ''} — ${formatRupees(Number(x.pricePaise) * Number(x.quantity))}`).join('\n');
+      const noteLine = s.notes ? `\nPreferences: ${s.notes}` : '';
+      return { total, text: `${itemLines}${noteLine}\nTotal: ${formatRupees(total)}` };
+    };
+
     if (u.intent === 'GREETING' || u.intent === 'MENU_QUESTION') {
-      const available = menuItems.filter((m) => m.isAvailable);
-      if (available.length === 0) {
+      const filtered = u.categoryFilter
+        ? available.filter((m) => `${m.category} ${m.name} ${m.description}`.toLowerCase().includes(u.categoryFilter))
+        : available;
+      const listToShow = filtered.length > 0 ? filtered : available;
+      if (listToShow.length === 0) {
         replyText = `Hello! Welcome to ${cfg.businessName}. Our menu is being updated — reply 'human' to speak directly with our chef/team.`;
       } else {
         const byCategory = new Map();
-        for (const m of available) {
+        for (const m of listToShow) {
           const cat = (m.category || 'Specials').trim();
           if (!byCategory.has(cat)) byCategory.set(cat, []);
           byCategory.get(cat).push(m);
         }
         const sections = [];
         for (const [cat, list] of byCategory.entries()) {
-          const lines = list.map((m) => `• ${m.name} — ${formatRupees(m.pricePaise)}${m.description ? ` (${m.description})` : ''}`);
-          sections.push(`*${cat}*\n${lines.join('\n')}`);
+          sections.push(`*${cat}*\n${list.map(formatItemLine).join('\n')}`);
         }
-        replyText = `Welcome to *${cfg.businessName}*! (Pure Non-Veg Kitchen)\n\n${sections.join('\n\n')}\n\nReply with dish name & quantity to order (e.g. 2 ${available[0].name}).`;
+        if (listToShow.length === 1) {
+          session.lastDishId = listToShow[0].id;
+          session.lastDishName = listToShow[0].name;
+        }
+        replyText = `Welcome to *${cfg.businessName}*! (Pure Non-Veg Kitchen)\n\n${sections.join('\n\n')}\n\nReply with dish name & quantity to order (e.g. 2 ${listToShow[0].name}).`;
       }
+    } else if (u.intent === 'PRICE_QUESTION') {
+      if (u.items.length > 0) {
+        session.lastDishId = u.items[0].menuItemId;
+        session.lastDishName = u.items[0].name;
+        const lines = u.items.map((it) => {
+          const dbItem = available.find((m) => Number(m.id) === Number(it.menuItemId));
+          return dbItem ? formatItemLine(dbItem) : `• ${it.name} — ${formatRupees(it.pricePaise)}`;
+        });
+        replyText = `Latest prices from ${cfg.businessName}:\n${lines.join('\n')}\nReply with quantity to order (e.g. 2 ${u.items[0].name}).`;
+      } else if (session.lastDishId) {
+        const remembered = available.find((m) => Number(m.id) === Number(session.lastDishId));
+        if (remembered) {
+          replyText = `${formatItemLine(remembered)}\nHow many plates would you like to order?`;
+        } else {
+          replyText = available.length > 0 ? `Current menu prices:\n${available.map(formatItemLine).join('\n')}` : `Menu is currently being updated.`;
+        }
+      } else {
+        replyText = available.length > 0 ? `Current menu prices:\n${available.map(formatItemLine).join('\n')}` : `Menu is currently being updated.`;
+      }
+    } else if (u.intent === 'UNAVAILABLE_DISH') {
+      const names = u.unavailableMatches.map((m) => m.name).join(', ');
+      replyText = `Sorry, ${names} is currently unavailable right now. Send 'menu' to see what's fresh & available today!`;
+    } else if (u.intent === 'AMBIGUOUS_DISH') {
+      const opts = u.ambiguousMatches.map(formatItemLine).join('\n');
+      replyText = `Which dish would you like?\n${opts}\nPlease reply with the dish name and quantity.`;
     } else if (u.intent === 'ORDER_ITEMS') {
       for (const it of u.items) {
-        const existing = session.items.find((x) => x.menuItemId === it.menuItemId);
-        if (existing) existing.quantity += it.quantity;
-        else session.items.push(it);
+        // Always re-verify price against live DB menu item
+        const live = available.find((m) => Number(m.id) === Number(it.menuItemId));
+        if (!live) continue;
+        const variants = parseJsonSafe(live.variantsJson, []);
+        const matchedVar = it.variant ? variants.find((v) => String(v.name).toLowerCase() === String(it.variant).toLowerCase()) : null;
+        const verifiedPrice = matchedVar ? Number(matchedVar.pricePaise) : Number(live.pricePaise);
+        const existing = session.items.find((x) => Number(x.menuItemId) === Number(live.id) && (x.variant || null) === (it.variant || null));
+        if (existing) {
+          existing.quantity += it.quantity;
+          existing.pricePaise = verifiedPrice;
+        } else {
+          session.items.push({
+            menuItemId: live.id,
+            name: live.name,
+            variant: it.variant || null,
+            pricePaise: verifiedPrice,
+            quantity: it.quantity,
+          });
+        }
+        session.lastDishId = live.id;
+        session.lastDishName = live.name;
+      }
+      if (u.cookingNote) {
+        session.notes = session.notes ? `${session.notes}, ${u.cookingNote}` : u.cookingNote;
       }
       if (!session.customerName && conv.customerName && conv.customerName !== conv.customerPhone) {
         session.customerName = conv.customerName;
       }
+      const summary = buildSummary(session);
       if (!session.address) {
         session.stage = 'COLLECTING_ADDRESS';
-        const total = session.items.reduce((s, x) => s + x.pricePaise * x.quantity, 0);
-        replyText = `Added to your order (${session.items.map((x) => `${x.quantity}× ${x.name}`).join(', ')}, Total: ${formatRupees(total)}).\nPlease share your full delivery address.`;
+        replyText = `Added to your order:\n${summary.text}\n\nPlease share your full delivery address.`;
       } else {
         session.stage = 'AWAITING_CONFIRMATION';
-        const total = session.items.reduce((s, x) => s + x.pricePaise * x.quantity, 0);
-        replyText = `Order summary:\n${session.items.map((x) => `• ${x.quantity}× ${x.name} — ${formatRupees(x.pricePaise * x.quantity)}`).join('\n')}\nTotal: ${formatRupees(total)}\nAddress: ${session.address}\nReply YES to confirm your order.`;
+        replyText = `Order summary:\n${summary.text}\nAddress: ${session.address}\nReply YES to confirm your order.`;
       }
+    } else if (u.intent === 'COOKING_NOTE') {
+      session.notes = session.notes ? `${session.notes}, ${u.cookingNote}` : u.cookingNote;
+      const summary = buildSummary(session);
+      replyText = `Noted (${u.cookingNote})! Updated order:\n${summary.text}${session.address ? `\nAddress: ${session.address}\nReply YES to confirm.` : '\nPlease share your delivery address.'}`;
+    } else if (u.intent === 'REMOVE_ITEMS') {
+      if (u.items.length > 0) {
+        const removeIds = new Set(u.items.map((x) => Number(x.menuItemId)));
+        session.items = session.items.filter((x) => !removeIds.has(Number(x.menuItemId)));
+      } else {
+        session.items = [];
+      }
+      if (session.items.length === 0) {
+        session.stage = 'NEW';
+        replyText = `Removed from your cart. Your order cart is now empty — send 'menu' to browse dishes again.`;
+      } else {
+        const summary = buildSummary(session);
+        replyText = `Updated order:\n${summary.text}${session.address ? `\nAddress: ${session.address}\nReply YES to confirm.` : '\nPlease share your delivery address.'}`;
+      }
+    } else if (u.intent === 'CANCEL_ORDER') {
+      if (session.items.length > 0 && session.stage !== 'SUBMITTED') {
+        session.items = [];
+        session.notes = '';
+        session.stage = 'CANCELLED';
+        replyText = `Your draft order has been cancelled. Let us know anytime if you'd like to order again!`;
+      } else {
+        const latest = await db.get(
+          'SELECT * FROM orders WHERE "customerPhone" = ? ORDER BY "createdAt" DESC LIMIT 1',
+          [conv.customerPhone],
+        );
+        if (latest && ['NEW', 'CONFIRMED', 'PENDING_OWNER_CONFIRMATION', 'AWAITING_CONFIRMATION'].includes(latest.status)) {
+          await db.run('UPDATE orders SET status = ?, "updatedAt" = ? WHERE id = ?', ['CANCELLED', Date.now(), latest.id]);
+          await emitNotification({
+            eventKey: `order:cancel:${latest.id}`,
+            category: 'ORDER',
+            eventType: 'ORDER_CANCELLED',
+            priority: 'HIGH',
+            title: `Order Cancelled · ${latest.orderNumber}`,
+            body: `${conv.customerPhone} cancelled via WhatsApp`,
+            order: latest,
+          });
+          replyText = `Order ${latest.orderNumber} has been cancelled as requested.`;
+        } else if (latest && latest.status !== 'CANCELLED' && latest.status !== 'DELIVERED') {
+          await triggerTakeover({
+            conversationId: conv.id,
+            order: latest,
+            reason: 'CANCELLATION_REQUEST',
+            reasonDetail: `Customer asked to cancel order ${latest.orderNumber} while status is ${latest.status}`,
+            lastCustomerMessage: bodyText,
+            lastCompletedStep: `Order ${latest.orderNumber} in ${latest.status}`,
+            requiredAction: 'Review cancellation request with kitchen',
+            incidentKey: `cancel:${latest.id}`,
+          });
+          replyText = `Your order ${latest.orderNumber} is already in ${latest.status}. I've alerted our owner immediately to assist you.`;
+        } else {
+          replyText = `No active order found to cancel. Send 'menu' anytime to start a new order.`;
+        }
+      }
+    } else if (u.intent === 'ORDER_STATUS') {
+      const latest = await db.get(
+        'SELECT * FROM orders WHERE "customerPhone" = ? ORDER BY "createdAt" DESC LIMIT 1',
+        [conv.customerPhone],
+      );
+      if (!latest) {
+        replyText = `You don't have an active order yet. Send 'menu' to browse our dishes!`;
+      } else {
+        replyText = `Order ${latest.orderNumber} status: ${latest.status}\nTotal: ${formatRupees(latest.totalPaise)}${latest.porterTrackingUrl ? `\nTrack delivery: ${latest.porterTrackingUrl}` : ''}`;
+      }
+    } else if (u.intent === 'DELIVERY_QUESTION') {
+      replyText = `We deliver across Ahmedabad from ${cfg.pickupAddress} via Porter! Typical delivery takes 35–55 mins after preparation. Share your dish name & address to place an order.`;
     } else if (u.intent === 'PROVIDE_ADDRESS') {
       session.address = u.address;
       if (session.items.length === 0) {
@@ -577,12 +713,12 @@ export function createWorkflowEngine(db, cfg) {
         replyText = 'Address noted! Now tell us which dishes you would like to order.';
       } else {
         session.stage = 'AWAITING_CONFIRMATION';
-        const total = session.items.reduce((s, x) => s + x.pricePaise * x.quantity, 0);
-        replyText = `Got your address: ${session.address}.\nTotal: ${formatRupees(total)}. Reply YES to confirm & place the order.`;
+        const summary = buildSummary(session);
+        replyText = `Got your address: ${session.address}.\n${summary.text}\nReply YES to confirm & place the order.`;
       }
     } else if (u.intent === 'CONFIRM_YES' && session.items.length > 0 && session.address) {
       const created = await createOrderFromSession(conv, session);
-      session = { stage: 'SUBMITTED', items: [], customerName: conv.customerName, address: session.address, turns: session.turns };
+      session = { stage: 'SUBMITTED', items: [], notes: '', customerName: conv.customerName, address: session.address, turns: session.turns };
       replyText = `✅ Order Confirmed!\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}\nOur kitchen has received your order.`;
     } else {
       replyText = `How can I help with your order from ${cfg.businessName}? Ask for the 'menu' or share dish names.`;

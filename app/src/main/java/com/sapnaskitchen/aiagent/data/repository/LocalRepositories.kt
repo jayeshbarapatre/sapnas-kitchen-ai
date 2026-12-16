@@ -27,6 +27,8 @@ import com.sapnaskitchen.aiagent.domain.model.AuditCategory
 import com.sapnaskitchen.aiagent.domain.model.AuditEntry
 import com.sapnaskitchen.aiagent.domain.model.AutomationEvent
 import com.sapnaskitchen.aiagent.domain.model.AutomationEventStatus
+import com.sapnaskitchen.aiagent.domain.model.MenuAddon
+import com.sapnaskitchen.aiagent.domain.model.MenuVariant
 import com.sapnaskitchen.aiagent.domain.model.Conversation
 import com.sapnaskitchen.aiagent.domain.model.Customer
 import com.sapnaskitchen.aiagent.domain.model.CustomerAddress
@@ -148,8 +150,26 @@ private fun OrderEventEntity.toDomain() = OrderEvent(
     id, orderId, fromStatus?.let { OrderStatus.fromStored(it) }, OrderStatus.fromStored(toStatus), actor, note, at,
 )
 
-internal fun MenuItemEntity.toDomain() =
-    MenuItem(id, name, description, category, pricePaise, isVeg, isAvailable, prepTimeMinutes, isArchived)
+internal fun MenuItemEntity.toDomain(): MenuItem {
+    val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    val parsedVariants = runCatching { json.decodeFromString<List<MenuVariant>>(variantsJson) }.getOrDefault(emptyList())
+    val parsedAddons = runCatching { json.decodeFromString<List<MenuAddon>>(addonsJson) }.getOrDefault(emptyList())
+    return MenuItem(
+        id = id,
+        name = name,
+        description = description,
+        category = category,
+        pricePaise = pricePaise,
+        isVeg = isVeg,
+        isAvailable = isAvailable,
+        prepTimeMinutes = prepTimeMinutes,
+        isArchived = isArchived,
+        photoUri = photoUri,
+        variants = parsedVariants,
+        addons = parsedAddons,
+        availableUntil = availableUntil,
+    )
+}
 
 private fun CustomerAddressEntity.toDomain() =
     CustomerAddress(id, customerId, label, address, latitude, longitude, isDefault, createdAt, updatedAt)
@@ -444,12 +464,17 @@ class MenuRepositoryImpl @Inject constructor(
     override suspend fun upsert(item: MenuItem): Long {
         val now = clock.now()
         val existing = if (item.id == 0L) null else dao.get(item.id)
+        val json = kotlinx.serialization.json.Json
         val rowId = dao.upsert(
             MenuItemEntity(
                 id = item.id, name = item.name.trim(), description = item.description.trim(),
                 category = item.category.trim(), pricePaise = item.pricePaise, isVeg = item.isVeg,
                 isAvailable = item.isAvailable && !item.isArchived, prepTimeMinutes = item.prepTimeMinutes,
                 createdAt = existing?.createdAt ?: now, updatedAt = now, isArchived = item.isArchived,
+                photoUri = item.photoUri,
+                variantsJson = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(MenuVariant.serializer()), item.variants),
+                addonsJson = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(MenuAddon.serializer()), item.addons),
+                availableUntil = item.availableUntil,
             ),
         )
         return if (item.id != 0L) item.id else rowId

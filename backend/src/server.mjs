@@ -150,6 +150,13 @@ export async function createAppServer(envOverride = null) {
           return sendJson(res, 200, await db.exportAll());
         }
 
+        if (method === 'GET' && pathname === '/api/menu') {
+          const menu = await db.all('SELECT * FROM menu_items WHERE "isArchived" = 0 ORDER BY category ASC, name ASC');
+          const auditLogs = await db.all('SELECT * FROM menu_audit_logs ORDER BY "createdAt" DESC LIMIT 100');
+          const categories = [...new Set(menu.map((m) => m.category).filter(Boolean))];
+          return sendJson(res, 200, { menu, categories, auditLogs });
+        }
+
         if (method === 'POST' && pathname === '/api/menu') {
           const raw = await readRawBody(req);
           const body = JSON.parse(raw.toString('utf8') || '{}');
@@ -160,10 +167,30 @@ export async function createAppServer(envOverride = null) {
           }
           const now = Date.now();
           let insertedCount = 0;
+          let updatedCount = 0;
           let lastId = 0;
           for (const item of valid) {
             const name = String(item.name).trim();
-            const existing = await db.get('SELECT id FROM menu_items WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+            const variantsJson = typeof item.variantsJson === 'string'
+              ? item.variantsJson
+              : JSON.stringify(Array.isArray(item.variants) ? item.variants : []);
+            const addonsJson = typeof item.addonsJson === 'string'
+              ? item.addonsJson
+              : JSON.stringify(Array.isArray(item.addons) ? item.addons : []);
+            const photoUrl = String(item.photoUrl || '');
+            const availableUntil = item.availableUntil == null ? null : Number(item.availableUntil);
+            const isArchived = item.isArchived ? 1 : 0;
+            const isAvailable = item.isAvailable === false ? 0 : 1;
+            const pricePaise = Math.round(item.pricePaise);
+
+            let existing = null;
+            if (item.id && Number(item.id) > 0) {
+              existing = await db.get('SELECT * FROM menu_items WHERE id = ? LIMIT 1', [Number(item.id)]);
+            }
+            if (!existing) {
+              existing = await db.get('SELECT * FROM menu_items WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+            }
+
             if (!existing) {
               const ins = await db.insert(
                 'menu_items',
@@ -171,21 +198,97 @@ export async function createAppServer(envOverride = null) {
                   name,
                   description: String(item.description || ''),
                   category: String(item.category || 'Main'),
-                  pricePaise: Math.round(item.pricePaise),
+                  pricePaise,
                   isVeg: item.isVeg ? 1 : 0,
-                  isAvailable: item.isAvailable === false ? 0 : 1,
+                  isAvailable,
                   prepTimeMinutes: Number(item.prepTimeMinutes || 25),
+                  photoUrl,
+                  variantsJson,
+                  addonsJson,
+                  availableUntil,
+                  isArchived,
                   updatedAt: now,
                 },
                 { hasId: true },
               );
               lastId = ins.id;
               insertedCount++;
+              await db.insert('menu_audit_logs', {
+                menuItemId: lastId,
+                itemName: name,
+                action: 'CREATED',
+                summary: `Added ${name} at ₹${pricePaise / 100}`,
+                oldPricePaise: null,
+                newPricePaise: pricePaise,
+                actor: 'OWNER',
+                createdAt: now,
+              });
             } else {
               lastId = Number(existing.id);
+              const changedFields = [];
+              if (Number(existing.pricePaise) !== pricePaise) {
+                changedFields.push(`price ₹${Number(existing.pricePaise) / 100} → ₹${pricePaise / 100}`);
+              }
+              if (Number(existing.isAvailable) !== isAvailable) {
+                changedFields.push(isAvailable ? 'marked Available' : 'marked Unavailable');
+              }
+              if (existing.name !== name) {
+                changedFields.push(`renamed ${existing.name} → ${name}`);
+              }
+              if (changedFields.length === 0) {
+                changedFields.push('updated details/variants/add-ons');
+              }
+              await db.run(
+                `UPDATE menu_items SET name = ?, description = ?, category = ?, "pricePaise" = ?, "isVeg" = ?, "isAvailable" = ?, "prepTimeMinutes" = ?, "photoUrl" = ?, "variantsJson" = ?, "addonsJson" = ?, "availableUntil" = ?, "isArchived" = ?, "updatedAt" = ? WHERE id = ?`,
+                [
+                  name,
+                  String(item.description || ''),
+                  String(item.category || 'Main'),
+                  pricePaise,
+                  item.isVeg ? 1 : 0,
+                  isAvailable,
+                  Number(item.prepTimeMinutes || 25),
+                  photoUrl,
+                  variantsJson,
+                  addonsJson,
+                  availableUntil,
+                  isArchived,
+                  now,
+                  lastId,
+                ],
+              );
+              updatedCount++;
+              await db.insert('menu_audit_logs', {
+                menuItemId: lastId,
+                itemName: name,
+                action: Number(existing.pricePaise) !== pricePaise ? 'PRICE_CHANGED' : 'UPDATED',
+                summary: `${name}: ${changedFields.join(', ')}`,
+                oldPricePaise: Number(existing.pricePaise),
+                newPricePaise: pricePaise,
+                actor: 'OWNER',
+                createdAt: now,
+              });
             }
           }
-          return sendJson(res, insertedCount > 0 ? 201 : 200, { ok: true, id: lastId, insertedCount });
+          return sendJson(res, insertedCount > 0 ? 201 : 200, { ok: true, id: lastId, insertedCount, updatedCount });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/menu/')) {
+          const id = Number(pathname.split('/')[3]);
+          const existing = await db.get('SELECT * FROM menu_items WHERE id = ?', [id]);
+          if (!existing) return sendJson(res, 404, { error: 'Dish not found' });
+          await db.run('UPDATE menu_items SET "isArchived" = 1, "isAvailable" = 0, "updatedAt" = ? WHERE id = ?', [Date.now(), id]);
+          await db.insert('menu_audit_logs', {
+            menuItemId: id,
+            itemName: existing.name,
+            action: 'DELETED',
+            summary: `Removed ${existing.name} from active menu`,
+            oldPricePaise: Number(existing.pricePaise),
+            newPricePaise: null,
+            actor: 'OWNER',
+            createdAt: Date.now(),
+          });
+          return sendJson(res, 200, { ok: true, id });
         }
 
         if (method === 'POST' && pathname.startsWith('/api/takeovers/') && pathname.endsWith('/action')) {

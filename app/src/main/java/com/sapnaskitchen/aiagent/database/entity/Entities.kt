@@ -26,6 +26,10 @@ data class MenuItemEntity(
     val updatedAt: Long,
     /** v3: archived instead of deleted once referenced by orders. */
     @ColumnInfo(defaultValue = "0") val isArchived: Boolean = false,
+    @ColumnInfo(defaultValue = "") val photoUri: String = "",
+    @ColumnInfo(defaultValue = "[]") val variantsJson: String = "[]",
+    @ColumnInfo(defaultValue = "[]") val addonsJson: String = "[]",
+    val availableUntil: Long? = null,
 )
 
 @Serializable
