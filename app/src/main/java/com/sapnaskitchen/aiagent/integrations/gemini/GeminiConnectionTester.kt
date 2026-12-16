@@ -43,7 +43,7 @@ class GeminiConnectionTester @Inject constructor(
             .get()
             .build()
         val result = try {
-            http.execute(request)
+            http.execute(request, maxBodyChars = 256_000)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
