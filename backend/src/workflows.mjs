@@ -536,10 +536,22 @@ export function createWorkflowEngine(db, cfg) {
     let replyText = '';
     if (u.intent === 'GREETING' || u.intent === 'MENU_QUESTION') {
       const available = menuItems.filter((m) => m.isAvailable);
-      replyText =
-        available.length === 0
-          ? `Hello! Welcome to ${cfg.businessName}. Our menu is being updated — reply 'human' to speak directly with our chef/team.`
-          : `Welcome to ${cfg.businessName}!\nToday's menu:\n${available.map((m) => `• ${m.name} — ${formatRupees(m.pricePaise)}`).join('\n')}\nReply with dish names and quantities to order.`;
+      if (available.length === 0) {
+        replyText = `Hello! Welcome to ${cfg.businessName}. Our menu is being updated — reply 'human' to speak directly with our chef/team.`;
+      } else {
+        const byCategory = new Map();
+        for (const m of available) {
+          const cat = (m.category || 'Specials').trim();
+          if (!byCategory.has(cat)) byCategory.set(cat, []);
+          byCategory.get(cat).push(m);
+        }
+        const sections = [];
+        for (const [cat, list] of byCategory.entries()) {
+          const lines = list.map((m) => `• ${m.name} — ${formatRupees(m.pricePaise)}${m.description ? ` (${m.description})` : ''}`);
+          sections.push(`*${cat}*\n${lines.join('\n')}`);
+        }
+        replyText = `Welcome to *${cfg.businessName}*! (Pure Non-Veg Kitchen)\n\n${sections.join('\n\n')}\n\nReply with dish name & quantity to order (e.g. 2 ${available[0].name}).`;
+      }
     } else if (u.intent === 'ORDER_ITEMS') {
       for (const it of u.items) {
         const existing = session.items.find((x) => x.menuItemId === it.menuItemId);

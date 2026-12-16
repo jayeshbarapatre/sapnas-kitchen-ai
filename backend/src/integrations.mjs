@@ -178,8 +178,8 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session) {
     return { intent: 'HUMAN_REQUEST', confidence: 0.99, needsHuman: true, items: [], address: null, customerName: null };
   }
   if (
-    /^(menu|what do you have|dishes|food list|menu bhejo)$/i.test(lower) ||
-    /\b(menu|dishes|items|price list|prices)\b/i.test(lower) ||
+    /^(menu|what do you have|dishes|food list|menu bhejo|menu dikhao|kya hai|rate|rates)$/i.test(lower) ||
+    /\b(menu|dishes|items|price list|prices|rate card|kya milta|kya hai|non.?veg)\b/i.test(lower) ||
     /^(which|what).*(chicken|have|available|serve|sell)/i.test(lower)
   ) {
     return { intent: 'MENU_QUESTION', confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null };
