@@ -232,13 +232,15 @@ class BackendSyncEngine @Inject constructor(
                 }
             }
 
-            // 1. Sync Menu items from cloud (match by name); seed cloud if cloud menu is empty
+            // 1. Two-way Menu sync: push any local active dishes missing from cloudMenu, then merge cloud updates
             val existingMenu = menuRepository.observeMenu().first().associateBy { it.name.lowercase() }
             val cloudMenu = root["menu"]?.jsonArray.orEmpty()
-            if (cloudMenu.isEmpty() && existingMenu.values.any { !it.isArchived }) {
+            val cloudNames = cloudMenu.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase() }.toSet()
+            val toPush = existingMenu.values.filter { !it.isArchived && it.name.lowercase() !in cloudNames }
+            if (toPush.isNotEmpty()) {
                 val itemsJson = buildString {
                     append("{\"items\":[")
-                    existingMenu.values.filter { !it.isArchived }.forEachIndexed { idx, item ->
+                    toPush.forEachIndexed { idx, item ->
                         if (idx > 0) append(',')
                         append(menuItemToJson(item))
                     }
@@ -253,7 +255,8 @@ class BackendSyncEngine @Inject constructor(
                             .build(),
                     )
                 }
-            } else {
+            }
+            if (cloudMenu.isNotEmpty()) {
                 val jsonCodec = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
                 for (el in cloudMenu) {
                     val m = el.jsonObject

@@ -121,7 +121,6 @@ export function buildSetupDiagnostics(cfg) {
   if (!cfg.whatsAppVerifyToken) missingCredentials.push('WHATSAPP_VERIFY_TOKEN');
   if (!aiConfigured) missingCredentials.push(cfg.aiProvider === 'OPENAI' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY');
   if (!googleMapsConfigured) missingCredentials.push('GOOGLE_MAPS_API_KEY (optional for automatic address geocoding)');
-  if (!cfg.porterApiKey) missingCredentials.push('PORTER_API_KEY (for live Porter API booking)');
   if (!cfg.paymentWebhookSecret) missingCredentials.push('PAYMENT_WEBHOOK_SECRET (Razorpay/UPI gateway webhook HMAC)');
   if (!fcmConfigured) missingCredentials.push('FIREBASE_SERVICE_ACCOUNT_JSON (for closed-app FCM push notifications)');
 
@@ -144,7 +143,7 @@ export function buildSetupDiagnostics(cfg) {
         ? 'MOCK / TEST MODE'
         : 'CONNECTED AND VERIFIED'
       : 'CREDENTIALS REQUIRED',
-    porterDelivery: porterConfigured ? (cfg.dryRun ? 'MOCK / TEST MODE' : 'CONNECTED AND VERIFIED') : 'CREDENTIALS REQUIRED',
+    porterDelivery: 'DISABLED',
     paymentGateway: paymentWebhookConfigured ? (cfg.dryRun ? 'MOCK / TEST MODE' : 'CONNECTED AND VERIFIED') : 'CREDENTIALS REQUIRED',
     pushNotifications: fcmConfigured ? (cfg.dryRun ? 'MOCK / TEST MODE' : 'CONNECTED AND VERIFIED') : 'CREDENTIALS REQUIRED',
   };

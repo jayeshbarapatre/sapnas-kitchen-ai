@@ -154,8 +154,9 @@ test('Cloud backend: health, Bearer auth, Meta GET challenge, HMAC webhook & ful
     await sendSignedWa('917490070723', 'wamid.chef.1', `ACCEPT ${order.orderNumber}`);
     await sendSignedWa('917490070723', 'wamid.chef.2', `PREPARING ${order.orderNumber}`);
     const readyRes = await sendSignedWa('917490070723', 'wamid.chef.3', `READY ${order.orderNumber}`);
-    assert.equal(readyRes.results[0].status, 'BOOKED');
-    assert.equal(readyRes.results[0].dryRun, true);
+    assert.equal(readyRes.results[0].status, 'READY');
+    assert.equal(readyRes.results[0].deliveryStatus, 'DELIVERY_PENDING');
+    assert.equal(readyRes.results[0].porterDisabled, true);
 
     // 9. Payment Gateway Webhook: reject amount mismatch, accept exact verified payment
     const badPayBody = JSON.stringify({

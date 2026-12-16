@@ -123,7 +123,7 @@ fun PorterScreen(onBack: (() -> Unit)?, onOpenOrder: (Long) -> Unit, onOpenPorte
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var bookingFor by rememberSaveable { mutableStateOf<Long?>(null) }
-    SkScreen(title = "Porter deliveries", onBack = onBack, messages = vm.messages) { padding ->
+    SkScreen(title = "Deliveries", onBack = onBack, messages = vm.messages) { padding ->
         if (state.loading) {
             LoadingState(Modifier.padding(padding)); return@SkScreen
         }
@@ -135,39 +135,23 @@ fun PorterScreen(onBack: (() -> Unit)?, onOpenOrder: (Long) -> Unit, onOpenPorte
             item {
                 SkCard {
                     Row {
-                        Text("Porter integration", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        state.health?.let { StatusPill(it.state.label, it.state.tone()) }
+                        Text("Delivery dispatch", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        StatusPill("Manual / Pending", StatusTone.Neutral)
                     }
                     Spacer(Modifier.height(Spacing.xs))
-                    ToggleRow(
-                        title = "Auto-book Porter on Chef READY",
-                        checked = state.settings.porterAutomationEnabled,
-                        onCheckedChange = vm::setAutomation,
-                        subtitle = if (state.settings.operatorNumber.isNotBlank()) {
-                            "When ${PhoneValidator.display(state.settings.operatorNumber)} replies READY on ${PhoneValidator.display(state.settings.businessWhatsAppNumber)}, book Porter automatically."
-                        } else {
-                            "Book Porter automatically when the chef marks an order READY."
-                        },
+                    Text(
+                        "Porter booking and automation are currently disabled. Orders marked READY stay pending for manual delivery dispatch.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(Spacing.sm))
                     Text(
                         "Pickup: " + state.settings.effectivePickupAddress.ifBlank { "Not set — add it in Business profile" },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        "Porter contact: " + state.settings.effectivePorterContact.ifBlank { "Not set" }
-                            .let { if (it == "Not set") it else PhoneValidator.display(it) },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     if (state.settings.googleMapsUrl.isNotBlank()) {
                         TextButton(onClick = { ExternalApps.openUrl(context, state.settings.googleMapsUrl) }) {
                             Text("Open pickup in Google Maps")
                         }
-                    }
-                    Spacer(Modifier.height(Spacing.md))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        PrimaryButton("Open Porter", { ExternalApps.openPorter(context) }, Modifier.weight(1f), icon = Icons.Default.OpenInNew)
-                        SecondaryButton("Configure", onOpenPorterConfig, Modifier.weight(1f))
                     }
                 }
             }

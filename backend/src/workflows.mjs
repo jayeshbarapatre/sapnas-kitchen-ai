@@ -344,8 +344,11 @@ export function createWorkflowEngine(db, cfg) {
       return { handled: true, orderNumber: order.orderNumber, status: 'CANCELLED' };
     }
 
-    // READY -> mark ready -> trigger Porter delivery -> send QR request
-    await db.run('UPDATE orders SET status = ?, "readyAt" = ?, "updatedAt" = ? WHERE id = ?', ['READY', now, now, order.id]);
+    // READY -> mark ready -> stay DELIVERY_PENDING (Porter disabled) -> send QR request
+    await db.run(
+      'UPDATE orders SET status = ?, "deliveryStatus" = ?, "readyAt" = ?, "updatedAt" = ? WHERE id = ?',
+      ['READY', 'DELIVERY_PENDING', now, now, order.id],
+    );
     const readyOrder = await db.get('SELECT * FROM orders WHERE id = ?', [order.id]);
     await emitNotification({
       eventKey: `chef:ready:${order.id}`,
@@ -353,109 +356,47 @@ export function createWorkflowEngine(db, cfg) {
       eventType: 'ORDER_READY',
       priority: 'HIGH',
       title: `Order Ready · ${order.orderNumber}`,
-      body: `${order.customerPhone} · Dispatching delivery agent / Porter`,
+      body: `${order.customerPhone} · Ready for manual delivery dispatch`,
       order: readyOrder,
     });
 
+    const qrPayload = cfg.merchantUpiId
+      ? `upi://pay?pa=${encodeURIComponent(cfg.merchantUpiId)}&pn=${encodeURIComponent(cfg.businessName)}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Order ${order.orderNumber}`)}`
+      : `ORDER:${order.orderNumber}|AMOUNT:${formatRupees(order.totalPaise)}`;
+    const qrKey = `qr:${order.id}:${order.totalPaise}`;
+    await db.insert(
+      'payment_records',
+      {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        customerPhone: order.customerPhone,
+        amountPaise: order.totalPaise,
+        method: 'UPI_QR',
+        status: 'QR_SENT',
+        qrPayload,
+        dedupeKey: qrKey,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+      { ignoreConflict: true, hasId: true },
+    );
+    await db.run('UPDATE orders SET "paymentStatus" = ? WHERE id = ? AND "paymentStatus" = ?', ['QR_SENT', order.id, 'UNPAID']);
+
+    await sendWhatsAppText(
+      cfg,
+      order.customerPhone,
+      `Your order ${order.orderNumber} is ready and awaiting delivery dispatch.\nPay ${formatRupees(order.totalPaise)} via UPI: ${qrPayload}`,
+    );
     await emitNotification({
-      eventKey: `porter:req:${order.id}`,
-      category: 'ORDER',
-      eventType: 'PORTER_BOOKING_REQUESTED',
+      eventKey: `payqr:${order.id}`,
+      category: 'PAYMENT',
+      eventType: 'PAYMENT_QR_SENT',
       priority: 'NORMAL',
-      title: `Porter Booking Requested · ${order.orderNumber}`,
-      body: `Pickup: ${cfg.pickupAddress} -> Drop: ${order.deliveryAddress}`,
+      title: `Payment QR Sent · ${order.orderNumber}`,
+      body: `Sent payment request for ${formatRupees(order.totalPaise)} to ${order.customerPhone}`,
       order: readyOrder,
     });
-
-    const [pickupCoords, dropCoords] = await Promise.all([
-      geocodeAddress(cfg, cfg.pickupAddress),
-      geocodeAddress(cfg, readyOrder.deliveryAddress),
-    ]);
-    const porter = await requestPorterBooking(cfg, readyOrder, { pickup: pickupCoords, drop: dropCoords });
-    if (porter.ok) {
-      await db.run(
-        'UPDATE orders SET status = ?, "porterReference" = ?, "porterTrackingUrl" = ?, "deliveryStatus" = ?, "updatedAt" = ? WHERE id = ?',
-        ['BOOKED', porter.reference, porter.trackingUrl, 'BOOKED', Date.now(), order.id],
-      );
-      const bookedOrder = await db.get('SELECT * FROM orders WHERE id = ?', [order.id]);
-      await emitNotification({
-        eventKey: `porter:ok:${order.id}:${porter.reference}`,
-        category: 'ORDER',
-        eventType: 'PORTER_BOOKING_CONFIRMED',
-        priority: 'NORMAL',
-        title: `Porter Booking Confirmed · ${order.orderNumber}`,
-        body: `Ref ${porter.reference}${porter.dryRun ? ' [DRY_RUN SANDBOX]' : ''}`,
-        order: bookedOrder,
-      });
-
-      const qrPayload = cfg.merchantUpiId
-        ? `upi://pay?pa=${encodeURIComponent(cfg.merchantUpiId)}&pn=${encodeURIComponent(cfg.businessName)}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Order ${order.orderNumber}`)}`
-        : `ORDER:${order.orderNumber}|AMOUNT:${formatRupees(order.totalPaise)}`;
-      const qrKey = `qr:${order.id}:${order.totalPaise}`;
-      await db.insert(
-        'payment_records',
-        {
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          customerPhone: order.customerPhone,
-          amountPaise: order.totalPaise,
-          method: 'UPI_QR',
-          status: 'QR_SENT',
-          qrPayload,
-          dedupeKey: qrKey,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        },
-        { ignoreConflict: true, hasId: true },
-      );
-      await db.run('UPDATE orders SET "paymentStatus" = ? WHERE id = ? AND "paymentStatus" = ?', ['QR_SENT', order.id, 'UNPAID']);
-
-      await sendWhatsAppText(
-        cfg,
-        order.customerPhone,
-        `Your order ${order.orderNumber} is ready & rider booked (${porter.reference}).\nTrack: ${porter.trackingUrl || 'Pending'}\nPay ${formatRupees(order.totalPaise)} via UPI: ${qrPayload}`,
-      );
-      await emitNotification({
-        eventKey: `payqr:${order.id}`,
-        category: 'PAYMENT',
-        eventType: 'PAYMENT_QR_SENT',
-        priority: 'NORMAL',
-        title: `Payment QR Sent · ${order.orderNumber}`,
-        body: `Sent payment request for ${formatRupees(order.totalPaise)} to ${order.customerPhone}`,
-        order: bookedOrder,
-      });
-      return { handled: true, orderNumber: order.orderNumber, status: 'BOOKED', porterReference: porter.reference, dryRun: porter.dryRun };
-    }
-
-    await db.run('UPDATE orders SET status = ?, "deliveryStatus" = ?, "updatedAt" = ? WHERE id = ?', [
-      'BOOKING_FAILED',
-      'FAILED',
-      Date.now(),
-      order.id,
-    ]);
-    const failedOrder = await db.get('SELECT * FROM orders WHERE id = ?', [order.id]);
-    await emitNotification({
-      eventKey: `porter:fail:${order.id}`,
-      category: 'ORDER',
-      eventType: 'PORTER_BOOKING_FAILED',
-      priority: 'CRITICAL',
-      title: `Porter Booking Failed · ${order.orderNumber}`,
-      body: porter.error || 'Porter booking failed',
-      order: failedOrder,
-    });
-    if (order.conversationId) {
-      await triggerTakeover({
-        conversationId: order.conversationId,
-        reason: 'PORTER_BOOKING_FAILED',
-        reasonDetail: porter.error || 'Porter booking failed',
-        lastCustomerMessage: '',
-        lastCompletedStep: `Order ${order.orderNumber} marked READY`,
-        requiredAction: `Book Porter manually for ${order.orderNumber}`,
-        order: failedOrder,
-        incidentKey: `porter-fail:${order.id}`,
-      });
-    }
-    return { handled: true, orderNumber: order.orderNumber, status: 'BOOKING_FAILED', error: porter.error };
+    return { handled: true, orderNumber: order.orderNumber, status: 'READY', deliveryStatus: 'DELIVERY_PENDING', porterDisabled: true };
   }
 
   async function processCustomerMessage(conv, bodyText, wamid) {
@@ -467,10 +408,11 @@ export function createWorkflowEngine(db, cfg) {
       return { skipped: true, reason: 'Global AI paused' };
     }
 
-    const menuItems = (await db.all('SELECT * FROM menu_items')).map((m) => ({
+    const menuItems = (await db.all('SELECT * FROM menu_items WHERE "isArchived" = 0 ORDER BY category ASC, name ASC')).map((m) => ({
       ...m,
       isVeg: Boolean(m.isVeg),
       isAvailable: Boolean(m.isAvailable),
+      isArchived: Boolean(m.isArchived),
     }));
     let session = conv.agentSessionJson
       ? JSON.parse(conv.agentSessionJson)

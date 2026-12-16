@@ -111,61 +111,16 @@ export async function geocodeAddress(cfg, address) {
  * Official Porter Partner Delivery API Integration.
  * Respects cfg.dryRun so tests never create real Porter bookings.
  */
-export async function requestPorterBooking(cfg, order, coords = {}) {
-  if (cfg.dryRun) {
-    const ref = `SANDBOX-CRN-${order.id}`;
-    return {
-      ok: true,
-      dryRun: true,
-      status: 'DRY_RUN_LOGGED',
-      reference: ref,
-      trackingUrl: `https://porter.in/track/${ref}`,
-      error: null,
-    };
-  }
-  if (!cfg.porterApiKey) {
-    return { ok: false, dryRun: false, status: 'NOT_CONFIGURED', reference: null, trackingUrl: null, error: 'Missing PORTER_API_KEY' };
-  }
-  try {
-    const resolvedPickup = coords.pickup || (cfg.pickupLatitude && cfg.pickupLongitude ? { lat: cfg.pickupLatitude, lng: cfg.pickupLongitude } : null);
-    const pickupAddr = {
-      street_address1: cfg.pickupAddress,
-      contact_details: { name: cfg.businessName, phone_number: cfg.businessWhatsAppNumber },
-      ...(resolvedPickup ? { lat: resolvedPickup.lat, lng: resolvedPickup.lng } : {}),
-    };
-    const dropAddr = {
-      street_address1: order.deliveryAddress,
-      contact_details: { name: order.customerName, phone_number: order.customerPhone },
-      ...(coords.drop ? { lat: coords.drop.lat, lng: coords.drop.lng } : {}),
-    };
-    const res = await fetch(`${cfg.porterBaseUrl}/v1/orders/create`, {
-      method: 'POST',
-      headers: {
-        'x-api-key': cfg.porterApiKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        request_id: `sk-${order.orderNumber}-${Date.now()}`,
-        pickup_details: { address: pickupAddr },
-        drop_details: { address: dropAddr },
-      }),
-    });
-    const json = await res.json().catch(() => ({}));
-    const ref = json?.order_id || json?.booking_id || null;
-    if (!res.ok || !ref) {
-      return { ok: false, dryRun: false, status: 'FAILED', reference: null, trackingUrl: null, error: json?.message || `Porter HTTP ${res.status}` };
-    }
-    return {
-      ok: true,
-      dryRun: false,
-      status: 'BOOKED',
-      reference: ref,
-      trackingUrl: json?.tracking_url || null,
-      error: null,
-    };
-  } catch (err) {
-    return { ok: false, dryRun: false, status: 'FAILED', reference: null, trackingUrl: null, error: err?.message || 'Porter network error' };
-  }
+export async function requestPorterBooking() {
+  return {
+    ok: false,
+    disabled: true,
+    dryRun: false,
+    status: 'DISABLED',
+    reference: null,
+    trackingUrl: null,
+    error: 'Porter delivery automation is disabled',
+  };
 }
 
 /**
