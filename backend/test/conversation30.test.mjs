@@ -122,14 +122,13 @@ test('32 realistic Hindi, Hinglish, and English WhatsApp AI conversation tests +
     return res.results?.[0]?.reply || res.results?.[0];
   }
 
-  // 1. Greeting English
+  // 1. Greeting English (natural match, no menu dump)
   const r1 = await send('919000000001', 'Aarav', 'Hello');
-  assert.match(r1, /Sapna's Kitchen/);
-  assert.doesNotMatch(r1, /Expired Special/);
+  assert.equal(r1, 'Hello');
 
-  // 2. Greeting Hindi/Hinglish
+  // 2. Greeting Hindi/Hinglish (natural match, no menu dump)
   const r2 = await send('919000000002', 'Rohan', 'Namaste');
-  assert.match(r2, /Chicken Tikka/);
+  assert.equal(r2, 'Namaste!');
 
   // 3. Menu request English
   const r3 = await send('919000000001', 'Aarav', 'menu');
@@ -175,7 +174,7 @@ test('32 realistic Hindi, Hinglish, and English WhatsApp AI conversation tests +
 
   // 12. Confirm order in Hinglish ("Haan")
   const r12 = await send('919000000005', 'Priya', 'Haan');
-  assert.match(r12, /Order Confirmed/);
+  assert.match(r12, /Order confirm/i);
   assert.match(r12, /SK-/);
 
   // 13. Multi-item Hinglish order: "2 chicken tikka aur 1 chicken biryani"

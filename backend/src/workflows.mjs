@@ -13,6 +13,10 @@ function formatRupees(paise) {
   return `₹${Math.round(Number(paise || 0) / 100)}`;
 }
 
+function whenLang(lang, map) {
+  return map[lang] || map.en;
+}
+
 function startOfTodayMs(now = Date.now()) {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
@@ -472,8 +476,12 @@ export function createWorkflowEngine(db, cfg) {
       ? JSON.parse(conv.agentSessionJson)
       : { stage: 'IDLE', items: [], customerName: null, address: null, turns: 0 };
     session.turns = Number(session.turns || 0) + 1;
+    const recentMessages = (
+      await db.all('SELECT direction, body FROM messages WHERE "conversationId" = ? ORDER BY "createdAt" DESC LIMIT 8', [conv.id])
+    ).reverse();
 
-    const u = await analyzeCustomerMessage(cfg, bodyText, menuItems, session);
+    const u = await analyzeCustomerMessage(cfg, bodyText, menuItems, session, recentMessages);
+    session.language = u.lang || session.language || 'en';
     if (u.intent === 'AI_ERROR') {
       await triggerTakeover({
         conversationId: conv.id,
@@ -550,13 +558,50 @@ export function createWorkflowEngine(db, cfg) {
       return { total, text: `${itemLines}${noteLine}\nTotal: ${formatRupees(total)}` };
     };
 
-    if (u.intent === 'GREETING' || u.intent === 'MENU_QUESTION') {
+    const lang = session.language || 'en';
+    const priceLabel = (m) => {
+      const variants = parseJsonSafe(m.variantsJson, []);
+      return variants.length > 0
+        ? variants.map((v) => `${v.name} ${formatRupees(v.pricePaise)}`).join(' / ')
+        : formatRupees(m.pricePaise);
+    };
+
+    if (u.intent === 'GREETING') {
+      replyText = u.exactReply || (lang === 'gu' ? 'નમસ્તે' : lang === 'hi' ? 'नमस्ते' : 'Hello');
+    } else if (u.intent === 'CAN_ORDER_QUESTION') {
+      session.stage = 'OFFERED_MENU';
+      replyText = whenLang(lang, {
+        gu: 'તમે અમારા મેનુમાંથી ઉપલબ્ધ વાનગીઓ ઓર્ડર કરી શકો છો. શું તમે મેનુ જોવા માંગો છો?',
+        gu_roman: 'Tame amara menu mathi available dishes order kari shako cho. Shu tame menu jova mango cho?',
+        hi: 'आप हमारे मेन्यू से उपलब्ध व्यंजन ऑर्डर कर सकते हैं। क्या आप मेन्यू देखना चाहेंगे?',
+        hinglish: 'Aap hamare menu se available dishes order kar sakte hain. Kya aap menu dekhna chahenge?',
+        en: 'You can order any available dishes from our menu. Would you like to see the menu?',
+      });
+    } else if (u.intent === 'DISH_AVAILABILITY_QUESTION' && u.items.length > 0) {
+      const target = available.find((m) => Number(m.id) === Number(u.items[0].menuItemId)) || u.items[0];
+      session.lastDishId = target.id || target.menuItemId;
+      session.lastDishName = target.name;
+      const p = priceLabel(target);
+      replyText = whenLang(lang, {
+        gu: `હા, ${target.name} available છે (${p}). કેટલી quantity જોઈએ?`,
+        gu_roman: `Ha, ${target.name} available che (${p}). Ketli quantity joiye?`,
+        hi: `हाँ, ${target.name} उपलब्ध है (${p})। कितनी प्लेट चाहिए?`,
+        hinglish: `Haan, ${target.name} available hai (${p}). Kitni plate chahiye?`,
+        en: `Yes, ${target.name} is available (${p}). How many would you like?`,
+      });
+    } else if (u.intent === 'MENU_QUESTION') {
       const filtered = u.categoryFilter
         ? available.filter((m) => `${m.category} ${m.name} ${m.description}`.toLowerCase().includes(u.categoryFilter))
         : available;
       const listToShow = filtered.length > 0 ? filtered : available;
       if (listToShow.length === 0) {
-        replyText = `Hello! Welcome to ${cfg.businessName}. Our menu is being updated — reply 'human' to speak directly with our chef/team.`;
+        replyText = whenLang(lang, {
+          gu: 'મેનુ હમણાં અપડેટ થઈ રહ્યું છે.',
+          gu_roman: 'Menu hamna update thai rahyu che.',
+          hi: 'मेन्यू अभी अपडेट हो रहा है।',
+          hinglish: 'Menu abhi update ho raha hai.',
+          en: 'Our menu is currently being updated.',
+        });
       } else {
         const byCategory = new Map();
         for (const m of listToShow) {
@@ -572,7 +617,21 @@ export function createWorkflowEngine(db, cfg) {
           session.lastDishId = listToShow[0].id;
           session.lastDishName = listToShow[0].name;
         }
-        replyText = `Welcome to *${cfg.businessName}*! (Pure Non-Veg Kitchen)\n\n${sections.join('\n\n')}\n\nReply with dish name & quantity to order (e.g. 2 ${listToShow[0].name}).`;
+        const header = whenLang(lang, {
+          gu: 'આજે અમારા મેનુમાં આ વાનગીઓ ઉપલબ્ધ છે:',
+          gu_roman: 'Aaje amara menu ma aa dishes available che:',
+          hi: 'आज हमारे मेन्यू में ये चीज़ें उपलब्ध हैं:',
+          hinglish: u.categoryFilter ? `Aaj ye ${u.categoryFilter} dishes available hain:` : 'Aaj ye dishes available hain:',
+          en: u.categoryFilter ? `These ${u.categoryFilter} dishes are currently available:` : 'These dishes are currently available:',
+        });
+        const footer = whenLang(lang, {
+          gu: 'તમે શું મંગાવવા માંગો છો?',
+          gu_roman: 'Tame shu mangavva mango cho?',
+          hi: 'आप क्या ऑर्डर करना चाहेंगे?',
+          hinglish: 'Aap kya order karna chahenge?',
+          en: 'What would you like to order?',
+        });
+        replyText = `${header}\n\n${sections.join('\n\n')}\n\n${footer}`;
       }
     } else if (u.intent === 'PRICE_QUESTION') {
       if (u.items.length > 0) {
@@ -718,10 +777,24 @@ export function createWorkflowEngine(db, cfg) {
       }
     } else if (u.intent === 'CONFIRM_YES' && session.items.length > 0 && session.address) {
       const created = await createOrderFromSession(conv, session);
-      session = { stage: 'SUBMITTED', items: [], notes: '', customerName: conv.customerName, address: session.address, turns: session.turns };
-      replyText = `✅ Order Confirmed!\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}\nOur kitchen has received your order.`;
+      session = { stage: 'SUBMITTED', items: [], notes: '', language: lang, customerName: conv.customerName, address: session.address, turns: session.turns };
+      replyText = whenLang(lang, {
+        gu: `ઓર્ડર કન્ફર્મ થઈ ગયો છે.\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,
+        gu_roman: `Order confirm thai gayo che.\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,
+        hi: `ऑर्डर कन्फर्म हो गया है।\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,
+        hinglish: `Order confirm ho gaya hai.\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}`,
+        en: `Order Confirmed!\nOrder ID: ${created.orderNumber}\nTotal: ${formatRupees(created.totalPaise)}\nOur kitchen has received your order.`,
+      });
+    } else if (u.naturalReply) {
+      replyText = u.naturalReply;
     } else {
-      replyText = `How can I help with your order from ${cfg.businessName}? Ask for the 'menu' or share dish names.`;
+      replyText = whenLang(lang, {
+        gu: 'તમે કઈ વાનગી ઓર્ડર કરવા માંગો છો? મેનુ જોવા માટે "menu" લખો.',
+        gu_roman: 'Tame kai dish order karva mango cho? Menu jova mate "menu" lakho.',
+        hi: 'आप क्या ऑर्डर करना चाहेंगे? मेन्यू देखने के लिए "menu" लिखें।',
+        hinglish: 'Aap kya order karna chahenge? Menu dekhne ke liye "menu" likhein.',
+        en: `How can I help with your order from ${cfg.businessName}? Ask for the 'menu' or share dish names.`,
+      });
     }
 
     await db.run('UPDATE conversations SET "agentSessionJson" = ? WHERE id = ?', [JSON.stringify(session), conv.id]);

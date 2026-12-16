@@ -345,36 +345,97 @@ function matchDishesInClauses(text, availableItems, allMenuItems = availableItem
   return { matchedItems, ambiguousMatches, unavailableMatches };
 }
 
-export async function analyzeCustomerMessage(cfg, text, menuItems, session = {}) {
+export function detectCustomerLanguage(text, prevLang = 'en') {
+  const s = String(text || '').trim();
+  if (!s) return prevLang || 'en';
+  const hasGu = /[\u0A80-\u0AFF]/.test(s);
+  const hasHi = /[\u0900-\u097F]/.test(s);
+  if (hasGu) return 'gu';
+  if (hasHi) return 'hi';
+
+  const lower = s.toLowerCase();
+  // Roman Gujarati markers (distinct from Hinglish)
+  if (/\b(chhe|che|shu|su|ketla|ketli|ketlu|moklo|joiye|aaje|jamvama|jamvanu|malshe|malse|mangavva|mangavu|nathi|avse|kem cho|khabar|kari shakay|bhejo ne|apjo|aapjo)\b/i.test(lower)) {
+    return 'gu_roman';
+  }
+  // Hinglish markers
+  if (/\b(hai|hain|kya|kaise|kahan|kaha|chahiye|bhejo|kar|karo|kardo|milega|milta|kitna|kitne|kitni|mein|me|aur|nahi|haan|hanji|aaj|rakhna|thoda|kam|zyada|sakte|dikhao|khana|baat|karni|hata|hatao|lagta|lagegi)\b/i.test(lower)) {
+    return 'hinglish';
+  }
+  // Clear English markers
+  if (/\b(what|which|how|menu|order|price|prices|available|today|hello|hi|hey|good|morning|evening|afternoon|please|cancel|status|delivery|chicken|would|like|can|could|want|plate|plates)\b/i.test(lower)) {
+    return 'en';
+  }
+  return prevLang || 'en';
+}
+
+function exactGreetingReply(text, lang) {
+  const lower = String(text || '').trim().replace(/[.!?]+$/, '').toLowerCase();
+  if (lower === 'hi' || lower === 'hii' || lower === 'hiii') return 'Hi';
+  if (lower === 'hello' || lower === 'helo') return 'Hello';
+  if (lower === 'hey') return 'Hey';
+  if (lower === 'good morning') return 'Good morning!';
+  if (lower === 'good afternoon') return 'Good afternoon!';
+  if (lower === 'good evening') return 'Good evening!';
+  if (lower === 'namaste' || lower === 'namaskar') return lang === 'hi' ? 'नमस्ते!' : 'Namaste!';
+  if (lower === 'kem cho') return 'Majama!';
+  if (lower === 'હેલો' || lower === 'નમસ્તે') return text.trim();
+  if (lower === 'नमस्ते' || lower === 'हेलो') return text.trim();
+  return lang === 'gu' ? 'નમસ્તે' : lang === 'hi' ? 'नमस्ते' : 'Hello';
+}
+
+export async function analyzeCustomerMessage(cfg, text, menuItems, session = {}, recentMessages = []) {
   const lower = text.trim().toLowerCase();
   const availableItems = menuItems.filter((m) => isMenuItemOrderable(m));
   const cookingNote = extractCookingNote(text);
+  const lang = detectCustomerLanguage(text, session.language || 'en');
 
-  if (/\b(human|manager|owner|agent|person|staff|call me|baat karni|insaan|aadmi)\b/i.test(lower)) {
-    return { intent: 'HUMAN_REQUEST', confidence: 0.99, needsHuman: true, items: [], address: null, customerName: null, cookingNote };
+  if (/\b(human|manager|owner|agent|person|staff|call me|baat karni|insaan|aadmi)\b/i.test(lower) || /(માણસ|વાત કરવી|इंसान|बात करनी)/.test(lower)) {
+    return { intent: 'HUMAN_REQUEST', lang, confidence: 0.99, needsHuman: true, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(cancel|cancel karna|nahi chahiye|mat bhejo|order cancel|band karo)\b/i.test(lower)) {
-    return { intent: 'CANCEL_ORDER', confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  if (/\b(cancel|cancel karna|nahi chahiye|mat bhejo|order cancel|band karo)\b/i.test(lower) || /(રદ|કેન્સલ|नहीं चाहिए|रद्द|कैंसल)/.test(lower)) {
+    return { intent: 'CANCEL_ORDER', lang, confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(order status|status|kaha pahuncha|kahan hai|track|kab tak aayega)\b/i.test(lower)) {
-    return { intent: 'ORDER_STATUS', confidence: 0.94, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  if (/\b(order status|status|kaha pahuncha|kahan hai|track|kab tak aayega)\b/i.test(lower) || /(ક્યાં પહોંચ્યું|સ્ટેટસ|कहाँ पहुंचा)/.test(lower)) {
+    return { intent: 'ORDER_STATUS', lang, confidence: 0.94, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(delivery|kitni der|kitna time|delivery charge|deliver karte|shipping)\b/i.test(lower)) {
-    return { intent: 'DELIVERY_QUESTION', confidence: 0.92, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  if (/\b(delivery|kitni der|kitna time|delivery charge|deliver karte|shipping)\b/i.test(lower) || /(કેટલી વાર|ડિલિવરી|कितनी देर)/.test(lower)) {
+    return { intent: 'DELIVERY_QUESTION', lang, confidence: 0.92, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(remove|hata|hatao|delete|nikal)\b/i.test(lower) && session.items?.length > 0) {
+  if (/\b(remove|hata|hatao|delete|nikal|કાઢી નાખો|हटा दो)\b/i.test(lower) && session.items?.length > 0) {
     const { matchedItems } = matchDishesInClauses(text, availableItems);
-    return { intent: 'REMOVE_ITEMS', confidence: 0.92, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    return { intent: 'REMOVE_ITEMS', lang, confidence: 0.92, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
   }
 
-  if (/\b(price|rate|kitne ka|kitna hai|cost|kitne ki|kitne ke)\b/i.test(lower)) {
+  // Exact short greetings (match greeting naturally, no full menu dump, no "bhai"/"sir"/emojis)
+  if (/^(hi|hii+|hello|helo|hey|namaste|namaskar|kem cho|good morning|good afternoon|good evening|नमस्ते|हेलो|હેલો|નમસ્તે)[.!?]*$/i.test(lower)) {
+    return {
+      intent: 'GREETING',
+      lang,
+      exactReply: exactGreetingReply(text, lang),
+      confidence: 0.98,
+      needsHuman: false,
+      items: [],
+      address: null,
+      customerName: null,
+      cookingNote,
+    };
+  }
+
+  // "Kya order kar sakte hain?" / "What can I order?" / "Shu order kari shakay?"
+  if (/\b(kya order kar|what can i order|what can we order|shu order kari|su order kari)\b/i.test(lower) || /(क्या ऑर्डर कर|શું ઓર્ડર કરી)/.test(lower)) {
+    return { intent: 'CAN_ORDER_QUESTION', lang, confidence: 0.95, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  }
+
+  if (/\b(price|rate|kitne ka|kitna hai|cost|kitne ki|kitne ke|ketla|ketli)\b/i.test(lower) || /(ભાવ|કિંમત|दाम|कीमत|कितने का|कितने की)/.test(lower)) {
     const { matchedItems } = matchDishesInClauses(text, availableItems);
     return {
       intent: 'PRICE_QUESTION',
+      lang,
       confidence: 0.95,
       needsHuman: false,
       items: matchedItems,
@@ -385,44 +446,60 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {})
   }
 
   if (
-    /^(menu|what do you have|dishes|food list|menu bhejo|menu dikhao|kya hai|rate|rates)$/i.test(lower) ||
-    /\b(menu|dishes|items|price list|prices|rate card|kya milta|kya kya|kya hai|milega)\b/i.test(lower) ||
+    /^(menu|what do you have|dishes|food list|menu bhejo|menu dikhao|kya hai|rate|rates|મેનુ|मेन्यू)[.!?]*$/i.test(lower) ||
+    /\b(menu|dishes|items|price list|prices|rate card|kya milta|kya kya|kya hai|milega|malshe|malse|jamvama|jamvanu|available today|available hai)\b/i.test(lower) ||
+    /(મેનુ|વાનગીઓ|મળશે|ખાવામાં|જમવામાં|मेन्यू|खाने में|मिलेगा|उपलब्ध)/.test(lower) ||
     /^(which|what).*(chicken|veg|starter|curry|biryani|rice|have|available|serve|sell)/i.test(lower)
   ) {
+    // Check if asking about a SPECIFIC dish availability (e.g. "Chicken tikka hai?" or "આજે chicken tikka available છે?")
+    const { matchedItems, unavailableMatches } = matchDishesInClauses(text, availableItems, menuItems);
+    if (unavailableMatches.length > 0 && matchedItems.length === 0) {
+      return { intent: 'UNAVAILABLE_DISH', lang, confidence: 0.95, needsHuman: false, items: [], unavailableMatches, address: null, customerName: null, cookingNote };
+    }
+    if (matchedItems.length === 1 && !/\b(menu|rate card|price list|मेन्यू|મેનુ)\b/i.test(lower)) {
+      return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.95, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    }
     const categories = [...new Set(availableItems.map((m) => String(m.category || '').toLowerCase()).filter(Boolean))];
     const filterWord = ['chicken', 'veg', 'non-veg', 'starter', 'starters', 'curry', 'curries', 'biryani', 'rice', 'combo', 'combos']
       .find((w) => lower.includes(w)) || categories.find((c) => lower.includes(c)) || null;
-    return { intent: 'MENU_QUESTION', confidence: 0.96, needsHuman: false, items: [], categoryFilter: filterWord, address: null, customerName: null, cookingNote };
+    return { intent: 'MENU_QUESTION', lang, confidence: 0.96, needsHuman: false, items: [], categoryFilter: filterWord, address: null, customerName: null, cookingNote };
   }
 
-  if (/^(yes|haan|ha|hanji|ji haan|confirm|ok confirm|place order|done|bhej do confirm)\b/i.test(lower) && session.items?.length > 0 && session.address) {
-    return { intent: 'CONFIRM_YES', confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  if ((/^(yes|haan|ha|hanji|ji haan|confirm|ok confirm|place order|done|bhej do confirm)[.!?]*$/i.test(lower) || /^(હા|हाँ|जी हाँ)[.!?]*$/.test(lower)) && session.items?.length > 0 && session.address) {
+    return { intent: 'CONFIRM_YES', lang, confidence: 0.96, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
-  if (/^(hi|hello|hey|namaste|good morning|good evening|hii+)\b/i.test(lower) && lower.split(/\s+/).length <= 4) {
-    return { intent: 'GREETING', confidence: 0.93, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  // Also allow "Yes" / "Haan" right after CAN_ORDER_QUESTION ("Kya aap menu dekhna chahenge?")
+  if (/^(yes|haan|ha|hanji|ji haan|हाँ|હા)[.!?]*$/i.test(lower) && session.stage === 'OFFERED_MENU') {
+    return { intent: 'MENU_QUESTION', lang, confidence: 0.95, needsHuman: false, items: [], categoryFilter: null, address: null, customerName: null, cookingNote };
   }
 
   const { matchedItems, ambiguousMatches, unavailableMatches } = matchDishesInClauses(text, availableItems, menuItems);
   if (unavailableMatches.length > 0 && matchedItems.length === 0) {
-    return { intent: 'UNAVAILABLE_DISH', confidence: 0.94, needsHuman: false, items: [], unavailableMatches, address: null, customerName: null, cookingNote };
+    return { intent: 'UNAVAILABLE_DISH', lang, confidence: 0.94, needsHuman: false, items: [], unavailableMatches, address: null, customerName: null, cookingNote };
   }
   if (matchedItems.length > 0) {
-    return { intent: 'ORDER_ITEMS', confidence: 0.91, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    // If user asks "Chicken tikka hai?" (question with no quantity), answer availability rather than adding to cart immediately
+    const hasExplicitQty = /\b(\d+|ek|do|teen|char|paanch|plate|plates|pack|kar|kardo|bhej|bhejo|moklo|chahiye|want|order)\b/i.test(lower);
+    if (!hasExplicitQty && (/\?/.test(text) || /\b(che|chhe|hai|available|छै|છે|है)\b/i.test(lower))) {
+      return { intent: 'DISH_AVAILABILITY_QUESTION', lang, confidence: 0.94, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
+    }
+    return { intent: 'ORDER_ITEMS', lang, confidence: 0.91, needsHuman: false, items: matchedItems, address: null, customerName: null, cookingNote };
   }
   if (ambiguousMatches.length > 1) {
-    return { intent: 'AMBIGUOUS_DISH', confidence: 0.85, needsHuman: false, items: [], ambiguousMatches, address: null, customerName: null, cookingNote };
+    return { intent: 'AMBIGUOUS_DISH', lang, confidence: 0.85, needsHuman: false, items: [], ambiguousMatches, address: null, customerName: null, cookingNote };
   }
 
   if (session.lastDishId) {
     const remembered = availableItems.find((m) => Number(m.id) === Number(session.lastDishId));
     if (remembered) {
-      const qtyMatch = lower.match(/\b(\d+|ek|do|teen|char|paanch)\s*(?:plate|plates|pack|piece|pcs|bhej|chahiye|kar|kardo)?\b/i);
-      if (qtyMatch && /\b(plate|plates|pack|bhej|chahiye|de do|dedo|kar|kardo|order|lelo)\b/i.test(lower)) {
+      const qtyMatch = lower.match(/\b(\d+|ek|do|teen|char|paanch)\s*(?:plate|plates|pack|piece|pcs|bhej|chahiye|kar|kardo|moklo|joiye)?\b/i);
+      if (qtyMatch && /\b(plate|plates|pack|bhej|chahiye|de do|dedo|kar|kardo|moklo|joiye|order|lelo)\b/i.test(lower)) {
         const qty = parseHinglishNumber(qtyMatch[1]) || 1;
         const v = findBestVariant(remembered, lower);
         return {
           intent: 'ORDER_ITEMS',
+          lang,
           confidence: 0.89,
           needsHuman: false,
           items: [{ menuItemId: remembered.id, name: remembered.name, variant: v.variantName, pricePaise: v.pricePaise, quantity: qty }],
@@ -435,16 +512,16 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {})
   }
 
   if (cookingNote && session.items?.length > 0) {
-    return { intent: 'COOKING_NOTE', confidence: 0.9, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+    return { intent: 'COOKING_NOTE', lang, confidence: 0.9, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
   }
 
   const addrMatch = text.match(/(?:address\s*:?\s*)(.{10,})/i);
   if (addrMatch || (session.stage === 'COLLECTING_ADDRESS' && text.trim().length >= 10)) {
-    return { intent: 'PROVIDE_ADDRESS', confidence: 0.88, needsHuman: false, items: [], address: (addrMatch?.[1] || text).trim(), customerName: null, cookingNote };
+    return { intent: 'PROVIDE_ADDRESS', lang, confidence: 0.88, needsHuman: false, items: [], address: (addrMatch?.[1] || text).trim(), customerName: null, cookingNote };
   }
 
   if (session.stage === 'COLLECTING_NAME' && text.trim().length >= 2 && text.trim().length <= 50 && !/\d/.test(text)) {
-    return { intent: 'PROVIDE_NAME', confidence: 0.85, needsHuman: false, items: [], address: null, customerName: text.trim(), cookingNote };
+    return { intent: 'PROVIDE_NAME', lang, confidence: 0.85, needsHuman: false, items: [], address: null, customerName: text.trim(), cookingNote };
   }
 
   if (!cfg.dryRun && cfg.geminiApiKey) {
@@ -452,10 +529,21 @@ export async function analyzeCustomerMessage(cfg, text, menuItems, session = {})
       const catalogText = availableItems
         .map((m) => `${m.name} (${m.category}): Rs ${m.pricePaise / 100}`)
         .join(', ');
-      const prompt = `You are a friendly Indian restaurant staff AI for ${cfg.businessName} (Pure Non-Veg).
-Menu (ONLY use these exact dish names): [${catalogText}].
+      const historyText = recentMessages
+        .slice(-8)
+        .map((m) => `${m.direction === 'INCOMING' ? 'Customer' : 'AI'}: ${m.body}`)
+        .join('\n');
+      const prompt = `You are a natural restaurant staff member for ${cfg.businessName} (Pure Non-Veg).
+STRICT RULES:
+1. Reply in the customer's language (${lang}: gu=Gujarati script, gu_roman=Roman Gujarati, hi=Hindi Devanagari, hinglish=Roman Hindi, en=English).
+2. NEVER add "bhai", "sir", or emojis.
+3. Keep replies short, natural, and ask only ONE question at a time.
+4. NEVER invent dishes or prices. Use ONLY these exact dishes: [${catalogText}].
+5. Do NOT dump the whole menu unless the customer asked for it.
+Recent chat:
+${historyText || '(new conversation)'}
 Last dish discussed: ${session.lastDishName || 'none'}. Current cart: ${JSON.stringify(session.items || [])}.
-Extract JSON strictly: {"intent":"GREETING|MENU_QUESTION|PRICE_QUESTION|ORDER_ITEMS|PROVIDE_ADDRESS|CONFIRM_YES|CANCEL_ORDER|HUMAN_REQUEST|OTHER","items":[{"name":"exact dish name from menu","quantity":1}],"cookingNote":"","address":null,"confidence":0.0..1.0,"needsHuman":false}.
+Return JSON strictly: {"intent":"GREETING|MENU_QUESTION|PRICE_QUESTION|ORDER_ITEMS|PROVIDE_ADDRESS|CONFIRM_YES|CANCEL_ORDER|HUMAN_REQUEST|OTHER","items":[{"name":"exact dish name from menu","quantity":1}],"cookingNote":"","address":null,"naturalReply":"your short reply in customer language","confidence":0.0..1.0,"needsHuman":false}.
 Customer message: "${text}"`;
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${cfg.geminiModel}:generateContent?key=${encodeURIComponent(cfg.geminiApiKey)}`,
@@ -486,7 +574,9 @@ Customer message: "${text}"`;
           }
           return {
             intent: groundedItems.length > 0 ? 'ORDER_ITEMS' : parsed.intent || 'OTHER',
-            confidence: Number(parsed.confidence ?? 0.5),
+            lang,
+            naturalReply: parsed.naturalReply ? String(parsed.naturalReply).replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim() : null,
+            confidence: Number(parsed.confidence ?? 0.7),
             needsHuman: Boolean(parsed.needsHuman),
             items: groundedItems,
             address: parsed.address ? String(parsed.address) : null,
@@ -496,11 +586,11 @@ Customer message: "${text}"`;
         }
       }
     } catch {
-      return { intent: 'AI_ERROR', confidence: 0.0, needsHuman: true, items: [], address: null, customerName: null, error: 'Gemini API request failed' };
+      return { intent: 'AI_ERROR', lang, confidence: 0.0, needsHuman: true, items: [], address: null, customerName: null, error: 'Gemini API request failed' };
     }
   }
 
-  return { intent: 'OTHER', confidence: 0.3, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
+  return { intent: 'OTHER', lang, confidence: 0.3, needsHuman: false, items: [], address: null, customerName: null, cookingNote };
 }
 
 /**
