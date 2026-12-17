@@ -400,6 +400,9 @@ export function createWorkflowEngine(db, cfg) {
   }
 
   async function processCustomerMessage(conv, bodyText, wamid) {
+    if (cfg.autoReplyEnabled === false) {
+      return { skipped: true, reason: 'Auto-reply disabled by owner' };
+    }
     if (conv.manualTakeover || HUMAN_CONTROLLED_STATES.has(conv.workflowState)) {
       return { skipped: true, reason: `AI paused under state ${conv.workflowState}` };
     }

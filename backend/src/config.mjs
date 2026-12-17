@@ -91,6 +91,7 @@ export function readConfig(env = process.env) {
     openAiApiKey: openAiKey,
     openAiModel: (env.OPENAI_MODEL || 'gpt-4o-mini').trim(),
     aiConfidenceThreshold: Math.min(0.95, Math.max(0.1, Number(env.AI_CONFIDENCE_THRESHOLD || 0.55))),
+    autoReplyEnabled: String(env.AUTO_REPLY_ENABLED || 'false').toLowerCase() === 'true',
 
     porterBaseUrl: (env.PORTER_BASE_URL || 'https://pfe-apigw.porter.in').trim().replace(/\/+$/, ''),
     porterApiKey: porterKey,

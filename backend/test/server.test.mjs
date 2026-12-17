@@ -14,13 +14,14 @@ function signPayment(bodyStr, secret) {
   return crypto.createHmac('sha256', secret).update(Buffer.from(bodyStr, 'utf8')).digest('hex');
 }
 
-async function startTestBackend() {
+async function startTestBackend(extraEnv = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sk-backend-'));
   const dbPath = path.join(tmpDir, 'test.db');
   const env = {
     PORT: '0',
     DB_PATH: dbPath,
     DRY_RUN: 'true',
+    AUTO_REPLY_ENABLED: 'true',
     ALLOW_UNSIGNED_LOCAL_WEBHOOK: 'false',
     BACKEND_API_TOKEN: 'owner-test-token-123456',
     WHATSAPP_VERIFY_TOKEN: 'meta-verify-secret-xyz',
@@ -29,6 +30,7 @@ async function startTestBackend() {
     MERCHANT_UPI_ID: 'sapnaskitchen@upi',
     CHEF_WHATSAPP_NUMBER: '+917490070723',
     BUSINESS_WHATSAPP_NUMBER: '+918866021829',
+    ...extraEnv,
   };
   const { server, db } = await createAppServer(env);
   return new Promise((resolve) => {
@@ -218,6 +220,42 @@ test('Cloud backend: health, Bearer auth, Meta GET challenge, HMAC webhook & ful
     assert.equal(bakRes.status, 200);
     const bakJson = await bakRes.json();
     assert.equal(bakJson.tables.orders.length, 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Auto-reply OFF by default: stores incoming WhatsApp message without sending any auto-reply', async () => {
+  const app = await startTestBackend({ AUTO_REPLY_ENABLED: 'false' });
+  try {
+    const bodyStr = JSON.stringify({
+      object: 'whatsapp_business_account',
+      entry: [{
+        changes: [{
+          value: {
+            contacts: [{ wa_id: '919888877777', profile: { name: 'Manual Only' } }],
+            messages: [{ id: 'wamid.noauto.1', from: '919888877777', type: 'text', text: { body: 'Hi' } }],
+          },
+        }],
+      }],
+    });
+    const res = await fetch(`${app.baseUrl}/webhook/whatsapp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': signMeta(bodyStr, app.env.META_APP_SECRET) },
+      body: bodyStr,
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.results[0].skipped, true);
+    assert.equal(json.results[0].reason, 'Auto-reply disabled by owner');
+
+    const syncRes = await fetch(`${app.baseUrl}/api/sync`, {
+      headers: { Authorization: `Bearer ${app.env.BACKEND_API_TOKEN}` },
+    });
+    const sync = await syncRes.json();
+    assert.equal(sync.conversations.length, 1);
+    assert.equal(sync.messages.length, 1);
+    assert.equal(sync.messages[0].direction, 'INCOMING');
   } finally {
     await app.close();
   }
