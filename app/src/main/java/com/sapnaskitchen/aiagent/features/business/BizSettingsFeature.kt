@@ -64,6 +64,8 @@ import com.sapnaskitchen.aiagent.data.business.SettingKeys
 import com.sapnaskitchen.aiagent.domain.business.BizSettings
 import com.sapnaskitchen.aiagent.domain.business.ProfitMode
 import com.sapnaskitchen.aiagent.domain.business.SaleRecognition
+import com.sapnaskitchen.aiagent.domain.model.ThemeMode
+import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -80,8 +82,10 @@ class BizSettingsViewModel @Inject constructor(
     private val repo: BusinessRepository,
     private val lock: AppLock,
     private val adminSync: AdminSyncManager,
+    private val settingsRepo: SettingsRepository,
 ) : ViewModel() {
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val themeMode = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lockConfig = MutableStateFlow(LockConfig())
     val syncUrl = MutableStateFlow(AdminSyncManager.DEFAULT_BACKEND_URL)
     val syncToken = MutableStateFlow("")
@@ -131,6 +135,7 @@ class BizSettingsViewModel @Inject constructor(
 
     fun setProfitMode(m: ProfitMode) = viewModelScope.launch { repo.setProfitMode(m) }
     fun setRecognition(r: SaleRecognition) = viewModelScope.launch { repo.setRecognition(r) }
+    fun setThemeMode(m: ThemeMode) = viewModelScope.launch { settingsRepo.update { it.copy(themeMode = m) } }
 
     fun setPin(pin: String) = viewModelScope.launch {
         withContext(Dispatchers.Default) { lock.setPin(pin) }
@@ -169,6 +174,7 @@ fun showBiometricPrompt(context: Context, onSuccess: () -> Unit, onFail: (String
 @Composable
 fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val ownerSettings by vm.themeMode.collectAsStateWithLifecycle()
     val lockCfg by vm.lockConfig.collectAsStateWithLifecycle()
     val syncUrl by vm.syncUrl.collectAsStateWithLifecycle()
     val syncToken by vm.syncToken.collectAsStateWithLifecycle()
@@ -275,8 +281,17 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
                 }
             }
             item {
-                Panel(title = "Appearance", onClick = onTheme) {
-                    Text("Theme (light / dark / system) and other app settings →", fontSize = 13.sp)
+                val curTheme = ownerSettings?.themeMode ?: ThemeMode.SYSTEM
+                Panel(title = "Appearance (Light / Dark mode)") {
+                    Segmented(ThemeMode.entries, curTheme, {
+                        when (it) {
+                            ThemeMode.SYSTEM -> "System"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        }
+                    }, vm::setThemeMode)
+                    Text("Switch between Light mode, Dark mode, or follow your phone setting.", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

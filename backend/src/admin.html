@@ -33,9 +33,28 @@
       --sidebar-bg: #0a0a0a;
       --sidebar-fg: #e5e7eb;
       --sidebar-muted: #9ca3af;
+      --topbar-bg: rgba(255,255,255,0.88);
+      --row-hover: #fafafa;
       --radius: 0.875rem;
       --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
       --shadow-sm: 0 4px 12px 0 rgb(0 0 0 / 0.05);
+    }
+    [data-theme="dark"] {
+      --background: #0a0a0a;
+      --foreground: #fafafa;
+      --card: #141416;
+      --card-soft: #1b1b1f;
+      --card-foreground: #fafafa;
+      --muted: #222226;
+      --muted-foreground: #a1a1aa;
+      --border: #27272a;
+      --input: #27272a;
+      --primary-soft: rgba(242, 107, 58, 0.16);
+      --success-soft: rgba(22, 163, 74, 0.16);
+      --warning-soft: rgba(217, 119, 6, 0.18);
+      --destructive-soft: rgba(239, 68, 68, 0.16);
+      --topbar-bg: rgba(10,10,10,0.88);
+      --row-hover: #1e1e22;
     }
     * { box-sizing: border-box; }
     body {
@@ -76,7 +95,7 @@
 
     .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .topbar {
-      position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.88); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20; background: var(--topbar-bg); backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border); padding: 12px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
@@ -125,7 +144,7 @@
     .kpi-top { display: flex; align-items: center; justify-content: space-between; }
     .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
     .kpi-icon {
-      width: 30px; height: 30px; border-radius: 8px; background: #fff; color: var(--foreground);
+      width: 30px; height: 30px; border-radius: 8px; background: var(--card); color: var(--foreground);
       display: grid; place-items: center;
     }
     .kpi-icon.red { background: var(--primary-soft); color: var(--primary); }
@@ -171,7 +190,7 @@
     }
     td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     tr:last-child td { border-bottom: 0; }
-    tr:hover td { background: #fafafa; }
+    tr:hover td { background: var(--row-hover); }
 
     /* shadcn Badge */
     .badge {
@@ -299,6 +318,7 @@
           <h1 id="pageTitle" class="topbar-title">Dashboard</h1>
         </div>
         <div class="topbar-actions">
+          <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
           <button class="btn btn-sm" onclick="switchTab('menu')">+ Menu Item</button>
           <button class="btn btn-sm btn-primary" onclick="switchTab('orders')">+ New Order</button>
           <button class="btn btn-sm" onclick="loadSnapshot(true)">↻ Sync</button>
@@ -573,7 +593,20 @@
 
   <script>
     const TOKEN_KEY = 'sk_admin_token';
+    const THEME_KEY = 'sk_admin_theme';
     let SNAP = { menu: [], customers: [], orders: [], expenses: [] };
+
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem(THEME_KEY, t);
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+    }
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || 'light');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
 
