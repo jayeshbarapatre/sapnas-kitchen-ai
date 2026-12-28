@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,11 +160,20 @@ fun NavHostController.navigateTopLevel(route: Route) = navigate(route) {
 fun SkNavHost(
     navController: NavHostController = rememberNavController(),
     badgeVm: NavBadgeViewModel = hiltViewModel(),
+    openOrderId: Long? = null,
+    onConsumeOpenOrder: () -> Unit = {},
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val showBottomBar = topLevel.any { t -> destination?.hierarchy?.any { it.hasRoute(t.route::class) } == true }
     val badges by badgeVm.badges.collectAsStateWithLifecycle()
+
+    LaunchedEffect(openOrderId, destination) {
+        if (openOrderId != null && destination != null && !destination.hasRoute(Route.Splash::class)) {
+            navController.navigate(Route.BizOrderDetail(openOrderId))
+            onConsumeOpenOrder()
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),

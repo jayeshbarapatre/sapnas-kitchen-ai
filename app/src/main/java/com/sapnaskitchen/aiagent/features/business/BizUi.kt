@@ -110,7 +110,7 @@ object Biz {
     val small = RoundedCornerShape(8.dp)
     val num = TextStyle(fontFamily = SpaceGrotesk, fontFeatureSettings = "tnum")
     val india: Locale = Locale("en", "IN")
-    val zone: ZoneId get() = ZoneId.systemDefault()
+    val zone: ZoneId get() = ZoneId.of("Asia/Kolkata")
 }
 
 // ---------------------------------------------------------------------------------------------------------- format

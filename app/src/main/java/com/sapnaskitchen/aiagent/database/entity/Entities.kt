@@ -74,6 +74,7 @@ data class CustomerAddressEntity(
     indices = [
         Index("status"), Index("createdAt"), Index(value = ["orderNumber"], unique = true),
         Index("customerPhone"), Index(value = ["requestKey"], unique = true), Index("orderAt"),
+        Index("requestedDeliveryAt"),
     ],
 )
 data class OrderEntity(
@@ -123,8 +124,12 @@ data class OrderEntity(
     /** UPI / CASH / OTHER; empty for orders created before v8. */
     @ColumnInfo(defaultValue = "''") val paymentMethod: String = "",
     @ColumnInfo(defaultValue = "''") val area: String = "",
-    /** Business date/time of the order (editable for late entries). Migrated from createdAt. */
+    /** Business date/time of the order (booking time). Migrated from createdAt. */
     @ColumnInfo(defaultValue = "0") val orderAt: Long = 0,
+    // ---- v10 (advance order booking & delivery reminders) ----
+    val requestedDeliveryAt: Long? = null,
+    @ColumnInfo(defaultValue = "180") val reminderMinutesBefore: Int = 180,
+    val reminderSentAt: Long? = null,
 )
 
 @Serializable

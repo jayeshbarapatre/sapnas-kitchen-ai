@@ -49,6 +49,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.BusinessValidationException
 import com.sapnaskitchen.aiagent.data.business.ExpenseView
@@ -173,13 +174,22 @@ fun BizOrderDetailScreen(
                         Text(o.phone, style = Biz.num, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${o.phone}"))) }) { Icon(Icons.Filled.Call, "Call") }
-                    IconButton(onClick = {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${o.phone.filter { it.isDigit() }}"))) }
-                    }) { Icon(Icons.Filled.Chat, "WhatsApp") }
                     s.customerId?.let { id -> IconButton(onClick = { onCustomer(id) }) { Icon(Icons.Filled.Person, "Customer profile") } }
                 }
                 if (o.area.isNotBlank() || o.address.isNotBlank()) {
                     Text(listOf(o.address, o.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.sp)
+                }
+                HDivider()
+                KV("Booked on", "${fmtDayDate(o.orderAt.toLocalDate())} · ${fmtTime(o.orderAt)}")
+                o.requestedDeliveryAt?.let { delAt ->
+                    KV("Delivery scheduled", "${fmtDayDate(delAt.toLocalDate())} · ${fmtTime(delAt)}", strong = true)
+                    val trigger = AdvanceReminderLogic.triggerAtMillis(delAt, o.reminderMinutesBefore)
+                    val remText = when {
+                        o.reminderSentAt != null -> "Sent (${fmtTime(o.reminderSentAt)})"
+                        trigger == null -> "Off"
+                        else -> "${AdvanceReminderLogic.reminderLabel(o.reminderMinutesBefore)} (${fmtDayDate(trigger.toLocalDate())} · ${fmtTime(trigger)})"
+                    }
+                    KV("Reminder", remText)
                 }
             }
             // ---------------------------------------------------------------- items & bill

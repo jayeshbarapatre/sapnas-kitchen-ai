@@ -43,6 +43,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.BusinessValidationException
 import com.sapnaskitchen.aiagent.data.business.CustomerView
@@ -114,10 +115,12 @@ class OrderEditorViewModel @Inject constructor(
                 existing != null -> OrderDraft(
                     orderId = existing.id, customerName = existing.customerName, phone = existing.phone.removePrefix("+91"), area = existing.area,
                     address = existing.address, orderAt = existing.orderAt,
-                    lines = existing.items.map { DraftLine(it.menuItemId, it.name, it.unitPricePaise, it.quantity, it.unitCostPaise) },
+                    lines = existing.items.map { DraftLine(it.menuItemId, it.name, it.unitPricePaise, it.quantity, it.unitCostPaise, it.unit) },
                     discountPaise = existing.discountPaise, deliveryFeePaise = existing.deliveryFeePaise,
                     paymentMethod = existing.paymentMethod ?: BizPaymentMethod.UPI, status = existing.status, notes = existing.notes,
                     source = existing.source,
+                    requestedDeliveryAt = existing.requestedDeliveryAt,
+                    reminderMinutesBefore = existing.reminderMinutesBefore,
                 )
                 imported != null -> imported
                 else -> OrderDraft(orderAt = System.currentTimeMillis())
@@ -161,6 +164,8 @@ class OrderEditorViewModel @Inject constructor(
     fun setPay(p: PayChoice) { state.value = state.value.copy(pay = p) }
     fun setPartial(v: String) { state.value = state.value.copy(partialText = v) }
     fun setOrderAt(t: Long) = edit { it.copy(orderAt = t) }
+    fun setDeliveryAt(t: Long?) = edit { it.copy(requestedDeliveryAt = t) }
+    fun setReminderMinutes(m: Int) = edit { it.copy(reminderMinutesBefore = m.coerceAtLeast(0)) }
 
     fun setDiscount(v: String) { state.value = state.value.copy(discountText = v); edit { it.copy(discountPaise = parsePaise(v) ?: 0) } }
     fun setDelivery(v: String) { state.value = state.value.copy(deliveryText = v); edit { it.copy(deliveryFeePaise = parsePaise(v) ?: 0) } }
@@ -220,7 +225,16 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
     LaunchedEffect(Unit) { vm.saved.receiveAsFlow().collect { onSaved(it) } }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
+    var pickDeliveryDate by remember { mutableStateOf(false) }
+    var pickDeliveryTime by remember { mutableStateOf(false) }
+    var customReminderDialog by remember { mutableStateOf(false) }
+    var pastReminderDialog by remember { mutableStateOf(false) }
     val d = s.draft
+    val reminderPast = AdvanceReminderLogic.isReminderInPast(d.requestedDeliveryAt, d.reminderMinutesBefore, System.currentTimeMillis())
+    val attemptSave: () -> Unit = {
+        if (reminderPast) pastReminderDialog = true
+        else vm.save()
+    }
     BizScaffold(
         title = if (s.isEdit) "Edit order" else "New order",
         onBack = onBack,
@@ -232,7 +246,7 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
                     Spacer(Modifier.height(6.dp))
                 }
                 ActionButton(
-                    if (s.saving) "Saving…" else "Save order · ${rupees(d.totalPaise)}", vm::save, Modifier.fillMaxWidth(),
+                    if (s.saving) "Saving…" else "Save order · ${rupees(d.totalPaise)}", attemptSave, Modifier.fillMaxWidth(),
                     icon = Icons.Filled.Check, enabled = s.loaded && !s.saving,
                 )
             }
@@ -350,8 +364,8 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
                     }
                 }
             }
-            // ------------------------------------------------------------------ status & date
-            Panel(title = "Status & date") {
+            // ------------------------------------------------------------------ status & booking date
+            Panel(title = "Status & booking date") {
                 ChipRow { BizStatus.entries.forEach { st -> Chip(st.label, d.status == st, { vm.setStatus(st) }) } }
                 Spacer(Modifier.height(6.dp))
                 val at = d.orderAt.toLocalDateTime()
@@ -364,11 +378,111 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            // ------------------------------------------------------------------ advance delivery & reminder
+            Panel(title = "Delivery schedule & reminder") {
+                val today = java.time.LocalDate.now(Biz.zone)
+                val delAt = d.requestedDeliveryAt
+                ChipRow {
+                    Chip("Immediate / None", delAt == null, { vm.setDeliveryAt(null) })
+                    Chip("Today", delAt?.toLocalDate() == today, {
+                        val t = delAt?.toLocalDateTime()?.toLocalTime() ?: java.time.LocalTime.of(11, 0)
+                        vm.setDeliveryAt(LocalDateTime.of(today, t).millis())
+                    })
+                    Chip("Tomorrow", delAt?.toLocalDate() == today.plusDays(1), {
+                        val t = delAt?.toLocalDateTime()?.toLocalTime() ?: java.time.LocalTime.of(11, 0)
+                        vm.setDeliveryAt(LocalDateTime.of(today.plusDays(1), t).millis())
+                    })
+                    Chip("+3 days", delAt?.toLocalDate() == today.plusDays(3), {
+                        val t = delAt?.toLocalDateTime()?.toLocalTime() ?: java.time.LocalTime.of(11, 0)
+                        vm.setDeliveryAt(LocalDateTime.of(today.plusDays(3), t).millis())
+                    })
+                }
+                if (delAt != null) {
+                    Spacer(Modifier.height(6.dp))
+                    val ddt = delAt.toLocalDateTime()
+                    Row(horizontalArrangement = Arrangement.spacedBy(Biz.gap)) {
+                        DateButton(fmtDayDate(ddt.toLocalDate()), { pickDeliveryDate = true }, Modifier.weight(1f))
+                        ActionButton(fmtTime(delAt), { pickDeliveryTime = true }, Modifier.weight(1f), icon = Icons.Filled.Schedule, primary = false)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SectionLabel("Reminder before delivery")
+                    ChipRow {
+                        AdvanceReminderLogic.PRESET_MINUTES.forEach { mins ->
+                            Chip(AdvanceReminderLogic.reminderLabel(mins).replace(" before", ""), d.reminderMinutesBefore == mins,
+                                { vm.setReminderMinutes(mins) })
+                        }
+                        val isCustom = d.reminderMinutesBefore > 0 && d.reminderMinutesBefore !in AdvanceReminderLogic.PRESET_MINUTES
+                        Chip(if (isCustom) AdvanceReminderLogic.reminderLabel(d.reminderMinutesBefore).replace(" before", "") else "Custom",
+                            isCustom, { customReminderDialog = true })
+                        Chip("Off", d.reminderMinutesBefore <= 0, { vm.setReminderMinutes(0) })
+                    }
+                    val trigger = AdvanceReminderLogic.triggerAtMillis(delAt, d.reminderMinutesBefore)
+                    if (trigger != null) {
+                        Spacer(Modifier.height(4.dp))
+                        val tdt = trigger.toLocalDateTime()
+                        Text(
+                            "Notification scheduled: ${fmtDayDate(tdt.toLocalDate())} at ${fmtTime(trigger)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (reminderPast) SkBrand.status.danger else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (reminderPast) {
+                        Spacer(Modifier.height(4.dp))
+                        Notice("Reminder time has already passed. Choose a shorter reminder or turn it off.", Tone.Warning)
+                    }
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Optional: pick a future delivery date & time to get an automatic preparation reminder.", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Panel(title = "Notes") { Field(d.notes, vm::setNotes, "Order notes (spice level, timing…)", singleLine = false, minLines = 2) }
             Spacer(Modifier.height(12.dp))
         }
         val at = d.orderAt.toLocalDateTime()
         if (pickDate) DatePickDialog(at.toLocalDate(), { pickDate = false }, { day -> vm.setOrderAt(LocalDateTime.of(day, at.toLocalTime()).millis()) })
         if (pickTime) TimePickDialog(at.toLocalTime(), { pickTime = false }, { t -> vm.setOrderAt(LocalDateTime.of(at.toLocalDate(), t).millis()) })
+        val curDel = (d.requestedDeliveryAt ?: System.currentTimeMillis()).toLocalDateTime()
+        if (pickDeliveryDate) DatePickDialog(curDel.toLocalDate(), { pickDeliveryDate = false }, { day ->
+            vm.setDeliveryAt(LocalDateTime.of(day, curDel.toLocalTime()).millis())
+        })
+        if (pickDeliveryTime) TimePickDialog(curDel.toLocalTime(), { pickDeliveryTime = false }, { t ->
+            vm.setDeliveryAt(LocalDateTime.of(curDel.toLocalDate(), t).millis())
+        })
+        if (customReminderDialog) {
+            var hrsText by remember { mutableStateOf((d.reminderMinutesBefore / 60).coerceAtLeast(1).toString()) }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { customReminderDialog = false },
+                title = { Text("Custom reminder") },
+                text = {
+                    Field(hrsText, { hrsText = it.filter(Char::isDigit) }, "Hours before delivery",
+                        keyboard = KeyboardType.Number, placeholder = "e.g. 5")
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        enabled = (hrsText.toIntOrNull() ?: 0) > 0,
+                        onClick = {
+                            vm.setReminderMinutes((hrsText.toIntOrNull() ?: 3) * 60)
+                            customReminderDialog = false
+                        },
+                    ) { Text("Set") }
+                },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { customReminderDialog = false }) { Text("Cancel") } },
+            )
+        }
+        if (pastReminderDialog) {
+            Confirm(
+                title = "Reminder time has passed",
+                text = "The scheduled reminder time is already in the past, so no automatic notification will be sent. Save this order without a reminder?",
+                confirm = "Save without reminder",
+                onConfirm = {
+                    pastReminderDialog = false
+                    vm.setReminderMinutes(0)
+                    vm.save()
+                },
+                onDismiss = { pastReminderDialog = false },
+            )
+        }
     }
 }

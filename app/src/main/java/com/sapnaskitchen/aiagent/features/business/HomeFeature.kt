@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.BusinessSnapshot
 import com.sapnaskitchen.aiagent.data.business.OrderView
@@ -76,6 +78,13 @@ enum class DashboardChartMode(val label: String) {
     TOP_ITEMS("Best Sellers"),
 }
 
+enum class UpcomingFilter(val label: String) {
+    TODAY("Today"),
+    TOMORROW("Tomorrow"),
+    NEXT_7("Next 7 Days"),
+    ALL("All Upcoming"),
+}
+
 data class HomeState(
     val today: LocalDate,
     val analyticsFilter: HomeAnalyticsFilter,
@@ -83,6 +92,8 @@ data class HomeState(
     val summary: FinanceSummary,
     val trend: List<TrendPoint>,
     val topProducts: List<ProductPerformance>,
+    val upcomingFilter: UpcomingFilter,
+    val upcomingOrders: List<OrderView>,
     val active: List<OrderView>,
     val outstandingPaise: Long,
     val outstandingOrders: Int,
@@ -93,16 +104,18 @@ data class HomeState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(private val repo: BusinessRepository) : ViewModel() {
     val analyticsFilter = MutableStateFlow(HomeAnalyticsFilter.THIS_MONTH)
+    val upcomingFilter = MutableStateFlow(UpcomingFilter.ALL)
     val customRange = MutableStateFlow<Pair<LocalDate, LocalDate>?>(null)
 
-    val state = combine(repo.live, analyticsFilter, customRange) { snap, filter, custom ->
-        snap?.let { build(it, filter, custom) }
+    val state = combine(repo.live, analyticsFilter, customRange, upcomingFilter) { snap, filter, custom, upFilter ->
+        snap?.let { build(it, filter, custom, upFilter) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun build(
         s: BusinessSnapshot,
         filter: HomeAnalyticsFilter,
         custom: Pair<LocalDate, LocalDate>?,
+        upFilter: UpcomingFilter,
     ): HomeState {
         val zone = Biz.zone
         val today = LocalDate.now(zone)
@@ -131,6 +144,15 @@ class HomeViewModel @Inject constructor(private val repo: BusinessRepository) : 
         val activeOrders = s.orders.filter { it.status != BizStatus.DELIVERED && it.status != BizStatus.CANCELLED }
             .sortedBy { it.orderAt }
         val pendingRev = activeOrders.sumOf { it.productRevenuePaise }
+        val upcoming = activeOrders.filter { it.requestedDeliveryAt != null }.filter { o ->
+            val dDate = java.time.Instant.ofEpochMilli(o.requestedDeliveryAt!!).atZone(AdvanceReminderLogic.KOLKATA).toLocalDate()
+            when (upFilter) {
+                UpcomingFilter.TODAY -> dDate == today
+                UpcomingFilter.TOMORROW -> dDate == today.plusDays(1)
+                UpcomingFilter.NEXT_7 -> !dDate.isBefore(today) && !dDate.isAfter(today.plusDays(7))
+                UpcomingFilter.ALL -> !dDate.isBefore(today)
+            }
+        }.sortedBy { it.requestedDeliveryAt }
 
         return HomeState(
             today = today,
@@ -139,6 +161,8 @@ class HomeViewModel @Inject constructor(private val repo: BusinessRepository) : 
             summary = e.summary(range),
             trend = e.trend(range, bucket),
             topProducts = e.products(range).take(5),
+            upcomingFilter = upFilter,
+            upcomingOrders = upcoming,
             active = activeOrders,
             outstandingPaise = e.outstandingPaise(),
             outstandingOrders = e.outstandingOrders().size,
@@ -363,6 +387,30 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
             }
 
             item {
+                Panel(
+                    title = "Upcoming Advance Orders",
+                    trailing = {
+                        Pill("${s.upcomingOrders.size}", if (s.upcomingOrders.isNotEmpty()) Tone.Info else Tone.Neutral)
+                    },
+                ) {
+                    ChipRow {
+                        UpcomingFilter.entries.forEach { uf ->
+                            Chip(uf.label, s.upcomingFilter == uf, { vm.upcomingFilter.value = uf })
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (s.upcomingOrders.isEmpty()) {
+                        EmptyNote("No scheduled deliveries in this filter.")
+                    } else {
+                        s.upcomingOrders.forEachIndexed { idx, o ->
+                            if (idx > 0) HDivider()
+                            UpcomingOrderRow(o, onClick = { actions.openOrder(o.id) })
+                        }
+                    }
+                }
+            }
+
+            item {
                 SectionLabel("Active orders (${s.active.size})", trailing = {
                     TextButton(onClick = actions.orders, contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Text("All orders", fontSize = 12.sp)
@@ -401,6 +449,42 @@ private fun nextLabel(s: BizStatus): String? = when (s) {
     BizStatus.PREPARING -> "Ready"
     BizStatus.READY -> "Complete"
     else -> null
+}
+
+@Composable
+private fun UpcomingOrderRow(o: OrderView, onClick: () -> Unit) {
+    val delAt = o.requestedDeliveryAt ?: return
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(o.customerName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                    Text(o.phone, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    o.items.joinToString(", ") {
+                        val qtyUnit = if (it.quantity > 1) "${it.quantity} × ${it.unit}" else it.unit
+                        "${it.name} ($qtyUnit)"
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                Pill("${fmtDayDate(delAt.toLocalDate())} · ${fmtTime(delAt)}", Tone.Info)
+                TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    Text("View", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
 
 @Composable

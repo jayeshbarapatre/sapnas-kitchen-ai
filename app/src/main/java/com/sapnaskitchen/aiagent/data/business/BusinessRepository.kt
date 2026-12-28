@@ -134,6 +134,8 @@ data class OrderDraft(
     /** On create only: money received at the time of the order. */
     val amountReceivedPaise: Long = 0,
     val source: OrderSource = OrderSource.MANUAL,
+    val requestedDeliveryAt: Long? = null,
+    val reminderMinutesBefore: Int = 180,
 ) {
     val subtotalPaise: Long get() = lines.sumOf { it.linePaise }
     val totalPaise: Long get() = Money.orderTotal(subtotalPaise, discountPaise, deliveryFeePaise)
@@ -162,6 +164,9 @@ data class OrderView(
     val cancelReason: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    val requestedDeliveryAt: Long? = null,
+    val reminderMinutesBefore: Int = 180,
+    val reminderSentAt: Long? = null,
 ) {
     val balancePaise: Long get() = (totalPaise - paidPaise).coerceAtLeast(0)
     val productRevenuePaise: Long get() = (subtotalPaise - discountPaise).coerceAtLeast(0)
@@ -270,9 +275,10 @@ class BusinessRepository @Inject constructor(
     private val dao: BusinessDao,
     private val audit: AuditRepository,
     private val clock: Clock,
+    private val reminderScheduler: ReminderScheduler,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    var zone: ZoneId = ZoneId.systemDefault()
+    var zone: ZoneId = AdvanceReminderLogic.KOLKATA
 
     // ============================================================================================ settings
     val settings: Flow<BizSettings> = dao.observeSettings().map { list -> list.associate { it.key to it.value }.toBizSettings() }
@@ -497,6 +503,8 @@ class BusinessRepository @Inject constructor(
                         cancelledAt = if (status == BizStatus.CANCELLED) now else null,
                         discountPaise = draft.discountPaise, paymentMethod = draft.paymentMethod.name, area = draft.area.trim(),
                         orderAt = orderAt,
+                        requestedDeliveryAt = draft.requestedDeliveryAt,
+                        reminderMinutesBefore = draft.reminderMinutesBefore,
                     ),
                 )
                 dao.insertItems(draft.lines.map { it.toEntity(orderId, costs) })
@@ -518,6 +526,8 @@ class BusinessRepository @Inject constructor(
                 })
                 val newStatus = draft.status
                 val oldStatus = BizStatus.ofStored(existing.status)
+                val deliveryChanged = existing.requestedDeliveryAt != draft.requestedDeliveryAt ||
+                    existing.reminderMinutesBefore != draft.reminderMinutesBefore
                 dao.updateOrder(
                     existing.copy(
                         customerId = customerId, customerName = draft.customerName.trim(), customerPhone = phone,
@@ -526,6 +536,9 @@ class BusinessRepository @Inject constructor(
                         discountPaise = draft.discountPaise, paymentMethod = draft.paymentMethod.name, area = draft.area.trim(),
                         notes = draft.notes.trim(), orderAt = orderAt, updatedAt = now,
                         status = if (newStatus == oldStatus) existing.status else newStatus.stored.name,
+                        requestedDeliveryAt = draft.requestedDeliveryAt,
+                        reminderMinutesBefore = draft.reminderMinutesBefore,
+                        reminderSentAt = if (deliveryChanged) null else existing.reminderSentAt,
                     ).withStatusTimestamps(oldStatus, newStatus, now),
                 )
                 db.orderDao().insertEvent(OrderEventEntity(orderId = existing.id, fromStatus = existing.status,
@@ -534,6 +547,12 @@ class BusinessRepository @Inject constructor(
                 recomputePayment(existing.id, now)
                 existing.id
             }
+        }
+        val trigger = AdvanceReminderLogic.triggerAtMillis(draft.requestedDeliveryAt, draft.reminderMinutesBefore)
+        if (draft.status == BizStatus.DELIVERED || draft.status == BizStatus.CANCELLED || trigger == null || trigger <= clock.now()) {
+            reminderScheduler.cancel(id)
+        } else {
+            reminderScheduler.schedule(id, trigger)
         }
         audit.log(AuditCategory.ORDER, if (draft.orderId == null) "Order created" else "Order edited",
             "${draft.customerName.trim()} · ${formatRupees(draft.totalPaise)}")
@@ -571,11 +590,22 @@ class BusinessRepository @Inject constructor(
             db.orderDao().insertEvent(OrderEventEntity(orderId = orderId, fromStatus = o.status, toStatus = status.stored.name,
                 actor = "OWNER", note = reason?.trim()?.takeIf { it.isNotBlank() }?.let { "Status: ${status.label} · $it" } ?: "Status: ${status.label}", at = now))
         }
+        if (status == BizStatus.DELIVERED || status == BizStatus.CANCELLED) {
+            reminderScheduler.cancel(orderId)
+        } else {
+            dao.order(orderId)?.let { o ->
+                val trigger = AdvanceReminderLogic.triggerAtMillis(o.requestedDeliveryAt, o.reminderMinutesBefore)
+                if (o.reminderSentAt == null && trigger != null && trigger > clock.now()) {
+                    reminderScheduler.schedule(orderId, trigger)
+                }
+            }
+        }
         audit.log(AuditCategory.ORDER, "Order status → ${status.label}", "Order #$orderId")
     }
 
     suspend fun deleteOrder(orderId: Long) {
         val o = dao.order(orderId) ?: return
+        reminderScheduler.cancel(orderId)
         db.withTransaction { dao.deleteOrder(orderId) }
         audit.log(AuditCategory.ORDER, "Order deleted: ${o.orderNumber}", "${o.customerName} · ${formatRupees(o.totalPaise)}")
     }
@@ -833,6 +863,9 @@ class BusinessRepository @Inject constructor(
                 deliveryFeePaise = o.deliveryFeePaise, totalPaise = o.totalPaise, paidPaise = o.paidAmountPaise, items = its,
                 notes = o.notes, source = runCatching { OrderSource.valueOf(o.source) }.getOrDefault(OrderSource.MANUAL),
                 cancelReason = o.cancelReason, createdAt = o.createdAt, updatedAt = o.updatedAt,
+                requestedDeliveryAt = o.requestedDeliveryAt,
+                reminderMinutesBefore = o.reminderMinutesBefore,
+                reminderSentAt = o.reminderSentAt,
             )
         }
         val fin = views.map { v ->
@@ -885,7 +918,7 @@ class BusinessRepository @Inject constructor(
         else Money.paymentStatus(o.totalPaise, o.paidAmountPaise, o.paymentStatus == "REFUNDED")
 
     companion object {
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
 
         /** Indian mobiles become +91XXXXXXXXXX; other numbers with 8–15 digits are kept as +digits. Null if not a number. */
         fun normalizePhone(raw: String): String? {

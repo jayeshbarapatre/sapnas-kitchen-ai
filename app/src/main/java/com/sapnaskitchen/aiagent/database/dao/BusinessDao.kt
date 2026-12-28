@@ -62,6 +62,12 @@ interface BusinessDao {
     @Query("DELETE FROM orders WHERE id = :id")
     suspend fun deleteOrder(id: Long)
 
+    @Query("SELECT * FROM orders WHERE requestedDeliveryAt IS NOT NULL AND reminderMinutesBefore > 0 AND reminderSentAt IS NULL AND status NOT IN ('DELIVERED', 'CANCELLED')")
+    suspend fun ordersPendingReminder(): List<OrderEntity>
+
+    @Query("UPDATE orders SET reminderSentAt = :sentAt WHERE id = :orderId")
+    suspend fun markReminderSent(orderId: Long, sentAt: Long)
+
     /** Items saved before v8 have no cost snapshot. Fills them from the current product cost, only when asked. */
     @Query(
         """

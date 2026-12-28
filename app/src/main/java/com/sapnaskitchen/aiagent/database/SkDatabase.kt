@@ -58,7 +58,7 @@ import javax.inject.Singleton
         com.sapnaskitchen.aiagent.database.entity.AppSettingEntity::class,
         com.sapnaskitchen.aiagent.database.entity.BackupMetadataEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class SkDatabase : RoomDatabase() {
@@ -375,6 +375,18 @@ abstract class SkDatabase : RoomDatabase() {
                 ).forEach(db::execSQL)
             }
         }
+
+        /** v10: advance order requestedDeliveryAt, reminderMinutesBefore, reminderSentAt. Non-destructive. */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf(
+                    "ALTER TABLE `orders` ADD COLUMN `requestedDeliveryAt` INTEGER",
+                    "ALTER TABLE `orders` ADD COLUMN `reminderMinutesBefore` INTEGER NOT NULL DEFAULT 180",
+                    "ALTER TABLE `orders` ADD COLUMN `reminderSentAt` INTEGER",
+                    "CREATE INDEX IF NOT EXISTS `index_orders_requestedDeliveryAt` ON `orders` (`requestedDeliveryAt`)",
+                ).forEach(db::execSQL)
+            }
+        }
     }
 }
 
@@ -394,6 +406,7 @@ object DatabaseModule {
                 SkDatabase.MIGRATION_6_7,
                 SkDatabase.MIGRATION_7_8,
                 SkDatabase.MIGRATION_8_9,
+                SkDatabase.MIGRATION_9_10,
             )
             .build()
 
