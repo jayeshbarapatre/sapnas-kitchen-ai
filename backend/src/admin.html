@@ -168,20 +168,74 @@
     }
     .tab-pill.active { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: var(--shadow-xs); }
 
-    /* Forms & Inputs (shadcn Input) */
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 12px; font-weight: 500; color: var(--foreground); }
-    .input, select, textarea {
-      width: 100%; padding: 8px 11px; border: 1px solid var(--input); border-radius: 8px;
+    /* shadcn/ui Form Controls: Input, Select Dropdown, Radio Group, Switch, Date Trigger, Filter Bar */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field > label { font-size: 12.5px; font-weight: 500; color: var(--foreground); }
+    .input, select.sh-native-select, textarea {
+      width: 100%; height: 38px; padding: 7px 11px; border: 1px solid var(--input); border-radius: 8px;
       background: var(--card); color: var(--foreground); font-size: 13px; outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .input:focus, select:focus, textarea:focus {
-      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    textarea.input { height: auto; min-height: 68px; }
+    .input:focus, select.sh-native-select:focus, textarea:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16);
     }
 
-    /* shadcn Table */
+    /* Custom shadcn/ui Select Dropdown */
+    .sh-select { position: relative; width: 100%; }
+    .sh-select-trigger {
+      width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--input); border-radius: 8px;
+      background: var(--card); color: var(--foreground); font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+      box-shadow: var(--shadow-xs); transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sh-select-trigger:hover { background: var(--muted); }
+    .sh-select-trigger[aria-expanded="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16); }
+    .sh-select-menu {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px; box-shadow: var(--shadow-sm); max-height: 240px; overflow-y: auto; display: none;
+    }
+    .sh-select-menu.open { display: block; }
+    .sh-select-item {
+      width: 100%; border: 0; background: transparent; color: var(--foreground);
+      padding: 7px 10px; border-radius: 6px; font-size: 13px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .sh-select-item:hover { background: var(--muted); }
+    .sh-select-item.selected { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+    /* Custom shadcn/ui Radio Group */
+    .sh-radio-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sh-radio {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px;
+      border: 1px solid var(--input); border-radius: 8px; background: var(--card);
+      color: var(--foreground); font-size: 12.5px; font-weight: 500; cursor: pointer;
+      transition: all 0.15s ease; user-select: none;
+    }
+    .sh-radio:hover { background: var(--muted); }
+    .sh-radio.checked { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .sh-radio-dot {
+      width: 15px; height: 15px; border-radius: 999px; border: 1.5px solid var(--muted-foreground);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .sh-radio.checked .sh-radio-dot { border-color: var(--primary); }
+    .sh-radio.checked .sh-radio-dot::after {
+      content: ''; width: 7px; height: 7px; border-radius: 999px; background: var(--primary);
+    }
+
+    /* shadcn/ui Date Picker Wrapper */
+    .sh-date-wrap { position: relative; display: flex; align-items: center; }
+    .sh-date-wrap svg { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; }
+    .sh-date-wrap .input { padding-left: 32px; }
+
+    /* shadcn/ui Filter Bar */
+    .sh-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sh-search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .sh-search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; }
+    .sh-search-wrap .input { padding-left: 32px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th {
@@ -334,12 +388,12 @@
                 <h2 class="card-title">Business Overview</h2>
                 <p id="dashRangeLabel" class="card-desc"></p>
               </div>
+              <div style="min-width:190px;" id="dashPeriodSelectWrap"></div>
             </div>
             <div class="card-body">
-              <div class="tabs-list" id="dashFilters"></div>
               <div id="dashCustomRow" class="form-grid hidden" style="margin-bottom:12px;">
-                <div class="field"><label>From Date</label><input type="date" id="dashFrom" class="input" onchange="renderDashboard()" /></div>
-                <div class="field"><label>To Date</label><input type="date" id="dashTo" class="input" onchange="renderDashboard()" /></div>
+                <div class="field"><label>From Date</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="dashFrom" class="input" onchange="renderDashboard()" /></div></div>
+                <div class="field"><label>To Date</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="dashTo" class="input" onchange="renderDashboard()" /></div></div>
               </div>
               <div class="kpi-grid" id="dashKpis" style="margin-bottom:0;"></div>
             </div>
@@ -390,14 +444,22 @@
                 <div class="field"><label>Cost Price (₹)</label><input id="mCost" class="input" type="number" step="0.01" placeholder="220" /></div>
                 <div class="field"><label>Description</label><input id="mDesc" class="input" placeholder="Optional" /></div>
                 <div class="field"><label>Availability</label>
-                  <select id="mAvail" class="input"><option value="1">Available</option><option value="0">Unavailable</option></select>
+                  <input type="hidden" id="mAvail" value="1" />
+                  <div id="mAvailRadio" class="sh-radio-group"></div>
                 </div>
               </div>
               <div style="margin-top:12px;"><button class="btn btn-primary" onclick="saveMenuItem()">Save Menu Item</button></div>
             </div>
           </div>
           <div class="card">
-            <div class="card-header"><h2 class="card-title">Menu Catalogue</h2><span id="menuCount" class="badge badge-neutral"></span></div>
+            <div class="card-header">
+              <h2 class="card-title">Menu Catalogue</h2>
+              <div class="sh-filter-bar">
+                <div class="sh-search-wrap" style="min-width:170px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="menuSearch" class="input" placeholder="Filter dishes..." oninput="renderMenu()" /></div>
+                <div id="menuCatFilterWrap" style="min-width:150px;"></div>
+                <span id="menuCount" class="badge badge-neutral"></span>
+              </div>
+            </div>
             <div class="card-body">
               <div class="table-wrap">
                 <table>
@@ -429,7 +491,8 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                   <strong>Order Items</strong>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <select id="oMenuPick" class="input" style="width:auto;min-width:200px;"></select>
+                    <input type="hidden" id="oMenuPick" value="" />
+                    <div id="oMenuPickWrap" style="min-width:220px;"></div>
                     <input id="oQtyPick" class="input" type="number" value="1" min="1" style="width:72px;" />
                     <button class="btn btn-sm btn-primary" onclick="addOrderLine()">+ Add Item</button>
                   </div>
@@ -446,31 +509,23 @@
                 <div class="field"><label>Discount (₹)</label><input id="oDisc" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
                 <div class="field"><label>Delivery Charge (₹)</label><input id="oDelFee" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
                 <div class="field"><label>Order Status</label>
-                  <select id="oStatus" class="input">
-                    <option value="PENDING_OWNER_CONFIRMATION">Pending</option>
-                    <option value="CONFIRMED" selected>Confirmed</option>
-                    <option value="PREPARING">Preparing</option>
-                    <option value="READY">Ready</option>
-                    <option value="DELIVERED">Completed</option>
-                    <option value="CANCELLED">Cancelled</option>
-                  </select>
+                  <input type="hidden" id="oStatus" value="CONFIRMED" />
+                  <div id="oStatusSelectWrap"></div>
                 </div>
                 <div class="field"><label>Payment Status</label>
-                  <select id="oPayStatus" class="input"><option value="UNPAID">Unpaid</option><option value="PARTIALLY_PAID">Partial</option><option value="PAID_VERIFIED">Paid</option></select>
+                  <input type="hidden" id="oPayStatus" value="UNPAID" />
+                  <div id="oPayStatusRadio" class="sh-radio-group"></div>
                 </div>
                 <div class="field"><label>Paid Amount (₹)</label><input id="oPaid" class="input" type="number" value="0" /></div>
                 <div class="field"><label>Payment Method</label>
-                  <select id="oMethod" class="input"><option value="UPI">UPI</option><option value="CASH">Cash</option><option value="CARD">Card</option><option value="BANK">Bank</option><option value="OTHER">Other</option></select>
+                  <input type="hidden" id="oMethod" value="UPI" />
+                  <div id="oMethodRadio" class="sh-radio-group"></div>
                 </div>
-                <div class="field"><label>Booking Date &amp; Time</label><input id="oOrderAt" class="input" type="datetime-local" /></div>
-                <div class="field"><label>Requested Delivery Date &amp; Time</label><input id="oDeliveryAt" class="input" type="datetime-local" /></div>
+                <div class="field"><label>Booking Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oOrderAt" class="input" type="datetime-local" /></div></div>
+                <div class="field"><label>Requested Delivery Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oDeliveryAt" class="input" type="datetime-local" /></div></div>
                 <div class="field"><label>Reminder Before Delivery</label>
-                  <select id="oReminder" class="input">
-                    <option value="180" selected>3 hours before</option><option value="60">1 hour before</option>
-                    <option value="120">2 hours before</option><option value="240">4 hours before</option>
-                    <option value="360">6 hours before</option><option value="720">12 hours before</option>
-                    <option value="1440">1 day before</option><option value="0">Off</option>
-                  </select>
+                  <input type="hidden" id="oReminder" value="180" />
+                  <div id="oReminderSelectWrap"></div>
                 </div>
                 <div class="field"><label>Notes</label><input id="oNotes" class="input" placeholder="Spice level, instructions..." /></div>
               </div>
@@ -482,7 +537,14 @@
           </div>
 
           <div class="card">
-            <div class="card-header"><h2 class="card-title">All Orders</h2><span id="ordersCount" class="badge badge-neutral"></span></div>
+            <div class="card-header">
+              <h2 class="card-title">All Orders</h2>
+              <div class="sh-filter-bar">
+                <div class="sh-search-wrap" style="min-width:170px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="orderSearch" class="input" placeholder="Search order or customer..." oninput="renderOrders()" /></div>
+                <div id="orderStatusFilterWrap" style="min-width:155px;"></div>
+                <span id="ordersCount" class="badge badge-neutral"></span>
+              </div>
+            </div>
             <div class="card-body">
               <div class="table-wrap">
                 <table>
@@ -513,7 +575,7 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Customers</h2>
-              <input id="custSearch" class="input" placeholder="Search name or mobile..." style="max-width:250px;" oninput="renderCustomers()" />
+              <div class="sh-search-wrap" style="max-width:250px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="custSearch" class="input" placeholder="Search name or mobile..." oninput="renderCustomers()" /></div>
             </div>
             <div class="card-body">
               <div class="table-wrap">
@@ -543,9 +605,10 @@
                   </datalist>
                 </div>
                 <div class="field"><label>Amount (₹) *</label><input id="eAmt" class="input" type="number" step="0.01" placeholder="1200" /></div>
-                <div class="field"><label>Date *</label><input id="eDate" class="input" type="date" /></div>
+                <div class="field"><label>Date *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="date" /></div></div>
                 <div class="field"><label>Payment Method</label>
-                  <select id="eMethod" class="input"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option><option value="OTHER">Other</option></select>
+                  <input type="hidden" id="eMethod" value="CASH" />
+                  <div id="eMethodRadio" class="sh-radio-group"></div>
                 </div>
                 <div class="field"><label>Notes</label><input id="eNotes" class="input" placeholder="Optional note" /></div>
               </div>
@@ -609,12 +672,75 @@
     applyTheme(localStorage.getItem(THEME_KEY) || 'light');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
+    let MENU_CAT_FILTER = 'ALL';
+    let ORDER_STATUS_FILTER = 'ALL';
 
     const PERIODS = [
       ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST_7', 'Last 7 Days'], ['LAST_30', 'Last 30 Days'],
       ['THIS_WEEK', 'This Week'], ['LAST_WEEK', 'Last Week'], ['THIS_MONTH', 'This Month'],
       ['LAST_MONTH', 'Last Month'], ['THIS_YEAR', 'This Year'], ['ALL', 'All Time'], ['CUSTOM', 'Custom'],
     ];
+    const AVAIL_OPTS = [['1', 'Available'], ['0', 'Unavailable']];
+    const ORDER_STATUS_OPTS = [['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled']];
+    const PAY_STATUS_OPTS = [['UNPAID', 'Unpaid'], ['PARTIAL', 'Partial'], ['PAID', 'Paid']];
+    const PAY_METHOD_OPTS = [['UPI', 'UPI'], ['CASH', 'Cash'], ['CARD', 'Card']];
+    const REMINDER_OPTS = [
+      ['60', '1 hour before'], ['120', '2 hours before'], ['180', '3 hours before (Default)'],
+      ['240', '4 hours before'], ['360', '6 hours before'], ['720', '12 hours before'], ['1440', '1 day before'],
+    ];
+
+    const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+    const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
+
+    function renderShSelect(wrapId, options, currentVal, onChange) {
+      const wrap = document.getElementById(wrapId);
+      if (!wrap) return;
+      const cur = options.find(([v]) => String(v) === String(currentVal)) || options[0] || ['', 'Select...'];
+      wrap.innerHTML = `
+        <div class="sh-select">
+          <button type="button" class="sh-select-trigger"><span>${esc(cur[1])}</span>${CHEVRON_SVG}</button>
+          <div class="sh-select-menu">
+            ${options.map(([v, l]) => `<button type="button" class="sh-select-item ${String(v)===String(cur[0])?'active':''}" data-val="${esc(v)}"><span>${esc(l)}</span>${CHECK_SVG}</button>`).join('')}
+          </div>
+        </div>`;
+      const root = wrap.querySelector('.sh-select');
+      const trig = wrap.querySelector('.sh-select-trigger');
+      trig.addEventListener('click', e => {
+        e.stopPropagation();
+        const wasOpen = root.classList.contains('open');
+        document.querySelectorAll('.sh-select.open').forEach(el => el.classList.remove('open'));
+        if (!wasOpen) root.classList.add('open');
+      });
+      wrap.querySelectorAll('.sh-select-item').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          root.classList.remove('open');
+          onChange(btn.dataset.val);
+        });
+      });
+    }
+
+    function renderShRadio(wrapId, hiddenId, options, currentVal, onChange) {
+      const wrap = document.getElementById(wrapId);
+      const hid = document.getElementById(hiddenId);
+      if (!wrap || !hid) return;
+      hid.value = String(currentVal);
+      wrap.innerHTML = options.map(([v, l]) =>
+        `<button type="button" class="sh-radio ${String(v)===String(currentVal)?'checked':''}" data-val="${esc(v)}"><span class="sh-radio-dot"></span><span>${esc(l)}</span></button>`
+      ).join('');
+      wrap.querySelectorAll('.sh-radio').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.val;
+          hid.value = val;
+          wrap.querySelectorAll('.sh-radio').forEach(b => b.classList.toggle('checked', b.dataset.val === val));
+          if (onChange) onChange(val);
+        });
+      });
+    }
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.sh-select.open').forEach(el => el.classList.remove('open'));
+    });
     const TAB_TITLES = {
       dashboard: 'Dashboard', orders: 'Orders & Advance Bookings', menu: 'Menu Items',
       customers: 'Customers', expenses: 'Expenses', reports: 'Reports & P&L',
@@ -696,9 +822,7 @@
       renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
     }
     function renderDashFilters() {
-      document.getElementById('dashFilters').innerHTML = PERIODS.map(([k, l]) =>
-        `<button class="tab-pill ${DASH_PERIOD === k ? 'active' : ''}" onclick="setPeriod('${k}')">${l}</button>`
-      ).join('');
+      renderShSelect('dashPeriodSelectWrap', PERIODS, DASH_PERIOD, setPeriod);
       document.getElementById('dashCustomRow').classList.toggle('hidden', DASH_PERIOD !== 'CUSTOM');
     }
     function setPeriod(p) { DASH_PERIOD = p; renderDashFilters(); renderDashboard(); }
@@ -782,8 +906,19 @@
 
     // MENU
     function renderMenu() {
-      document.getElementById('menuCount').textContent = `${SNAP.menu.length} items`;
-      document.getElementById('menuTable').innerHTML = SNAP.menu.map(m => {
+      const cats = [...new Set(SNAP.menu.map(m => m.category || 'Other'))];
+      if (MENU_CAT_FILTER !== 'ALL' && !cats.includes(MENU_CAT_FILTER)) MENU_CAT_FILTER = 'ALL';
+      renderShSelect('menuCatFilterWrap', [['ALL', 'All Categories'], ...cats.map(c => [c, c])], MENU_CAT_FILTER, v => {
+        MENU_CAT_FILTER = v; renderMenu();
+      });
+      const q = (document.getElementById('menuSearch').value || '').trim().toLowerCase();
+      const filtered = SNAP.menu.filter(m => {
+        const catOk = MENU_CAT_FILTER === 'ALL' || (m.category || 'Other') === MENU_CAT_FILTER;
+        const qOk = !q || (m.name || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      document.getElementById('menuCount').textContent = `${filtered.length} of ${SNAP.menu.length} items`;
+      document.getElementById('menuTable').innerHTML = filtered.map(m => {
         const cost = m.costPaise != null ? rupees(m.costPaise) : '—';
         const margin = m.costPaise != null ? rupees(m.pricePaise - m.costPaise) : '—';
         return `<tr>
@@ -800,8 +935,13 @@
           </td>
         </tr>`;
       }).join('');
-      document.getElementById('oMenuPick').innerHTML = SNAP.menu.filter(m => m.isAvailable)
-        .map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.unit||'plate')}) — ${rupees(m.pricePaise)}</option>`).join('');
+      const availOpts = SNAP.menu.filter(m => m.isAvailable)
+        .map(m => [String(m.id), `${m.name} (${m.unit||'plate'}) — ${rupees(m.pricePaise)}`]);
+      const pickEl = document.getElementById('oMenuPick');
+      const curPick = availOpts.some(([id]) => id === pickEl.value) ? pickEl.value : (availOpts[0]?.[0] || '');
+      const opts = availOpts.length ? availOpts : [['', 'No available items']];
+      const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick); };
+      setPick(curPick);
     }
     function editMenu(id) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
@@ -809,7 +949,8 @@
       document.getElementById('mCat').value = m.category || 'Chicken'; document.getElementById('mUnit').value = m.unit || 'plate';
       document.getElementById('mPrice').value = (m.pricePaise/100).toFixed(2);
       document.getElementById('mCost').value = m.costPaise != null ? (m.costPaise/100).toFixed(2) : '';
-      document.getElementById('mDesc').value = m.description || ''; document.getElementById('mAvail').value = m.isAvailable ? '1' : '0';
+      document.getElementById('mDesc').value = m.description || '';
+      renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, m.isAvailable ? '1' : '0');
       document.getElementById('menuFormTitle').textContent = `Edit Menu Item #${m.id}`;
       document.getElementById('menuCancelBtn').classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -817,7 +958,8 @@
     function resetMenuForm() {
       ['mId','mName','mPrice','mCost','mDesc'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('mCat').value = 'Chicken'; document.getElementById('mUnit').value = 'plate';
-      document.getElementById('mAvail').value = '1'; document.getElementById('menuFormTitle').textContent = 'Add Menu Item';
+      renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, '1');
+      document.getElementById('menuFormTitle').textContent = 'Add Menu Item';
       document.getElementById('menuCancelBtn').classList.add('hidden');
     }
     async function saveMenuItem() {
@@ -874,12 +1016,20 @@
       if (!ms) return ''; const d = new Date(Number(ms)); const p = n => String(n).padStart(2,'0');
       return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
     }
+    function setOrderSelects(statusVal, payStatusVal, methodVal, remVal) {
+      document.getElementById('oStatus').value = statusVal;
+      renderShSelect('oStatusSelectWrap', ORDER_STATUS_OPTS, statusVal, v => setOrderSelects(v, document.getElementById('oPayStatus').value, document.getElementById('oMethod').value, document.getElementById('oReminder').value));
+      renderShRadio('oPayStatusRadio', 'oPayStatus', PAY_STATUS_OPTS, payStatusVal);
+      renderShRadio('oMethodRadio', 'oMethod', PAY_METHOD_OPTS, methodVal);
+      document.getElementById('oReminder').value = remVal;
+      renderShSelect('oReminderSelectWrap', REMINDER_OPTS, remVal, v => setOrderSelects(document.getElementById('oStatus').value, document.getElementById('oPayStatus').value, document.getElementById('oMethod').value, v));
+    }
     function resetOrderForm() {
       ['oId','oName','oPhone','oArea','oAddr','oNotes'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('oDisc').value = '0'; document.getElementById('oDelFee').value = '0'; document.getElementById('oPaid').value = '0';
-      document.getElementById('oStatus').value = 'CONFIRMED'; document.getElementById('oPayStatus').value = 'UNPAID';
+      setOrderSelects('CONFIRMED', 'UNPAID', 'UPI', '180');
       document.getElementById('oOrderAt').value = toLocalInput(Date.now()); document.getElementById('oDeliveryAt').value = '';
-      document.getElementById('oReminder').value = '180'; ORDER_LINES = []; renderOrderLines();
+      ORDER_LINES = []; renderOrderLines();
       document.getElementById('orderFormTitle').textContent = 'Create Order / Advance Booking';
       document.getElementById('orderCancelBtn').classList.add('hidden');
     }
@@ -889,11 +1039,10 @@
       document.getElementById('oPhone').value = o.customerPhone || ''; document.getElementById('oArea').value = o.area || '';
       document.getElementById('oAddr').value = o.deliveryAddress || ''; document.getElementById('oDisc').value = ((o.discountPaise||0)/100).toFixed(2);
       document.getElementById('oDelFee').value = ((o.deliveryFeePaise||0)/100).toFixed(2);
-      document.getElementById('oStatus').value = o.status || 'CONFIRMED'; document.getElementById('oPayStatus').value = o.paymentStatus || 'UNPAID';
-      document.getElementById('oPaid').value = ((o.paidAmountPaise||0)/100).toFixed(2); document.getElementById('oMethod').value = o.paymentMethod || 'UPI';
+      document.getElementById('oPaid').value = ((o.paidAmountPaise||0)/100).toFixed(2);
+      setOrderSelects(o.status || 'CONFIRMED', o.paymentStatus || 'UNPAID', o.paymentMethod || 'UPI', String(o.reminderMinutesBefore ?? 180));
       document.getElementById('oOrderAt').value = toLocalInput(o.orderAt || o.createdAt);
       document.getElementById('oDeliveryAt').value = toLocalInput(o.requestedDeliveryAt);
-      document.getElementById('oReminder').value = String(o.reminderMinutesBefore ?? 180);
       document.getElementById('oNotes').value = o.notes || '';
       ORDER_LINES = parseItems(o.itemsJson); renderOrderLines();
       document.getElementById('orderFormTitle').textContent = `Edit Order ${o.orderNumber}`;
@@ -926,8 +1075,17 @@
       toast('Order deleted'); await loadSnapshot();
     }
     function renderOrders() {
-      document.getElementById('ordersCount').textContent = `${SNAP.orders.length} orders`;
-      document.getElementById('ordersTable').innerHTML = SNAP.orders.map(o => {
+      renderShSelect('orderStatusFilterWrap', [['ALL', 'All Statuses'], ...ORDER_STATUS_OPTS], ORDER_STATUS_FILTER, v => {
+        ORDER_STATUS_FILTER = v; renderOrders();
+      });
+      const q = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
+      const list = SNAP.orders.filter(o => {
+        const stOk = ORDER_STATUS_FILTER === 'ALL' || o.status === ORDER_STATUS_FILTER;
+        const qOk = !q || (o.orderNumber || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerPhone || '').includes(q);
+        return stOk && qOk;
+      });
+      document.getElementById('ordersCount').textContent = `${list.length} of ${SNAP.orders.length} orders`;
+      document.getElementById('ordersTable').innerHTML = list.map(o => {
         const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name}`).join(', ');
         const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
@@ -990,7 +1148,8 @@
     function resetExpForm() {
       ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('eCat').value = 'Chicken Purchase'; document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
-      document.getElementById('eMethod').value = 'CASH'; document.getElementById('expFormTitle').textContent = 'Add Expense';
+      renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, 'CASH');
+      document.getElementById('expFormTitle').textContent = 'Add Expense';
       document.getElementById('expCancelBtn').classList.add('hidden');
     }
     function editExpense(id) {
@@ -998,7 +1157,8 @@
       document.getElementById('eId').value = e.id; document.getElementById('eDesc').value = e.description;
       document.getElementById('eCat').value = e.category; document.getElementById('eAmt').value = (e.amountPaise/100).toFixed(2);
       document.getElementById('eDate').value = new Date(Number(e.spentAt)).toISOString().slice(0,10);
-      document.getElementById('eMethod').value = e.paymentMethod || 'CASH'; document.getElementById('eNotes').value = e.notes || '';
+      renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, e.paymentMethod || 'CASH');
+      document.getElementById('eNotes').value = e.notes || '';
       document.getElementById('expFormTitle').textContent = `Edit Expense #${e.id}`;
       document.getElementById('expCancelBtn').classList.remove('hidden');
     }
@@ -1067,7 +1227,7 @@
       a.download = `sapnas-kitchen-report-${new Date().toISOString().slice(0,10)}.csv`; a.click();
     }
 
-    resetOrderForm(); resetExpForm();
+    resetMenuForm(); resetOrderForm(); resetExpForm(); renderDashFilters();
     if (token()) { loadSnapshot(false).then(showApp).catch(logout); }
   </script>
 </body>
