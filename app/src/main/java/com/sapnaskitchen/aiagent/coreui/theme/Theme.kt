@@ -204,16 +204,17 @@ object SkBrand {
     val status: StatusColors @Composable @ReadOnlyComposable get() = LocalStatusColors.current
 }
 
-// ---------------------------------------------------------------- Typography (Space Grotesk, bundled offline, OFL)
+// ---------------------------------------------------------------- Typography (DM Sans, bundled offline, OFL)
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun spaceGrotesk(weight: Int) = Font(
-    R.font.space_grotesk, FontWeight(weight),
+private fun dmSans(weight: Int) = Font(
+    R.font.dm_sans, FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
 /** The only font family used in the app. Weights: 400 Regular, 500 Medium, 600 SemiBold, 700 Bold. */
-val SpaceGrotesk = FontFamily(spaceGrotesk(400), spaceGrotesk(500), spaceGrotesk(600), spaceGrotesk(700))
+val DmSans = FontFamily(dmSans(400), dmSans(500), dmSans(600), dmSans(700))
+val SpaceGrotesk = DmSans
 
 /** Centralised typography tokens. Every Material slot below is built from these. */
 object SkType {
