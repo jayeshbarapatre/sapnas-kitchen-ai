@@ -66,7 +66,12 @@ enum class BizPaymentMethod(val label: String) {
  * so in the default profit mode they are tracked for cash flow but not subtracted a second time.
  */
 enum class ExpenseCategory(val label: String, val ingredient: Boolean) {
-    RAW_CHICKEN("Raw chicken purchase", true),
+    RAW_CHICKEN("Chicken", true),
+    MUTTON("Mutton", true),
+    MATERIAL("Material", true),
+    BAG("Bag", true),
+    PLASTIC_CONTAINER("Plastic Container", true),
+    PETROL("Petrol Expense", false),
     PACKAGING("Packaging", true),
     MASALA("Masala", true),
     OIL("Oil", true),
@@ -77,7 +82,9 @@ enum class ExpenseCategory(val label: String, val ingredient: Boolean) {
     MISCELLANEOUS("Miscellaneous", false);
 
     companion object {
-        fun fromStored(v: String): ExpenseCategory = entries.firstOrNull { it.name == v } ?: MISCELLANEOUS
+        fun fromStored(v: String): ExpenseCategory =
+            entries.firstOrNull { it.name.equals(v.trim(), ignoreCase = true) || it.label.equals(v.trim(), ignoreCase = true) }
+                ?: MISCELLANEOUS
     }
 }
 

@@ -607,12 +607,8 @@
               <div class="form-grid">
                 <div class="field"><label>Expense Name *</label><input id="eDesc" class="input" placeholder="e.g. Chicken 10 kg" /></div>
                 <div class="field"><label>Category *</label>
-                  <input id="eCat" class="input" list="expCatList" value="Chicken Purchase" />
-                  <datalist id="expCatList">
-                    <option value="Chicken Purchase"><option value="Mutton Purchase"><option value="Vegetables">
-                    <option value="Masala & Ingredients"><option value="Packaging"><option value="Delivery Charges">
-                    <option value="Gas"><option value="Electricity"><option value="Other Expenses">
-                  </datalist>
+                  <input type="hidden" id="eCat" value="Chicken" />
+                  <div id="eCatSelectWrap"></div>
                 </div>
                 <div class="field"><label>Amount (₹) *</label><input id="eAmt" class="input" type="number" step="0.01" placeholder="1200" /></div>
                 <div class="field"><label>Date *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="date" /></div></div>
@@ -691,7 +687,17 @@
       ['LAST_MONTH', 'Last Month'], ['THIS_YEAR', 'This Year'], ['ALL', 'All Time'], ['CUSTOM', 'Custom'],
     ];
     const AVAIL_OPTS = [['1', 'Available'], ['0', 'Unavailable']];
-    const ORDER_STATUS_OPTS = [['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled']];
+    const ORDER_STATUS_OPTS = [
+      ['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['PREPARING', 'Preparing'],
+      ['READY', 'Ready'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled'],
+    ];
+    const EXP_CAT_OPTS = [
+      ['Chicken', 'Chicken'], ['Mutton', 'Mutton'], ['Material', 'Material'],
+      ['Bag', 'Bag'], ['Plastic Container', 'Plastic Container'], ['Petrol Expense', 'Petrol Expense'],
+      ['Vegetables', 'Vegetables'], ['Masala & Ingredients', 'Masala & Ingredients'], ['Packaging', 'Packaging'],
+      ['Delivery Charges', 'Delivery Charges'], ['Gas', 'Gas'], ['Electricity', 'Electricity'],
+      ['Other Expenses', 'Other Expenses'],
+    ];
     const PAY_STATUS_OPTS = [['UNPAID', 'Unpaid'], ['PARTIAL', 'Partial'], ['PAID', 'Paid']];
     const PAY_METHOD_OPTS = [['UPI', 'UPI'], ['CASH', 'Cash'], ['CARD', 'Card']];
     const REMINDER_OPTS = [
@@ -1155,9 +1161,14 @@
     }
 
     // EXPENSES
+    function setExpCat(val) {
+      const opts = EXP_CAT_OPTS.some(([v]) => v === val) ? EXP_CAT_OPTS : [[val, val], ...EXP_CAT_OPTS];
+      document.getElementById('eCat').value = val;
+      renderShSelect('eCatSelectWrap', opts, val, setExpCat);
+    }
     function resetExpForm() {
       ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
-      document.getElementById('eCat').value = 'Chicken Purchase'; document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
+      setExpCat('Chicken'); document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, 'CASH');
       document.getElementById('expFormTitle').textContent = 'Add Expense';
       document.getElementById('expCancelBtn').classList.add('hidden');
@@ -1165,7 +1176,7 @@
     function editExpense(id) {
       const e = SNAP.expenses.find(x => Number(x.id) === Number(id)); if (!e) return;
       document.getElementById('eId').value = e.id; document.getElementById('eDesc').value = e.description;
-      document.getElementById('eCat').value = e.category; document.getElementById('eAmt').value = (e.amountPaise/100).toFixed(2);
+      setExpCat(e.category || 'Chicken'); document.getElementById('eAmt').value = (e.amountPaise/100).toFixed(2);
       document.getElementById('eDate').value = new Date(Number(e.spentAt)).toISOString().slice(0,10);
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, e.paymentMethod || 'CASH');
       document.getElementById('eNotes').value = e.notes || '';
