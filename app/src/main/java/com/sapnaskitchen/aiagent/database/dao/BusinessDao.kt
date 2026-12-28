@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.Flow
 interface BusinessDao {
     // ---------------------------------------------------------------- Orders (flat, for analytics and lists)
     @Query("SELECT * FROM orders ORDER BY orderAt DESC, id DESC")
+    suspend fun ordersOnce(): List<OrderEntity>
+
+    @Query("SELECT * FROM orders ORDER BY orderAt DESC, id DESC")
     fun observeOrders(): Flow<List<OrderEntity>>
 
     @Query("SELECT * FROM order_items")
@@ -165,6 +168,9 @@ interface BusinessDao {
     suspend fun renameCustomerOnOrders(customerId: Long, name: String, phone: String)
 
     // ---------------------------------------------------------------- Expenses
+    @Query("SELECT * FROM expenses ORDER BY spentAt DESC, id DESC")
+    suspend fun expensesOnce(): List<ExpenseEntity>
+
     @Query("SELECT * FROM expenses ORDER BY spentAt DESC, id DESC")
     fun observeExpenses(): Flow<List<ExpenseEntity>>
 

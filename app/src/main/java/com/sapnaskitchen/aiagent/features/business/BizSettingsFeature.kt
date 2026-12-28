@@ -55,10 +55,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 import com.sapnaskitchen.aiagent.data.business.AppLock
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.LockConfig
 import com.sapnaskitchen.aiagent.data.business.PinHasher
+import com.sapnaskitchen.aiagent.data.business.SettingKeys
 import com.sapnaskitchen.aiagent.domain.business.BizSettings
 import com.sapnaskitchen.aiagent.domain.business.ProfitMode
 import com.sapnaskitchen.aiagent.domain.business.SaleRecognition
@@ -74,13 +76,50 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
-class BizSettingsViewModel @Inject constructor(private val repo: BusinessRepository, private val lock: AppLock) : ViewModel() {
+class BizSettingsViewModel @Inject constructor(
+    private val repo: BusinessRepository,
+    private val lock: AppLock,
+    private val adminSync: AdminSyncManager,
+) : ViewModel() {
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lockConfig = MutableStateFlow(LockConfig())
+    val syncUrl = MutableStateFlow(AdminSyncManager.DEFAULT_BACKEND_URL)
+    val syncToken = MutableStateFlow("")
+    val autoSync = MutableStateFlow(true)
+    val lastSyncAt = MutableStateFlow<Long?>(null)
+    val syncing = MutableStateFlow(false)
     private val msg = Channel<String>(Channel.BUFFERED)
     val messages = msg.receiveAsFlow()
 
-    init { refreshLock() }
+    init {
+        refreshLock()
+        viewModelScope.launch {
+            syncUrl.value = repo.getSetting(SettingKeys.ADMIN_BACKEND_URL)?.ifBlank { AdminSyncManager.DEFAULT_BACKEND_URL } ?: AdminSyncManager.DEFAULT_BACKEND_URL
+            syncToken.value = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty()
+            autoSync.value = repo.getSetting(SettingKeys.ADMIN_AUTO_SYNC) != "false"
+            lastSyncAt.value = repo.getSetting(SettingKeys.ADMIN_LAST_SYNC_AT)?.toLongOrNull()
+        }
+    }
+
+    fun saveAdminSync(url: String, token: String, auto: Boolean) = viewModelScope.launch {
+        val cleanUrl = url.trim().ifBlank { AdminSyncManager.DEFAULT_BACKEND_URL }.trimEnd('/')
+        val cleanToken = token.trim()
+        repo.putSetting(SettingKeys.ADMIN_BACKEND_URL, cleanUrl)
+        repo.putSetting(SettingKeys.ADMIN_API_TOKEN, cleanToken)
+        repo.putSetting(SettingKeys.ADMIN_AUTO_SYNC, auto.toString())
+        syncUrl.value = cleanUrl
+        syncToken.value = cleanToken
+        autoSync.value = auto
+        if (cleanToken.isNotBlank()) syncNow() else msg.send("Admin sync settings saved")
+    }
+
+    fun syncNow() = viewModelScope.launch {
+        syncing.value = true
+        val res = adminSync.syncNow()
+        syncing.value = false
+        lastSyncAt.value = repo.getSetting(SettingKeys.ADMIN_LAST_SYNC_AT)?.toLongOrNull()
+        res.onSuccess { msg.send(it) }.onFailure { msg.send("Sync failed: ${it.message}") }
+    }
 
     private fun refreshLock() = viewModelScope.launch { lockConfig.value = lock.config() }
 
@@ -131,13 +170,46 @@ fun showBiometricPrompt(context: Context, onSuccess: () -> Unit, onFail: (String
 fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val lockCfg by vm.lockConfig.collectAsStateWithLifecycle()
+    val syncUrl by vm.syncUrl.collectAsStateWithLifecycle()
+    val syncToken by vm.syncToken.collectAsStateWithLifecycle()
+    val autoSync by vm.autoSync.collectAsStateWithLifecycle()
+    val lastSyncAt by vm.lastSyncAt.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var pinDialog by remember { mutableStateOf(false) }
     BizScaffold(title = "Business settings", onBack = onBack, messages = vm.messages) { pad ->
         val s = settings ?: BizSettings()
         var target by rememberText(s.monthlyTarget, s.monthlyTarget.toString())
+        var urlInput by rememberText(syncUrl, syncUrl)
+        var tokenInput by rememberText(syncToken, syncToken)
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(Biz.pad, 4.dp, Biz.pad, 32.dp),
             verticalArrangement = Arrangement.spacedBy(Biz.gap)) {
+            item {
+                Panel(title = "Admin Web Dashboard Sync") {
+                    Text(
+                        "Open ${urlInput.trimEnd('/')}/admin in any browser to add Menu Items, Orders, Customers & Expenses. " +
+                            "They automatically sync to this app.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Field(urlInput, { urlInput = it }, "Dashboard Server URL")
+                    Spacer(Modifier.height(4.dp))
+                    Field(tokenInput, { tokenInput = it }, "Admin API Token (BACKEND_API_TOKEN)")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Auto-sync every 60s", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(lastSyncAt?.let { "Last synced: ${fmtWhen(it)}" } ?: "Not synced yet",
+                                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(autoSync, { on -> vm.saveAdminSync(urlInput, tokenInput, on) })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton("Save & Sync", { vm.saveAdminSync(urlInput, tokenInput, autoSync) }, Modifier.weight(1f), enabled = !syncing)
+                        ActionButton(if (syncing) "Syncing…" else "Sync Now", vm::syncNow, Modifier.weight(1f), primary = false, enabled = !syncing)
+                    }
+                }
+            }
             item {
                 Panel(title = "Monthly order target") {
                     Row(verticalAlignment = Alignment.CenterVertically) {

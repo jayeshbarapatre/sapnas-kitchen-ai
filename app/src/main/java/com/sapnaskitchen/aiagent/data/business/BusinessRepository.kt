@@ -267,6 +267,10 @@ object SettingKeys {
     const val LOCK_PIN_SALT = "lock.pinSalt"
     const val LOCK_BIOMETRIC = "lock.biometric"
     const val CUSTOM_EXPENSE_CATEGORIES = "biz.customExpenseCategories"
+    const val ADMIN_BACKEND_URL = "admin.backendUrl"
+    const val ADMIN_API_TOKEN = "admin.apiToken"
+    const val ADMIN_AUTO_SYNC = "admin.autoSync"
+    const val ADMIN_LAST_SYNC_AT = "admin.lastSyncAt"
 }
 
 @Singleton

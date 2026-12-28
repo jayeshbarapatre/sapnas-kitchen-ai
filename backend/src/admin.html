@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sapna's Kitchen — Admin Dashboard</title>
+  <style>
+    :root {
+      --bg: #faf6f2;
+      --card: #ffffff;
+      --border: #eadfd5;
+      --text: #1f1712;
+      --muted: #6e5f55;
+      --primary: #b91c1c;
+      --primary-soft: #fde8e8;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.4;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; }
+    .brand small { display: block; color: var(--muted); font-size: 11px; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    main { max-width: 1160px; margin: 16px auto; padding: 0 14px 48px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; margin-bottom: 14px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .card-head h2 { margin: 0; font-size: 15px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .kpi { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #fffdfb; }
+    .kpi label { display: block; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .val { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .green { color: var(--green); } .red { color: var(--primary); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      border: 1px solid var(--border); background: #fff; padding: 5px 10px; border-radius: 999px;
+      font-size: 12px; cursor: pointer; font-weight: 600; color: var(--text);
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; font-family: inherit; background: #fff; color: var(--text);
+    }
+    button.btn {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.btn.danger { color: var(--primary); border-color: #f3c6c6; background: var(--primary-soft); }
+    button.btn.sm { padding: 4px 9px; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .pill.ok { background: var(--green-soft); color: var(--green); }
+    .pill.warn { background: var(--amber-soft); color: var(--amber); }
+    .pill.bad { background: var(--primary-soft); color: var(--primary); }
+    .pill.neutral { background: #f3ede7; color: var(--muted); }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding-top: 12px; overflow-x: auto; }
+    .bar-col { min-width: 34px; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar-pair { display: flex; align-items: flex-end; gap: 3px; width: 100%; justify-content: center; height: 100px; }
+    .bar { width: 11px; border-radius: 4px 4px 0 0; min-height: 2px; }
+    .bar.rev { background: var(--primary); }
+    .bar.exp { background: var(--green); }
+    .bar-lbl { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #1f1712; color: #fff;
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; z-index: 50; display: none;
+    }
+    .login-box { max-width: 400px; margin: 72px auto; }
+    .row-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 12px; }
+    @media (max-width: 640px) {
+      th:nth-child(4), td:nth-child(4) { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="topbar" class="hidden">
+    <div class="brand">
+      <div class="brand-badge">SK</div>
+      <div>
+        <h1>Sapna's Kitchen Admin</h1>
+        <small>Changes sync automatically to the Android app</small>
+      </div>
+    </div>
+    <nav id="navTabs">
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="menu">Menu Items</button>
+      <button class="tab-btn" data-tab="orders">Orders</button>
+      <button class="tab-btn" data-tab="customers">Customers</button>
+      <button class="tab-btn" data-tab="expenses">Expenses</button>
+      <button class="tab-btn" data-tab="reports">Reports</button>
+    </nav>
+    <div class="row-actions">
+      <button class="btn sm" onclick="loadSnapshot(true)">Refresh</button>
+      <button class="btn sm danger" onclick="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="loginView" class="card login-box">
+      <div class="card-head"><h2>Admin Sign In</h2></div>
+      <p class="muted">Enter your <code>BACKEND_API_TOKEN</code> to manage menu, orders, customers, expenses, and reports.</p>
+      <label class="field">Admin Token
+        <input id="tokenInput" type="password" placeholder="Paste BACKEND_API_TOKEN" />
+      </label>
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <button class="btn primary" style="flex:1" onclick="login()">Connect Dashboard</button>
+      </div>
+      <p id="loginErr" class="red muted" style="margin-top:8px;"></p>
+    </section>
+
+    <div id="appViews" class="hidden">
+      <!-- 1. DASHBOARD -->
+      <section id="tab-dashboard">
+        <div class="card">
+          <div class="card-head">
+            <h2>Business Overview</h2>
+            <span id="dashRangeLabel" class="muted"></span>
+          </div>
+          <div class="chips" id="dashFilters"></div>
+          <div id="dashCustomRow" class="form-grid hidden" style="margin-bottom:10px;">
+            <label class="field">From Date <input type="date" id="dashFrom" onchange="renderDashboard()" /></label>
+            <label class="field">To Date <input type="date" id="dashTo" onchange="renderDashboard()" /></label>
+          </div>
+          <div class="kpi-grid" id="dashKpis"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Revenue vs Expenses</h2>
+            <span class="muted"><span style="color:var(--primary)">● Revenue</span> &nbsp; <span style="color:var(--green)">● Expenses</span></span>
+          </div>
+          <div id="dashChart" class="bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Upcoming Advance Orders</h2>
+            <button class="btn sm primary" onclick="switchTab('orders')">+ Add Advance Order</button>
+          </div>
+          <div id="dashUpcoming"></div>
+        </div>
+      </section>
+
+      <!-- 2. MENU ITEMS -->
+      <section id="tab-menu" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="menuFormTitle">Add Menu Item</h2>
+            <button class="btn sm hidden" id="menuCancelBtn" onclick="resetMenuForm()">Cancel Edit</button>
+          </div>
+          <input type="hidden" id="mId" />
+          <div class="form-grid">
+            <label class="field">Item Name * <input id="mName" placeholder="e.g. Chicken Curry" /></label>
+            <label class="field">Category <input id="mCat" value="Chicken" placeholder="Chicken, Starters..." /></label>
+            <label class="field">Unit <input id="mUnit" value="plate" placeholder="plate, 1 kg, 500 gm" /></label>
+            <label class="field">Selling Price (₹) * <input id="mPrice" type="number" step="0.01" placeholder="420" /></label>
+            <label class="field">Cost Price (₹) <input id="mCost" type="number" step="0.01" placeholder="220" /></label>
+            <label class="field">Description <input id="mDesc" placeholder="Optional details" /></label>
+            <label class="field">Available
+              <select id="mAvail"><option value="1">Available</option><option value="0">Unavailable</option></select>
+            </label>
+          </div>
+          <div style="margin-top:10px;">
+            <button class="btn primary" onclick="saveMenuItem()">Save Menu Item</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Menu Catalogue</h2><span id="menuCount" class="muted"></span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>ID</th><th>Item</th><th>Category / Unit</th><th>Price</th><th>Cost / Margin</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="menuTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ORDERS -->
+      <section id="tab-orders" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="orderFormTitle">Create Order / Advance Booking</h2>
+            <button class="btn sm hidden" id="orderCancelBtn" onclick="resetOrderForm()">Cancel Edit</button>
+          </div>
+          <input type="hidden" id="oId" />
+          <div class="form-grid">
+            <label class="field">Customer Name * <input id="oName" placeholder="e.g. Ravi" /></label>
+            <label class="field">Mobile * <input id="oPhone" placeholder="9876543210" /></label>
+            <label class="field">Area <input id="oArea" placeholder="Maninagar" /></label>
+            <label class="field">Address <input id="oAddr" placeholder="Delivery address" /></label>
+          </div>
+
+          <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+            <div class="card-head" style="margin-bottom:6px;">
+              <strong>Order Items</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <select id="oMenuPick" style="width:auto;min-width:180px;"></select>
+                <input id="oQtyPick" type="number" value="1" min="1" style="width:70px;" />
+                <button class="btn sm primary" onclick="addOrderLine()">+ Add Item</button>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Unit Price (₹)</th><th>Line Total</th><th></th></tr></thead>
+              <tbody id="orderLinesBody"></tbody>
+            </table>
+          </div>
+
+          <div class="form-grid" style="margin-top:10px;">
+            <label class="field">Discount (₹) <input id="oDisc" type="number" value="0" onchange="renderOrderLines()" /></label>
+            <label class="field">Delivery Charge (₹) <input id="oDelFee" type="number" value="0" onchange="renderOrderLines()" /></label>
+            <label class="field">Order Status
+              <select id="oStatus">
+                <option value="PENDING_OWNER_CONFIRMATION">Pending</option>
+                <option value="CONFIRMED" selected>Confirmed</option>
+                <option value="PREPARING">Preparing</option>
+                <option value="READY">Ready</option>
+                <option value="DELIVERED">Completed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </label>
+            <label class="field">Payment Status
+              <select id="oPayStatus">
+                <option value="UNPAID">Unpaid</option>
+                <option value="PARTIALLY_PAID">Partial</option>
+                <option value="PAID_VERIFIED">Paid</option>
+              </select>
+            </label>
+            <label class="field">Paid Amount (₹) <input id="oPaid" type="number" value="0" /></label>
+            <label class="field">Payment Method
+              <select id="oMethod"><option value="UPI">UPI</option><option value="CASH">Cash</option><option value="CARD">Card</option><option value="BANK">Bank</option><option value="OTHER">Other</option></select>
+            </label>
+            <label class="field">Booking Date &amp; Time <input id="oOrderAt" type="datetime-local" /></label>
+            <label class="field">Requested Delivery Date &amp; Time <input id="oDeliveryAt" type="datetime-local" /></label>
+            <label class="field">Reminder Before Delivery
+              <select id="oReminder">
+                <option value="180" selected>3 hours before</option>
+                <option value="60">1 hour before</option>
+                <option value="120">2 hours before</option>
+                <option value="240">4 hours before</option>
+                <option value="360">6 hours before</option>
+                <option value="720">12 hours before</option>
+                <option value="1440">1 day before</option>
+                <option value="0">Off</option>
+              </select>
+            </label>
+            <label class="field">Notes <input id="oNotes" placeholder="Spice level, instructions..." /></label>
+          </div>
+          <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <strong id="orderTotalLabel" style="font-size:16px;">Total: ₹0</strong>
+            <button class="btn primary" onclick="saveOrder()">Save Order</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>All Orders</h2><span id="ordersCount" class="muted"></span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Order #</th><th>Customer</th><th>Items</th><th>Booking / Delivery</th><th>Total / Paid</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="ordersTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. CUSTOMERS -->
+      <section id="tab-customers" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="custFormTitle">Add Customer</h2>
+            <button class="btn sm hidden" id="custCancelBtn" onclick="resetCustForm()">Cancel Edit</button>
+          </div>
+          <input type="hidden" id="cId" />
+          <div class="form-grid">
+            <label class="field">Name * <input id="cName" placeholder="Customer name" /></label>
+            <label class="field">Mobile * <input id="cPhone" placeholder="9876543210" /></label>
+            <label class="field">Area <input id="cArea" placeholder="Maninagar" /></label>
+            <label class="field">Address <input id="cAddr" placeholder="Full address" /></label>
+            <label class="field">Notes <input id="cNotes" placeholder="Preferences" /></label>
+          </div>
+          <div style="margin-top:10px;"><button class="btn primary" onclick="saveCustomer()">Save Customer</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Customers</h2>
+            <input id="custSearch" placeholder="Search name or mobile..." style="max-width:240px;" oninput="renderCustomers()" />
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>ID</th><th>Name</th><th>Mobile</th><th>Area / Address</th><th>Orders / Spend</th><th>Actions</th></tr></thead>
+              <tbody id="custTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. EXPENSES -->
+      <section id="tab-expenses" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="expFormTitle">Add Expense</h2>
+            <button class="btn sm hidden" id="expCancelBtn" onclick="resetExpForm()">Cancel Edit</button>
+          </div>
+          <input type="hidden" id="eId" />
+          <div class="form-grid">
+            <label class="field">Expense Name * <input id="eDesc" placeholder="e.g. Chicken 10 kg" /></label>
+            <label class="field">Category * <input id="eCat" list="expCatList" value="Chicken Purchase" />
+              <datalist id="expCatList">
+                <option value="Chicken Purchase"><option value="Mutton Purchase"><option value="Vegetables">
+                <option value="Masala & Ingredients"><option value="Packaging"><option value="Delivery Charges">
+                <option value="Gas"><option value="Electricity"><option value="Other Expenses">
+              </datalist>
+            </label>
+            <label class="field">Amount (₹) * <input id="eAmt" type="number" step="0.01" placeholder="1200" /></label>
+            <label class="field">Date * <input id="eDate" type="date" /></label>
+            <label class="field">Payment Method
+              <select id="eMethod"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option><option value="OTHER">Other</option></select>
+            </label>
+            <label class="field">Notes <input id="eNotes" placeholder="Optional note" /></label>
+          </div>
+          <div style="margin-top:10px;"><button class="btn primary" onclick="saveExpense()">Save Expense</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Expenses</h2><span id="expTotal" class="muted"></span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>ID</th><th>Date</th><th>Expense</th><th>Category</th><th>Method</th><th>Amount</th><th>Actions</th></tr></thead>
+              <tbody id="expTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. REPORTS -->
+      <section id="tab-reports" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2>Financial &amp; Business Reports</h2>
+            <button class="btn sm primary" onclick="exportCsvReport()">Export CSV</button>
+          </div>
+          <div id="repSummary" class="kpi-grid"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Best-Selling Items</h2></div>
+          <table><thead><tr><th>Item</th><th>Qty Sold</th><th>Revenue</th></tr></thead><tbody id="repItems"></tbody></table>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Top Customers</h2></div>
+          <table><thead><tr><th>Customer</th><th>Mobile</th><th>Orders</th><th>Total Spend</th></tr></thead><tbody id="repCusts"></tbody></table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const TOKEN_KEY = 'sk_admin_token';
+    let SNAP = { menu: [], customers: [], orders: [], expenses: [] };
+    let ORDER_LINES = [];
+    let DASH_PERIOD = 'THIS_MONTH';
+
+    const PERIODS = [
+      ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST_7', 'Last 7 Days'], ['LAST_30', 'Last 30 Days'],
+      ['THIS_WEEK', 'This Week'], ['LAST_WEEK', 'Last Week'], ['THIS_MONTH', 'This Month'],
+      ['LAST_MONTH', 'Last Month'], ['THIS_YEAR', 'This Year'], ['ALL', 'All Time'], ['CUSTOM', 'Custom'],
+    ];
+
+    function rupees(paise) {
+      const n = Number(paise || 0) / 100;
+      return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2800);
+    }
+    function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token(), ...(opts.headers || {}) },
+      });
+      if (res.status === 401) { logout(); throw new Error('Invalid token'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function login() {
+      const val = document.getElementById('tokenInput').value.trim();
+      if (!val) return;
+      localStorage.setItem(TOKEN_KEY, val);
+      try {
+        await loadSnapshot(false);
+        document.getElementById('loginErr').textContent = '';
+        showApp();
+      } catch (e) {
+        document.getElementById('loginErr').textContent = e.message;
+      }
+    }
+    function logout() {
+      localStorage.removeItem(TOKEN_KEY);
+      document.getElementById('topbar').classList.add('hidden');
+      document.getElementById('appViews').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+    function showApp() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('topbar').classList.remove('hidden');
+      document.getElementById('appViews').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('#navTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      ['dashboard', 'menu', 'orders', 'customers', 'expenses', 'reports'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+    }
+    document.querySelectorAll('#navTabs .tab-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    async function loadSnapshot(notify = false) {
+      SNAP = await api('/api/business/snapshot');
+      renderAll();
+      if (notify) toast('Synced with server');
+    }
+
+    function getRange() {
+      const now = new Date();
+      const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const endOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+      const t0 = startOfDay(now);
+      if (DASH_PERIOD === 'TODAY') return [t0, endOfDay(now)];
+      if (DASH_PERIOD === 'YESTERDAY') { const y = new Date(now); y.setDate(y.getDate() - 1); return [startOfDay(y), endOfDay(y)]; }
+      if (DASH_PERIOD === 'LAST_7') { const d = new Date(now); d.setDate(d.getDate() - 6); return [startOfDay(d), endOfDay(now)]; }
+      if (DASH_PERIOD === 'LAST_30') { const d = new Date(now); d.setDate(d.getDate() - 29); return [startOfDay(d), endOfDay(now)]; }
+      if (DASH_PERIOD === 'THIS_WEEK') {
+        const d = new Date(now); const diff = (d.getDay() + 6) % 7; d.setDate(d.getDate() - diff);
+        return [startOfDay(d), endOfDay(now)];
+      }
+      if (DASH_PERIOD === 'LAST_WEEK') {
+        const d = new Date(now); const diff = (d.getDay() + 6) % 7; d.setDate(d.getDate() - diff - 7);
+        const e = new Date(d); e.setDate(d.getDate() + 6);
+        return [startOfDay(d), endOfDay(e)];
+      }
+      if (DASH_PERIOD === 'THIS_MONTH') return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), endOfDay(now)];
+      if (DASH_PERIOD === 'LAST_MONTH') return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()];
+      if (DASH_PERIOD === 'THIS_YEAR') return [new Date(now.getFullYear(), 0, 1).getTime(), endOfDay(now)];
+      if (DASH_PERIOD === 'CUSTOM') {
+        const f = document.getElementById('dashFrom').value;
+        const t = document.getElementById('dashTo').value;
+        return [f ? new Date(f + 'T00:00:00').getTime() : 0, t ? new Date(t + 'T23:59:59').getTime() : Date.now() + 864e8];
+      }
+      return [0, Date.now() + 864e8];
+    }
+
+    function renderAll() {
+      renderDashFilters();
+      renderDashboard();
+      renderMenu();
+      renderOrders();
+      renderCustomers();
+      renderExpenses();
+      renderReports();
+    }
+
+    function renderDashFilters() {
+      document.getElementById('dashFilters').innerHTML = PERIODS.map(([k, l]) =>
+        `<button class="chip ${DASH_PERIOD === k ? 'active' : ''}" onclick="setPeriod('${k}')">${l}</button>`
+      ).join('');
+      document.getElementById('dashCustomRow').classList.toggle('hidden', DASH_PERIOD !== 'CUSTOM');
+    }
+    function setPeriod(p) { DASH_PERIOD = p; renderDashFilters(); renderDashboard(); }
+
+    function renderDashboard() {
+      const [from, to] = getRange();
+      const orders = SNAP.orders.filter(o => {
+        const ts = Number(o.orderAt || o.createdAt || 0);
+        return ts >= from && ts <= to;
+      });
+      const completed = orders.filter(o => o.status === 'DELIVERED');
+      const active = orders.filter(o => o.status !== 'CANCELLED');
+      const rev = completed.reduce((s, o) => s + Math.max(0, Number(o.subtotalPaise || 0) - Number(o.discountPaise || 0)), 0);
+      const exps = SNAP.expenses.filter(e => Number(e.spentAt) >= from && Number(e.spentAt) <= to);
+      const expTotal = exps.reduce((s, e) => s + Number(e.amountPaise || 0), 0);
+      const net = rev - expTotal;
+      const aov = completed.length ? Math.round(rev / completed.length) : 0;
+      const custSet = new Set(active.map(o => o.customerPhone));
+
+      document.getElementById('dashRangeLabel').textContent =
+        DASH_PERIOD === 'ALL' ? 'All dates' : `${new Date(from).toLocaleDateString('en-IN')} – ${new Date(to).toLocaleDateString('en-IN')}`;
+      document.getElementById('dashKpis').innerHTML = [
+        ['Total Revenue', rupees(rev), `${completed.length} completed orders`],
+        ['Total Expenses', rupees(expTotal), `${exps.length} entries`],
+        ['Net Profit', rupees(net), rev > 0 ? `${Math.round((net / rev) * 100)}% margin` : '0% margin', net >= 0 ? 'green' : 'red'],
+        ['Total Orders', active.length, `${orders.filter(o => o.status === 'CANCELLED').length} cancelled`],
+        ['Total Customers', custSet.size, `${SNAP.customers.length} total saved`],
+        ['Avg Order Value', rupees(aov), 'Completed orders'],
+      ].map(([l, v, sub, cls]) => `<div class="kpi"><label>${l}</label><div class="val ${cls || ''}">${v}</div><div class="sub">${sub}</div></div>`).join('');
+
+      // Chart (last 10 days or active buckets in range)
+      const buckets = new Map();
+      completed.forEach(o => {
+        const d = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        const b = buckets.get(d) || { r: 0, e: 0 };
+        b.r += Math.max(0, Number(o.subtotalPaise || 0) - Number(o.discountPaise || 0));
+        buckets.set(d, b);
+      });
+      exps.forEach(e => {
+        const d = new Date(Number(e.spentAt)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        const b = buckets.get(d) || { r: 0, e: 0 };
+        b.e += Number(e.amountPaise || 0);
+        buckets.set(d, b);
+      });
+      const entries = [...buckets.entries()].slice(-12);
+      const maxVal = Math.max(1, ...entries.map(([, b]) => Math.max(b.r, b.e)));
+      document.getElementById('dashChart').innerHTML = entries.length === 0
+        ? '<p class="muted">No completed orders or expenses in this period.</p>'
+        : entries.map(([lbl, b]) => `
+          <div class="bar-col">
+            <div class="bar-pair">
+              <div class="bar rev" style="height:${Math.max(3, Math.round((b.r / maxVal) * 96))}px" title="Rev ${rupees(b.r)}"></div>
+              <div class="bar exp" style="height:${Math.max(3, Math.round((b.e / maxVal) * 96))}px" title="Exp ${rupees(b.e)}"></div>
+            </div>
+            <div class="bar-lbl">${lbl}</div>
+          </div>`).join('');
+
+      // Upcoming advance orders
+      const upcoming = SNAP.orders
+        .filter(o => o.requestedDeliveryAt && o.status !== 'DELIVERED' && o.status !== 'CANCELLED')
+        .sort((a, b) => Number(a.requestedDeliveryAt) - Number(b.requestedDeliveryAt));
+      document.getElementById('dashUpcoming').innerHTML = upcoming.length === 0
+        ? '<p class="muted">No upcoming advance deliveries scheduled.</p>'
+        : `<table><thead><tr><th>Customer</th><th>Items</th><th>Delivery Scheduled</th><th>Total</th></tr></thead><tbody>` +
+          upcoming.map(o => {
+            const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name} (${i.unit || 'plate'})`).join(', ');
+            const del = new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+            return `<tr><td><strong>${esc(o.customerName)}</strong><br><span class="muted">${esc(o.customerPhone)}</span></td><td>${esc(items)}</td><td><span class="pill warn">${del}</span></td><td>${rupees(o.totalPaise)}</td></tr>`;
+          }).join('') + `</tbody></table>`;
+    }
+
+    function parseItems(json) { try { return JSON.parse(json || '[]'); } catch { return []; } }
+
+    // --- MENU ---
+    function renderMenu() {
+      document.getElementById('menuCount').textContent = `${SNAP.menu.length} items`;
+      document.getElementById('menuTable').innerHTML = SNAP.menu.map(m => {
+        const cost = m.costPaise != null ? rupees(m.costPaise) : '—';
+        const margin = m.costPaise != null ? rupees(m.pricePaise - m.costPaise) : '—';
+        return `<tr>
+          <td>#${m.id}</td>
+          <td><strong>${esc(m.name)}</strong><br><span class="muted">${esc(m.description)}</span></td>
+          <td>${esc(m.category)} · ${esc(m.unit || 'plate')}</td>
+          <td><strong>${rupees(m.pricePaise)}</strong></td>
+          <td>${cost} <span class="muted">(${margin})</span></td>
+          <td><span class="pill ${m.isAvailable ? 'ok' : 'warn'}">${m.isAvailable ? 'Available' : 'Unavailable'}</span></td>
+          <td class="row-actions">
+            <button class="btn sm" onclick="editMenu(${m.id})">Edit</button>
+            <button class="btn sm" onclick="toggleMenu(${m.id}, ${m.isAvailable ? 0 : 1})">${m.isAvailable ? 'Hide' : 'Show'}</button>
+            <button class="btn sm danger" onclick="deleteMenu(${m.id})">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+      const sel = document.getElementById('oMenuPick');
+      sel.innerHTML = SNAP.menu.filter(m => m.isAvailable).map(m =>
+        `<option value="${m.id}">${esc(m.name)} (${esc(m.unit || 'plate')}) — ${rupees(m.pricePaise)}</option>`
+      ).join('');
+    }
+    function editMenu(id) {
+      const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
+      document.getElementById('mId').value = m.id;
+      document.getElementById('mName').value = m.name;
+      document.getElementById('mCat').value = m.category || 'Chicken';
+      document.getElementById('mUnit').value = m.unit || 'plate';
+      document.getElementById('mPrice').value = (m.pricePaise / 100).toFixed(2);
+      document.getElementById('mCost').value = m.costPaise != null ? (m.costPaise / 100).toFixed(2) : '';
+      document.getElementById('mDesc').value = m.description || '';
+      document.getElementById('mAvail').value = m.isAvailable ? '1' : '0';
+      document.getElementById('menuFormTitle').textContent = `Edit Menu Item #${m.id}`;
+      document.getElementById('menuCancelBtn').classList.remove('hidden');
+    }
+    function resetMenuForm() {
+      ['mId','mName','mPrice','mCost','mDesc'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('mCat').value = 'Chicken'; document.getElementById('mUnit').value = 'plate';
+      document.getElementById('mAvail').value = '1';
+      document.getElementById('menuFormTitle').textContent = 'Add Menu Item';
+      document.getElementById('menuCancelBtn').classList.add('hidden');
+    }
+    async function saveMenuItem() {
+      const price = Math.round(Number(document.getElementById('mPrice').value) * 100);
+      const costRaw = document.getElementById('mCost').value.trim();
+      const body = {
+        id: Number(document.getElementById('mId').value) || undefined,
+        name: document.getElementById('mName').value.trim(),
+        category: document.getElementById('mCat').value.trim() || 'Chicken',
+        unit: document.getElementById('mUnit').value.trim() || 'plate',
+        pricePaise: price,
+        costPaise: costRaw ? Math.round(Number(costRaw) * 100) : null,
+        description: document.getElementById('mDesc').value.trim(),
+        isAvailable: document.getElementById('mAvail').value === '1',
+      };
+      await api('/api/menu', { method: 'POST', body: JSON.stringify(body) });
+      resetMenuForm(); toast('Menu item saved'); await loadSnapshot();
+    }
+    async function toggleMenu(id, avail) {
+      const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
+      await api('/api/menu', { method: 'POST', body: JSON.stringify({ ...m, isAvailable: Boolean(avail) }) });
+      toast('Updated'); await loadSnapshot();
+    }
+    async function deleteMenu(id) {
+      if (!confirm('Delete/archive this menu item?')) return;
+      await api('/api/menu/' + id, { method: 'DELETE' });
+      toast('Item removed'); await loadSnapshot();
+    }
+
+    // --- ORDERS ---
+    function addOrderLine() {
+      const id = Number(document.getElementById('oMenuPick').value);
+      const qty = Math.max(1, Number(document.getElementById('oQtyPick').value || 1));
+      const m = SNAP.menu.find(x => Number(x.id) === id); if (!m) return;
+      const idx = ORDER_LINES.findIndex(l => l.menuItemId === id);
+      if (idx >= 0) ORDER_LINES[idx].quantity += qty;
+      else ORDER_LINES.push({ menuItemId: id, name: m.name, unit: m.unit || 'plate', quantity: qty, unitPricePaise: Number(m.pricePaise) });
+      renderOrderLines();
+    }
+    function renderOrderLines() {
+      const sub = ORDER_LINES.reduce((s, l) => s + l.unitPricePaise * l.quantity, 0);
+      const disc = Math.round(Number(document.getElementById('oDisc').value || 0) * 100);
+      const del = Math.round(Number(document.getElementById('oDelFee').value || 0) * 100);
+      const tot = Math.max(0, sub - disc) + del;
+      document.getElementById('orderTotalLabel').textContent = `Total: ${rupees(tot)}`;
+      document.getElementById('orderLinesBody').innerHTML = ORDER_LINES.map((l, i) => `
+        <tr>
+          <td>${esc(l.name)}</td>
+          <td><input value="${esc(l.unit)}" style="width:75px" onchange="ORDER_LINES[${i}].unit=this.value" /></td>
+          <td><input type="number" min="1" value="${l.quantity}" style="width:65px" onchange="ORDER_LINES[${i}].quantity=Math.max(1,Number(this.value));renderOrderLines()" /></td>
+          <td><input type="number" value="${(l.unitPricePaise/100).toFixed(2)}" style="width:85px" onchange="ORDER_LINES[${i}].unitPricePaise=Math.round(Number(this.value)*100);renderOrderLines()" /></td>
+          <td>${rupees(l.unitPricePaise * l.quantity)}</td>
+          <td><button class="btn sm danger" onclick="ORDER_LINES.splice(${i},1);renderOrderLines()">✕</button></td>
+        </tr>`).join('');
+    }
+    function toLocalInput(ms) {
+      if (!ms) return '';
+      const d = new Date(Number(ms));
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function resetOrderForm() {
+      ['oId','oName','oPhone','oArea','oAddr','oNotes'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('oDisc').value = '0'; document.getElementById('oDelFee').value = '0'; document.getElementById('oPaid').value = '0';
+      document.getElementById('oStatus').value = 'CONFIRMED'; document.getElementById('oPayStatus').value = 'UNPAID';
+      document.getElementById('oOrderAt').value = toLocalInput(Date.now());
+      document.getElementById('oDeliveryAt').value = '';
+      document.getElementById('oReminder').value = '180';
+      ORDER_LINES = []; renderOrderLines();
+      document.getElementById('orderFormTitle').textContent = 'Create Order / Advance Booking';
+      document.getElementById('orderCancelBtn').classList.add('hidden');
+    }
+    function editOrder(id) {
+      const o = SNAP.orders.find(x => Number(x.id) === Number(id)); if (!o) return;
+      document.getElementById('oId').value = o.id;
+      document.getElementById('oName').value = o.customerName || '';
+      document.getElementById('oPhone').value = o.customerPhone || '';
+      document.getElementById('oArea').value = o.area || '';
+      document.getElementById('oAddr').value = o.deliveryAddress || '';
+      document.getElementById('oDisc').value = ((o.discountPaise || 0) / 100).toFixed(2);
+      document.getElementById('oDelFee').value = ((o.deliveryFeePaise || 0) / 100).toFixed(2);
+      document.getElementById('oStatus').value = o.status || 'CONFIRMED';
+      document.getElementById('oPayStatus').value = o.paymentStatus || 'UNPAID';
+      document.getElementById('oPaid').value = ((o.paidAmountPaise || 0) / 100).toFixed(2);
+      document.getElementById('oMethod').value = o.paymentMethod || 'UPI';
+      document.getElementById('oOrderAt').value = toLocalInput(o.orderAt || o.createdAt);
+      document.getElementById('oDeliveryAt').value = toLocalInput(o.requestedDeliveryAt);
+      document.getElementById('oReminder').value = String(o.reminderMinutesBefore ?? 180);
+      document.getElementById('oNotes').value = o.notes || '';
+      ORDER_LINES = parseItems(o.itemsJson);
+      renderOrderLines();
+      document.getElementById('orderFormTitle').textContent = `Edit Order ${o.orderNumber}`;
+      document.getElementById('orderCancelBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveOrder() {
+      const delVal = document.getElementById('oDeliveryAt').value;
+      const ordVal = document.getElementById('oOrderAt').value;
+      const body = {
+        id: Number(document.getElementById('oId').value) || undefined,
+        customerName: document.getElementById('oName').value.trim(),
+        customerPhone: document.getElementById('oPhone').value.trim(),
+        area: document.getElementById('oArea').value.trim(),
+        deliveryAddress: document.getElementById('oAddr').value.trim(),
+        items: ORDER_LINES,
+        discountPaise: Math.round(Number(document.getElementById('oDisc').value || 0) * 100),
+        deliveryFeePaise: Math.round(Number(document.getElementById('oDelFee').value || 0) * 100),
+        status: document.getElementById('oStatus').value,
+        paymentStatus: document.getElementById('oPayStatus').value,
+        paidAmountPaise: Math.round(Number(document.getElementById('oPaid').value || 0) * 100),
+        paymentMethod: document.getElementById('oMethod').value,
+        orderAt: ordVal ? new Date(ordVal).getTime() : Date.now(),
+        requestedDeliveryAt: delVal ? new Date(delVal).getTime() : null,
+        reminderMinutesBefore: Number(document.getElementById('oReminder').value || 180),
+        notes: document.getElementById('oNotes').value.trim(),
+      };
+      await api('/api/business/orders', { method: 'POST', body: JSON.stringify(body) });
+      resetOrderForm(); toast('Order saved'); await loadSnapshot();
+    }
+    async function deleteOrder(id) {
+      if (!confirm('Delete this order?')) return;
+      await api('/api/business/orders/' + id, { method: 'DELETE' });
+      toast('Order deleted'); await loadSnapshot();
+    }
+    function renderOrders() {
+      document.getElementById('ordersCount').textContent = `${SNAP.orders.length} orders`;
+      document.getElementById('ordersTable').innerHTML = SNAP.orders.map(o => {
+        const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name}`).join(', ');
+        const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
+        const del = o.requestedDeliveryAt ? `<br><span class="pill warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
+        const cls = o.status === 'DELIVERED' ? 'ok' : (o.status === 'CANCELLED' ? 'bad' : 'neutral');
+        return `<tr>
+          <td><strong>${esc(o.orderNumber)}</strong></td>
+          <td>${esc(o.customerName)}<br><span class="muted">${esc(o.customerPhone)}</span></td>
+          <td>${esc(items)}</td>
+          <td>${book}${del}</td>
+          <td><strong>${rupees(o.totalPaise)}</strong><br><span class="muted">Paid ${rupees(o.paidAmountPaise)}</span></td>
+          <td><span class="pill ${cls}">${esc(o.status)}</span></td>
+          <td class="row-actions">
+            <button class="btn sm" onclick="editOrder(${o.id})">Edit</button>
+            <button class="btn sm danger" onclick="deleteOrder(${o.id})">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // --- CUSTOMERS ---
+    function resetCustForm() {
+      ['cId','cName','cPhone','cArea','cAddr','cNotes'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('custFormTitle').textContent = 'Add Customer';
+      document.getElementById('custCancelBtn').classList.add('hidden');
+    }
+    function editCustomer(id) {
+      const c = SNAP.customers.find(x => Number(x.id) === Number(id)); if (!c) return;
+      document.getElementById('cId').value = c.id;
+      document.getElementById('cName').value = c.name;
+      document.getElementById('cPhone').value = c.phone;
+      document.getElementById('cArea').value = c.area || '';
+      document.getElementById('cAddr').value = c.address || '';
+      document.getElementById('cNotes').value = c.notes || '';
+      document.getElementById('custFormTitle').textContent = `Edit Customer #${c.id}`;
+      document.getElementById('custCancelBtn').classList.remove('hidden');
+    }
+    async function saveCustomer() {
+      const body = {
+        id: Number(document.getElementById('cId').value) || undefined,
+        name: document.getElementById('cName').value.trim(),
+        phone: document.getElementById('cPhone').value.trim(),
+        area: document.getElementById('cArea').value.trim(),
+        address: document.getElementById('cAddr').value.trim(),
+        notes: document.getElementById('cNotes').value.trim(),
+      };
+      await api('/api/business/customers', { method: 'POST', body: JSON.stringify(body) });
+      resetCustForm(); toast('Customer saved'); await loadSnapshot();
+    }
+    async function deleteCustomer(id) {
+      if (!confirm('Delete this customer?')) return;
+      await api('/api/business/customers/' + id, { method: 'DELETE' });
+      toast('Customer deleted'); await loadSnapshot();
+    }
+    function renderCustomers() {
+      const q = (document.getElementById('custSearch').value || '').toLowerCase();
+      const list = SNAP.customers.filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q) || (c.area||'').toLowerCase().includes(q));
+      document.getElementById('custTable').innerHTML = list.map(c => {
+        const ords = SNAP.orders.filter(o => o.customerPhone === c.phone && o.status !== 'CANCELLED');
+        const spend = ords.reduce((s, o) => s + Number(o.totalPaise || 0), 0);
+        return `<tr>
+          <td>#${c.id}</td>
+          <td><strong>${esc(c.name)}</strong></td>
+          <td>${esc(c.phone)}</td>
+          <td>${esc([c.area, c.address].filter(Boolean).join(' · '))}</td>
+          <td>${ords.length} orders · ${rupees(spend)}</td>
+          <td class="row-actions">
+            <button class="btn sm" onclick="editCustomer(${c.id})">Edit</button>
+            <button class="btn sm danger" onclick="deleteCustomer(${c.id})">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // --- EXPENSES ---
+    function resetExpForm() {
+      ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('eCat').value = 'Chicken Purchase';
+      document.getElementById('eDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('eMethod').value = 'CASH';
+      document.getElementById('expFormTitle').textContent = 'Add Expense';
+      document.getElementById('expCancelBtn').classList.add('hidden');
+    }
+    function editExpense(id) {
+      const e = SNAP.expenses.find(x => Number(x.id) === Number(id)); if (!e) return;
+      document.getElementById('eId').value = e.id;
+      document.getElementById('eDesc').value = e.description;
+      document.getElementById('eCat').value = e.category;
+      document.getElementById('eAmt').value = (e.amountPaise / 100).toFixed(2);
+      document.getElementById('eDate').value = new Date(Number(e.spentAt)).toISOString().slice(0, 10);
+      document.getElementById('eMethod').value = e.paymentMethod || 'CASH';
+      document.getElementById('eNotes').value = e.notes || '';
+      document.getElementById('expFormTitle').textContent = `Edit Expense #${e.id}`;
+      document.getElementById('expCancelBtn').classList.remove('hidden');
+    }
+    async function saveExpense() {
+      const dStr = document.getElementById('eDate').value || new Date().toISOString().slice(0, 10);
+      const body = {
+        id: Number(document.getElementById('eId').value) || undefined,
+        description: document.getElementById('eDesc').value.trim(),
+        category: document.getElementById('eCat').value.trim() || 'Other Expenses',
+        amountPaise: Math.round(Number(document.getElementById('eAmt').value) * 100),
+        spentAt: new Date(dStr + 'T12:00:00').getTime(),
+        paymentMethod: document.getElementById('eMethod').value,
+        notes: document.getElementById('eNotes').value.trim(),
+      };
+      await api('/api/business/expenses', { method: 'POST', body: JSON.stringify(body) });
+      resetExpForm(); toast('Expense saved'); await loadSnapshot();
+    }
+    async function deleteExpense(id) {
+      if (!confirm('Delete this expense?')) return;
+      await api('/api/business/expenses/' + id, { method: 'DELETE' });
+      toast('Expense deleted'); await loadSnapshot();
+    }
+    function renderExpenses() {
+      const total = SNAP.expenses.reduce((s, e) => s + Number(e.amountPaise || 0), 0);
+      document.getElementById('expTotal').textContent = `${SNAP.expenses.length} entries · ${rupees(total)}`;
+      document.getElementById('expTable').innerHTML = SNAP.expenses.map(e => `
+        <tr>
+          <td>#${e.id}</td>
+          <td>${new Date(Number(e.spentAt)).toLocaleDateString('en-IN')}</td>
+          <td><strong>${esc(e.description)}</strong><br><span class="muted">${esc(e.notes)}</span></td>
+          <td>${esc(e.category)}</td>
+          <td>${esc(e.paymentMethod || 'CASH')}</td>
+          <td><strong>${rupees(e.amountPaise)}</strong></td>
+          <td class="row-actions">
+            <button class="btn sm" onclick="editExpense(${e.id})">Edit</button>
+            <button class="btn sm danger" onclick="deleteExpense(${e.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // --- REPORTS ---
+    function renderReports() {
+      const completed = SNAP.orders.filter(o => o.status === 'DELIVERED');
+      const rev = completed.reduce((s, o) => s + Math.max(0, Number(o.subtotalPaise || 0) - Number(o.discountPaise || 0)), 0);
+      const exp = SNAP.expenses.reduce((s, e) => s + Number(e.amountPaise || 0), 0);
+      const paid = SNAP.orders.filter(o => o.status !== 'CANCELLED').reduce((s, o) => s + Number(o.paidAmountPaise || 0), 0);
+      const due = SNAP.orders.filter(o => o.status !== 'CANCELLED').reduce((s, o) => s + Math.max(0, Number(o.totalPaise || 0) - Number(o.paidAmountPaise || 0)), 0);
+      document.getElementById('repSummary').innerHTML = [
+        ['Earned Revenue (Completed)', rupees(rev)],
+        ['Total Expenses', rupees(exp)],
+        ['Net Profit', rupees(rev - exp)],
+        ['Collected Cash/UPI', rupees(paid)],
+        ['Outstanding Payments', rupees(due)],
+      ].map(([l, v]) => `<div class="kpi"><label>${l}</label><div class="val">${v}</div></div>`).join('');
+
+      const itemMap = new Map();
+      completed.forEach(o => parseItems(o.itemsJson).forEach(i => {
+        const cur = itemMap.get(i.name) || { q: 0, r: 0 };
+        cur.q += Number(i.quantity || 1);
+        cur.r += Number(i.unitPricePaise || 0) * Number(i.quantity || 1);
+        itemMap.set(i.name, cur);
+      }));
+      document.getElementById('repItems').innerHTML = [...itemMap.entries()].sort((a,b) => b[1].r - a[1].r)
+        .map(([n, v]) => `<tr><td>${esc(n)}</td><td>${v.q}</td><td>${rupees(v.r)}</td></tr>`).join('');
+
+      const custMap = new Map();
+      completed.forEach(o => {
+        const cur = custMap.get(o.customerPhone) || { name: o.customerName, phone: o.customerPhone, c: 0, r: 0 };
+        cur.c++; cur.r += Number(o.totalPaise || 0);
+        custMap.set(o.customerPhone, cur);
+      });
+      document.getElementById('repCusts').innerHTML = [...custMap.values()].sort((a,b) => b.r - a.r).slice(0, 10)
+        .map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${c.c}</td><td>${rupees(c.r)}</td></tr>`).join('');
+    }
+
+    function exportCsvReport() {
+      const rows = [['OrderNumber','Customer','Phone','Status','TotalINR','PaidINR','OrderDate']];
+      SNAP.orders.forEach(o => rows.push([o.orderNumber, o.customerName, o.customerPhone, o.status, (o.totalPaise/100).toFixed(2), (o.paidAmountPaise/100).toFixed(2), new Date(Number(o.orderAt||o.createdAt)).toISOString()]));
+      const csv = rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `sapnas-kitchen-report-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    resetOrderForm(); resetExpForm();
+    if (token()) { loadSnapshot(false).then(showApp).catch(logout); }
+  </script>
+</body>
+</html>

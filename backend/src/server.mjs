@@ -1,5 +1,8 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildSetupDiagnostics, loadDotEnv, readConfig } from './config.mjs';
 import { openDatabase } from './db.mjs';
 import { bearerEquals, verifyMetaSignature, verifyPaymentHmac } from './integrations.mjs';
@@ -64,6 +67,15 @@ export async function createAppServer(envOverride = null) {
             fcm: diag.fcmConfigured,
           },
         });
+      }
+
+      // 1a. Admin Web Dashboard UI (authentication handled via Bearer token in browser)
+      if (method === 'GET' && (pathname === '/' || pathname === '/admin')) {
+        const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin.html');
+        const html = fs.readFileSync(htmlPath, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(html);
+        return;
       }
 
       // 1b. Public Privacy Policy page (required by Meta App Review / Publish)
@@ -182,6 +194,8 @@ export async function createAppServer(envOverride = null) {
             const isArchived = item.isArchived ? 1 : 0;
             const isAvailable = item.isAvailable === false ? 0 : 1;
             const pricePaise = Math.round(item.pricePaise);
+            const unit = String(item.unit || 'plate').trim() || 'plate';
+            const costPaise = item.costPaise == null || item.costPaise === '' ? null : Math.round(Number(item.costPaise));
 
             let existing = null;
             if (item.id && Number(item.id) > 0) {
@@ -207,6 +221,8 @@ export async function createAppServer(envOverride = null) {
                   addonsJson,
                   availableUntil,
                   isArchived,
+                  unit,
+                  costPaise,
                   updatedAt: now,
                 },
                 { hasId: true },
@@ -239,7 +255,7 @@ export async function createAppServer(envOverride = null) {
                 changedFields.push('updated details/variants/add-ons');
               }
               await db.run(
-                `UPDATE menu_items SET name = ?, description = ?, category = ?, "pricePaise" = ?, "isVeg" = ?, "isAvailable" = ?, "prepTimeMinutes" = ?, "photoUrl" = ?, "variantsJson" = ?, "addonsJson" = ?, "availableUntil" = ?, "isArchived" = ?, "updatedAt" = ? WHERE id = ?`,
+                `UPDATE menu_items SET name = ?, description = ?, category = ?, "pricePaise" = ?, "isVeg" = ?, "isAvailable" = ?, "prepTimeMinutes" = ?, "photoUrl" = ?, "variantsJson" = ?, "addonsJson" = ?, "availableUntil" = ?, "isArchived" = ?, "unit" = ?, "costPaise" = ?, "updatedAt" = ? WHERE id = ?`,
                 [
                   name,
                   String(item.description || ''),
@@ -253,6 +269,8 @@ export async function createAppServer(envOverride = null) {
                   addonsJson,
                   availableUntil,
                   isArchived,
+                  unit,
+                  costPaise,
                   now,
                   lastId,
                 ],
@@ -315,6 +333,141 @@ export async function createAppServer(envOverride = null) {
             'token',
           );
           return sendJson(res, 200, { ok: true });
+        }
+
+        if (method === 'GET' && pathname === '/api/business/snapshot') {
+          const menu = await db.all('SELECT * FROM menu_items WHERE "isArchived" = 0 ORDER BY category ASC, name ASC');
+          const customers = await db.all('SELECT * FROM customers ORDER BY "updatedAt" DESC');
+          const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
+          const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
+          return sendJson(res, 200, { menu, customers, orders, expenses });
+        }
+
+        if (method === 'POST' && pathname === '/api/business/customers') {
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const name = String(body.name || '').trim();
+          const phone = String(body.phone || '').trim();
+          if (!name || !phone) return sendJson(res, 400, { error: 'Customer name and mobile are required' });
+          const now = Date.now();
+          const area = String(body.area || '').trim();
+          const address = String(body.address || '').trim();
+          const notes = String(body.notes || '').trim();
+          let existing = body.id ? await db.get('SELECT * FROM customers WHERE id = ?', [Number(body.id)]) : null;
+          if (!existing) existing = await db.get('SELECT * FROM customers WHERE phone = ?', [phone]);
+          if (!existing) {
+            const ins = await db.insert('customers', { name, phone, area, address, notes, createdAt: now, updatedAt: now });
+            return sendJson(res, 201, { ok: true, id: ins.id });
+          }
+          await db.run('UPDATE customers SET name = ?, phone = ?, area = ?, address = ?, notes = ?, "updatedAt" = ? WHERE id = ?',
+            [name, phone, area, address, notes, now, Number(existing.id)]);
+          return sendJson(res, 200, { ok: true, id: Number(existing.id) });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/business/customers/')) {
+          const id = Number(pathname.split('/')[4]);
+          await db.run('DELETE FROM customers WHERE id = ?', [id]);
+          return sendJson(res, 200, { ok: true, id });
+        }
+
+        if (method === 'POST' && pathname === '/api/business/orders') {
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const customerName = String(body.customerName || '').trim();
+          const customerPhone = String(body.customerPhone || '').trim();
+          const items = Array.isArray(body.items) ? body.items : [];
+          if (!customerName || !customerPhone || items.length === 0) {
+            return sendJson(res, 400, { error: 'Customer name, mobile, and at least one item are required' });
+          }
+          const now = Date.now();
+          const orderAt = Number(body.orderAt || now);
+          const subtotalPaise = items.reduce((s, i) => s + Math.round(Number(i.unitPricePaise || 0)) * Math.max(1, Number(i.quantity || 1)), 0);
+          const discountPaise = Math.max(0, Math.round(Number(body.discountPaise || 0)));
+          const deliveryFeePaise = Math.max(0, Math.round(Number(body.deliveryFeePaise || 0)));
+          const totalPaise = Math.max(0, subtotalPaise - discountPaise) + deliveryFeePaise;
+          const paidAmountPaise = Math.max(0, Math.round(Number(body.paidAmountPaise || 0)));
+          const status = String(body.status || 'CONFIRMED');
+          const paymentStatus = String(body.paymentStatus || (paidAmountPaise >= totalPaise && totalPaise > 0 ? 'PAID_VERIFIED' : paidAmountPaise > 0 ? 'PARTIALLY_PAID' : 'UNPAID'));
+          const paymentMethod = String(body.paymentMethod || 'UPI');
+          const area = String(body.area || '').trim();
+          const deliveryAddress = String(body.deliveryAddress || '').trim();
+          const notes = String(body.notes || '').trim();
+          const requestedDeliveryAt = body.requestedDeliveryAt ? Number(body.requestedDeliveryAt) : null;
+          const reminderMinutesBefore = Number(body.reminderMinutesBefore ?? 180);
+
+          // Upsert customer automatically
+          const cust = await db.get('SELECT * FROM customers WHERE phone = ?', [customerPhone]);
+          if (!cust) {
+            await db.insert('customers', { name: customerName, phone: customerPhone, area, address: deliveryAddress, notes: '', createdAt: now, updatedAt: now });
+          }
+
+          if (body.id && Number(body.id) > 0) {
+            const id = Number(body.id);
+            await db.run(
+              `UPDATE orders SET "customerPhone"=?, "customerName"=?, "deliveryAddress"=?, "itemsJson"=?, "subtotalPaise"=?, "deliveryFeePaise"=?, "totalPaise"=?, "discountPaise"=?, "paymentMethod"=?, area=?, notes=?, status=?, "paymentStatus"=?, "paidAmountPaise"=?, "orderAt"=?, "requestedDeliveryAt"=?, "reminderMinutesBefore"=?, "updatedAt"=? WHERE id=?`,
+              [customerPhone, customerName, deliveryAddress, JSON.stringify(items), subtotalPaise, deliveryFeePaise, totalPaise, discountPaise, paymentMethod, area, notes, status, paymentStatus, paidAmountPaise, orderAt, requestedDeliveryAt, reminderMinutesBefore, now, id],
+            );
+            return sendJson(res, 200, { ok: true, id });
+          }
+          const d = new Date(orderAt);
+          const prefix = `SK-${String(d.getFullYear()).slice(2)}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-`;
+          const orderNumber = prefix + String(Math.floor(100 + Math.random() * 900)) + String(now).slice(-2);
+          const ins = await db.insert('orders', {
+            orderNumber,
+            customerPhone,
+            customerName,
+            deliveryAddress,
+            itemsJson: JSON.stringify(items),
+            subtotalPaise,
+            deliveryFeePaise,
+            totalPaise,
+            discountPaise,
+            paymentMethod,
+            area,
+            notes,
+            status,
+            paymentStatus,
+            paidAmountPaise,
+            orderAt,
+            requestedDeliveryAt,
+            reminderMinutesBefore,
+            createdAt: now,
+            updatedAt: now,
+          });
+          return sendJson(res, 201, { ok: true, id: ins.id, orderNumber });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/business/orders/')) {
+          const id = Number(pathname.split('/')[4]);
+          await db.run('DELETE FROM orders WHERE id = ?', [id]);
+          return sendJson(res, 200, { ok: true, id });
+        }
+
+        if (method === 'POST' && pathname === '/api/business/expenses') {
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const amountPaise = Math.round(Number(body.amountPaise || 0));
+          const description = String(body.description || '').trim();
+          const category = String(body.category || 'Other Expenses').trim();
+          if (amountPaise <= 0 || !description) return sendJson(res, 400, { error: 'Expense name and positive amount are required' });
+          const now = Date.now();
+          const spentAt = Number(body.spentAt || now);
+          const paymentMethod = String(body.paymentMethod || 'CASH');
+          const notes = String(body.notes || '').trim();
+          if (body.id && Number(body.id) > 0) {
+            const id = Number(body.id);
+            await db.run('UPDATE expenses SET "amountPaise"=?, "spentAt"=?, category=?, description=?, "paymentMethod"=?, notes=?, "updatedAt"=? WHERE id=?',
+              [amountPaise, spentAt, category, description, paymentMethod, notes, now, id]);
+            return sendJson(res, 200, { ok: true, id });
+          }
+          const ins = await db.insert('expenses', { amountPaise, spentAt, category, description, paymentMethod, notes, createdAt: now, updatedAt: now });
+          return sendJson(res, 201, { ok: true, id: ins.id });
+        }
+
+        if (method === 'DELETE' && pathname.startsWith('/api/business/expenses/')) {
+          const id = Number(pathname.split('/')[4]);
+          await db.run('DELETE FROM expenses WHERE id = ?', [id]);
+          return sendJson(res, 200, { ok: true, id });
         }
 
         return sendJson(res, 404, { error: `Unknown API route ${method} ${pathname}` });

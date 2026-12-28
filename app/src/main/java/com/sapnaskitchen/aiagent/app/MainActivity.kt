@@ -57,6 +57,7 @@ class MainViewModel @Inject constructor(
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     @Inject lateinit var appLock: com.sapnaskitchen.aiagent.data.business.AppLock
+    @Inject lateinit var adminSync: com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 
     private val notifPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch { appLock.onForeground(System.currentTimeMillis()) }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { adminSync.syncNow() } }
     }
 
     override fun onStop() {

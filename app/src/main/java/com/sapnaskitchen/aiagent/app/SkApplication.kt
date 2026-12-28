@@ -16,6 +16,7 @@ class SkApplication : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var business: com.sapnaskitchen.aiagent.data.business.BusinessRepository
     @Inject lateinit var reminderScheduler: com.sapnaskitchen.aiagent.data.business.ReminderScheduler
+    @Inject lateinit var adminSync: com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -26,6 +27,7 @@ class SkApplication : Application(), Configuration.Provider {
         scope.launch {
             runCatching { business.ensureInitialCatalogue() }
             runCatching { reminderScheduler.rescheduleAll() }
+            adminSync.startAutoSync(scope)
         }
     }
 }

@@ -187,6 +187,30 @@ const PG_SCHEMA_SQL = `
     "createdAt" BIGINT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS customers (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    area TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id BIGSERIAL PRIMARY KEY,
+    "amountPaise" BIGINT NOT NULL,
+    "spentAt" BIGINT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    "paymentMethod" TEXT NOT NULL DEFAULT 'CASH',
+    "orderId" BIGINT,
+    notes TEXT NOT NULL DEFAULT '',
+    "createdAt" BIGINT NOT NULL,
+    "updatedAt" BIGINT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS device_tokens (
     token TEXT PRIMARY KEY,
     platform TEXT NOT NULL DEFAULT 'android',
@@ -373,12 +397,38 @@ const SQLITE_SCHEMA_SQL = `
     platform TEXT NOT NULL DEFAULT 'android',
     "updatedAt" INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    area TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    "createdAt" INTEGER NOT NULL,
+    "updatedAt" INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    "amountPaise" INTEGER NOT NULL,
+    "spentAt" INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    "paymentMethod" TEXT NOT NULL DEFAULT 'CASH',
+    "orderId" INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    "createdAt" INTEGER NOT NULL,
+    "updatedAt" INTEGER NOT NULL
+  );
 `;
 
 const ALL_TABLES = [
   'kv_settings',
   'menu_items',
   'menu_audit_logs',
+  'customers',
+  'expenses',
   'conversations',
   'messages',
   'orders',
@@ -414,6 +464,14 @@ export async function openDatabase({ databaseUrl = '', dbPath = './data/sapnas_k
       ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "addonsJson" TEXT NOT NULL DEFAULT '[]';
       ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "availableUntil" BIGINT;
       ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "isArchived" INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "unit" TEXT NOT NULL DEFAULT 'plate';
+      ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS "costPaise" BIGINT;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "discountPaise" BIGINT NOT NULL DEFAULT 0;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentMethod" TEXT NOT NULL DEFAULT 'UPI';
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "area" TEXT NOT NULL DEFAULT '';
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "orderAt" BIGINT;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "requestedDeliveryAt" BIGINT;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS "reminderMinutesBefore" INTEGER NOT NULL DEFAULT 180;
     `);
     await pool.query(
       'INSERT INTO schema_migrations (id, "appliedAt") VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
@@ -490,6 +548,15 @@ export async function openDatabase({ databaseUrl = '', dbPath = './data/sapnas_k
   if (!cols.has('addonsJson')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "addonsJson" TEXT NOT NULL DEFAULT '[]'`);
   if (!cols.has('availableUntil')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "availableUntil" INTEGER`);
   if (!cols.has('isArchived')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "isArchived" INTEGER NOT NULL DEFAULT 0`);
+  if (!cols.has('unit')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "unit" TEXT NOT NULL DEFAULT 'plate'`);
+  if (!cols.has('costPaise')) raw.exec(`ALTER TABLE menu_items ADD COLUMN "costPaise" INTEGER`);
+  const orderCols = new Set(raw.prepare('PRAGMA table_info(orders)').all().map((c) => c.name));
+  if (!orderCols.has('discountPaise')) raw.exec(`ALTER TABLE orders ADD COLUMN "discountPaise" INTEGER NOT NULL DEFAULT 0`);
+  if (!orderCols.has('paymentMethod')) raw.exec(`ALTER TABLE orders ADD COLUMN "paymentMethod" TEXT NOT NULL DEFAULT 'UPI'`);
+  if (!orderCols.has('area')) raw.exec(`ALTER TABLE orders ADD COLUMN "area" TEXT NOT NULL DEFAULT ''`);
+  if (!orderCols.has('orderAt')) raw.exec(`ALTER TABLE orders ADD COLUMN "orderAt" INTEGER`);
+  if (!orderCols.has('requestedDeliveryAt')) raw.exec(`ALTER TABLE orders ADD COLUMN "requestedDeliveryAt" INTEGER`);
+  if (!orderCols.has('reminderMinutesBefore')) raw.exec(`ALTER TABLE orders ADD COLUMN "reminderMinutesBefore" INTEGER NOT NULL DEFAULT 180`);
   raw.prepare('INSERT OR IGNORE INTO schema_migrations (id, "appliedAt") VALUES (?, ?)').run('v2_menu_rich_audit', Date.now());
   const kvStmt = raw.prepare('INSERT OR IGNORE INTO kv_settings (key, value) VALUES (?, ?)');
   kvStmt.run('kitchenStatus', 'OPEN');
