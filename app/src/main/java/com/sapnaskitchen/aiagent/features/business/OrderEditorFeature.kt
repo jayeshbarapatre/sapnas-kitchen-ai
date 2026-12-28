@@ -396,6 +396,9 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
                         val t = delAt?.toLocalDateTime()?.toLocalTime() ?: java.time.LocalTime.of(11, 0)
                         vm.setDeliveryAt(LocalDateTime.of(today.plusDays(3), t).millis())
                     })
+                    Chip("Pick Future Date", delAt != null && delAt.toLocalDate() !in listOf(today, today.plusDays(1), today.plusDays(3)), {
+                        pickDeliveryDate = true
+                    })
                 }
                 if (delAt != null) {
                     Spacer(Modifier.height(6.dp))
@@ -432,8 +435,10 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
                         Notice("Reminder time has already passed. Choose a shorter reminder or turn it off.", Tone.Warning)
                     }
                 } else {
+                    Spacer(Modifier.height(6.dp))
+                    DateButton("Select Future Delivery Date & Time (3h reminder)", { pickDeliveryDate = true }, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
-                    Text("Optional: pick a future delivery date & time to get an automatic preparation reminder.", fontSize = 11.sp,
+                    Text("Booking date & time is set to now automatically. Pick any future delivery date (e.g. 31 Dec 2026) to get an automatic 3-hour advance reminder.", fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -443,7 +448,8 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
         val at = d.orderAt.toLocalDateTime()
         if (pickDate) DatePickDialog(at.toLocalDate(), { pickDate = false }, { day -> vm.setOrderAt(LocalDateTime.of(day, at.toLocalTime()).millis()) })
         if (pickTime) TimePickDialog(at.toLocalTime(), { pickTime = false }, { t -> vm.setOrderAt(LocalDateTime.of(at.toLocalDate(), t).millis()) })
-        val curDel = (d.requestedDeliveryAt ?: System.currentTimeMillis()).toLocalDateTime()
+        val curDel = d.requestedDeliveryAt?.toLocalDateTime()
+            ?: LocalDateTime.of(java.time.LocalDate.now(Biz.zone).plusDays(1), java.time.LocalTime.of(11, 0))
         if (pickDeliveryDate) DatePickDialog(curDel.toLocalDate(), { pickDeliveryDate = false }, { day ->
             vm.setDeliveryAt(LocalDateTime.of(day, curDel.toLocalTime()).millis())
         })
