@@ -226,6 +226,7 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
                         else vm.analyticsFilter.value = f
                     },
                     onOpenOrders = actions.orders,
+                    onOpenExpenses = actions.addExpense,
                     onOpenReports = actions.reports,
                 )
             }
@@ -271,6 +272,7 @@ private fun AnalyticsDashboardPanel(
     s: HomeState,
     onSelectFilter: (HomeAnalyticsFilter) -> Unit,
     onOpenOrders: () -> Unit,
+    onOpenExpenses: () -> Unit,
     onOpenReports: () -> Unit,
 ) {
     val a = s.analyticsSummary
@@ -312,7 +314,15 @@ private fun AnalyticsDashboardPanel(
                         else "AOV ${rupees(a.averageOrderValuePaise)}",
                     )
                 },
-                { m -> Stat("Collected", rupees(a.paymentsCollectedPaise), m, sub = "payments in range") },
+                { m ->
+                    Stat(
+                        "Expenses",
+                        rupees(a.totalExpensesPaise),
+                        m,
+                        sub = "${rupeesShort(a.operatingExpensesPaise)} operating",
+                        onClick = onOpenExpenses,
+                    )
+                },
                 { m ->
                     Stat(
                         "Gross profit",
