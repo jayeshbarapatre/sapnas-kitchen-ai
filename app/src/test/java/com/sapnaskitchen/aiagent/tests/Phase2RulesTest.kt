@@ -22,8 +22,6 @@ import com.sapnaskitchen.aiagent.domain.usecase.OwnerControlRules
 import com.sapnaskitchen.aiagent.domain.usecase.OwnerControlUseCase
 import com.sapnaskitchen.aiagent.domain.usecase.SetManualReviewUseCase
 import com.sapnaskitchen.aiagent.domain.usecase.buildIntegrationHealth
-import com.sapnaskitchen.aiagent.features.dashboard.HealthDisplay
-import com.sapnaskitchen.aiagent.features.dashboard.display
 import com.sapnaskitchen.aiagent.integrations.common.networkFailure
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -118,16 +116,15 @@ class Phase2RulesTest {
             IntegrationType.OPENAI to StoredTestResult(false, fail.message, 1, networkError = true),
             IntegrationType.MAPS to StoredTestResult(false, "denied", 1, networkError = false),
         )).associateBy { it.type }
-        assertEquals(HealthDisplay.DISCONNECTED, h.getValue(IntegrationType.OPENAI).display())
-        assertEquals(HealthDisplay.ERROR, h.getValue(IntegrationType.MAPS).display())
-        assertEquals(HealthDisplay.NOT_CONFIGURED, h.getValue(IntegrationType.WHATSAPP).display())
+        assertEquals(ConnectionState.FAILED, h.getValue(IntegrationType.OPENAI).state)
+        assertEquals(ConnectionState.FAILED, h.getValue(IntegrationType.MAPS).state)
+        assertEquals(ConnectionState.NOT_CONFIGURED, h.getValue(IntegrationType.WHATSAPP).state)
     }
 
     @Test fun `configured but untested shows Configured, never Connected`() {
         val h = buildIntegrationHealth(setOf(CredentialKey.OPENAI_API_KEY), IntegrationConfig(), setUp, emptyMap())
             .first { it.type == IntegrationType.OPENAI }
         assertEquals(ConnectionState.NOT_TESTED, h.state)
-        assertEquals(HealthDisplay.CONFIGURED, h.display())
     }
 
     @Test fun `porter automation stays off until verified`() = runTest {

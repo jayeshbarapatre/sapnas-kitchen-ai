@@ -198,6 +198,19 @@ interface BackupRepository {
     /** Writes an encrypted backup to [writeTo]. Credentials are never included. */
     suspend fun export(password: CharArray, writeTo: suspend (ByteArray) -> Unit): BackupStats
     suspend fun restore(encrypted: ByteArray, password: CharArray): BackupStats
+
+    /** Decrypts and validates a backup without changing anything. */
+    suspend fun inspect(encrypted: ByteArray, password: CharArray): BackupStats
 }
 
-data class BackupStats(val menuItems: Int, val orders: Int, val conversations: Int, val createdAt: Long, val customers: Int = 0)
+data class BackupStats(
+    val menuItems: Int,
+    val orders: Int,
+    val conversations: Int,
+    val createdAt: Long,
+    val customers: Int = 0,
+    val expenses: Int = 0,
+    val payments: Int = 0,
+    val formatVersion: Int = 0,
+    val schemaVersion: Int = 0,
+)

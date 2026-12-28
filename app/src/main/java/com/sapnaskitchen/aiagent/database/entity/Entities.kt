@@ -30,6 +30,7 @@ data class MenuItemEntity(
     @ColumnInfo(defaultValue = "[]") val variantsJson: String = "[]",
     @ColumnInfo(defaultValue = "[]") val addonsJson: String = "[]",
     val availableUntil: Long? = null,
+    @ColumnInfo(defaultValue = "'plate'") val unit: String = "plate",
 )
 
 @Serializable
@@ -44,6 +45,8 @@ data class CustomerEntity(
     val notes: String = "",
     val createdAt: Long,
     val updatedAt: Long,
+    /** v8: locality, e.g. "Maninagar". */
+    @ColumnInfo(defaultValue = "''") val area: String = "",
 )
 
 /** v3: a customer can have several drop addresses. Each belongs to exactly one customer. */
@@ -70,7 +73,7 @@ data class CustomerAddressEntity(
     tableName = "orders",
     indices = [
         Index("status"), Index("createdAt"), Index(value = ["orderNumber"], unique = true),
-        Index("customerPhone"), Index(value = ["requestKey"], unique = true),
+        Index("customerPhone"), Index(value = ["requestKey"], unique = true), Index("orderAt"),
     ],
 )
 data class OrderEntity(
@@ -115,6 +118,13 @@ data class OrderEntity(
     @ColumnInfo(defaultValue = "0") val paidAmountPaise: Long = 0,
     val paymentVerifiedAt: Long? = null,
     val paymentReference: String? = null,
+    // ---- v8 (business manager) ----
+    @ColumnInfo(defaultValue = "0") val discountPaise: Long = 0,
+    /** UPI / CASH / OTHER; empty for orders created before v8. */
+    @ColumnInfo(defaultValue = "''") val paymentMethod: String = "",
+    @ColumnInfo(defaultValue = "''") val area: String = "",
+    /** Business date/time of the order (editable for late entries). Migrated from createdAt. */
+    @ColumnInfo(defaultValue = "0") val orderAt: Long = 0,
 )
 
 @Serializable
@@ -130,6 +140,9 @@ data class OrderItemEntity(
     val name: String,
     val unitPricePaise: Long,
     val quantity: Int,
+    /** v8: cost of one unit at the time the order was saved. Null = no cost recorded (orders before v8). */
+    val unitCostPaise: Long? = null,
+    @ColumnInfo(defaultValue = "'plate'") val unit: String = "plate",
 )
 
 /** v3: one row per booking attempt (replaces the single-row v1/v2 `deliveries` table). */

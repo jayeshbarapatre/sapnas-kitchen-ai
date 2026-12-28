@@ -51,8 +51,14 @@ import javax.inject.Singleton
         com.sapnaskitchen.aiagent.database.entity.PaymentRecordEntity::class,
         com.sapnaskitchen.aiagent.database.entity.OwnerNotificationEntity::class,
         com.sapnaskitchen.aiagent.database.entity.TakeoverIncidentEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.ProductCostEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.ProductCostHistoryEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.ExpenseEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.DailyClosingEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.AppSettingEntity::class,
+        com.sapnaskitchen.aiagent.database.entity.BackupMetadataEntity::class,
     ],
-    version = 7,
+    version = 9,
     exportSchema = true,
 )
 abstract class SkDatabase : RoomDatabase() {
@@ -66,6 +72,7 @@ abstract class SkDatabase : RoomDatabase() {
     abstract fun paymentDao(): com.sapnaskitchen.aiagent.database.dao.PaymentDao
     abstract fun ownerNotificationDao(): com.sapnaskitchen.aiagent.database.dao.OwnerNotificationDao
     abstract fun takeoverDao(): com.sapnaskitchen.aiagent.database.dao.TakeoverDao
+    abstract fun businessDao(): com.sapnaskitchen.aiagent.database.dao.BusinessDao
 
     companion object {
         const val NAME = "sapnas_kitchen.db"
@@ -310,6 +317,64 @@ abstract class SkDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `menu_items` ADD COLUMN `availableUntil` INTEGER")
             }
         }
+
+        /** v8: business manager (costing, expenses, closings, settings, backup log). Additive only; no row is removed. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf(
+                    "ALTER TABLE `customers` ADD COLUMN `area` TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE `orders` ADD COLUMN `discountPaise` INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE `orders` ADD COLUMN `paymentMethod` TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE `orders` ADD COLUMN `area` TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE `orders` ADD COLUMN `orderAt` INTEGER NOT NULL DEFAULT 0",
+                    "CREATE INDEX IF NOT EXISTS `index_orders_orderAt` ON `orders` (`orderAt`)",
+                    // Null = "no cost was recorded" (the honest state for every pre-v8 item); never guessed here.
+                    "ALTER TABLE `order_items` ADD COLUMN `unitCostPaise` INTEGER",
+                    "CREATE TABLE IF NOT EXISTS `product_costs` (`productId` INTEGER NOT NULL, `portion` TEXT NOT NULL, `costMode` TEXT NOT NULL, " +
+                        "`unitCostPaise` INTEGER NOT NULL, `rawMaterialCostPaise` INTEGER NOT NULL, `packagingCostPaise` INTEGER NOT NULL, " +
+                        "`masalaCostPaise` INTEGER NOT NULL, `oilCostPaise` INTEGER NOT NULL, `gasCostPaise` INTEGER NOT NULL, " +
+                        "`otherCostPaise` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`productId`), " +
+                        "FOREIGN KEY(`productId`) REFERENCES `menu_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    "CREATE TABLE IF NOT EXISTS `product_cost_history` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `productId` INTEGER NOT NULL, " +
+                        "`productName` TEXT NOT NULL, `sellingPricePaise` INTEGER NOT NULL, `unitCostPaise` INTEGER NOT NULL, `costMode` TEXT NOT NULL, " +
+                        "`breakdown` TEXT NOT NULL, `note` TEXT NOT NULL, `changedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`productId`) REFERENCES `menu_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    "CREATE INDEX IF NOT EXISTS `index_product_cost_history_productId` ON `product_cost_history` (`productId`)",
+                    "CREATE INDEX IF NOT EXISTS `index_product_cost_history_changedAt` ON `product_cost_history` (`changedAt`)",
+                    "CREATE TABLE IF NOT EXISTS `expenses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amountPaise` INTEGER NOT NULL, " +
+                        "`spentAt` INTEGER NOT NULL, `category` TEXT NOT NULL, `description` TEXT NOT NULL, `orderId` INTEGER, `notes` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`orderId`) REFERENCES `orders`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_spentAt` ON `expenses` (`spentAt`)",
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_category` ON `expenses` (`category`)",
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_orderId` ON `expenses` (`orderId`)",
+                    "CREATE TABLE IF NOT EXISTS `daily_closings` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayStart` INTEGER NOT NULL, " +
+                        "`closedAt` INTEGER NOT NULL, `snapshotJson` TEXT NOT NULL, `notes` TEXT NOT NULL)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_closings_dayStart` ON `daily_closings` (`dayStart`)",
+                    "CREATE TABLE IF NOT EXISTS `app_settings` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+                    "CREATE TABLE IF NOT EXISTS `backup_metadata` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `fileName` TEXT NOT NULL, `formatVersion` INTEGER NOT NULL, `schemaVersion` INTEGER NOT NULL, " +
+                        "`orders` INTEGER NOT NULL, `customers` INTEGER NOT NULL, `expenses` INTEGER NOT NULL, `note` TEXT NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS `index_backup_metadata_at` ON `backup_metadata` (`at`)",
+                    // Backfill: the business date of every existing order is its creation time.
+                    "UPDATE `orders` SET `orderAt` = `createdAt`",
+                    // Existing verified UPI-QR payments keep their method.
+                    "UPDATE `orders` SET `paymentMethod` = 'UPI' WHERE `id` IN " +
+                        "(SELECT `orderId` FROM `payment_records` WHERE `status` = 'VERIFIED' AND `method` = 'UPI_QR')",
+                ).forEach(db::execSQL)
+            }
+        }
+
+        /** v9: units on menu_items & order_items, paymentMethod on expenses. Non-destructive. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf(
+                    "ALTER TABLE `menu_items` ADD COLUMN `unit` TEXT NOT NULL DEFAULT 'plate'",
+                    "ALTER TABLE `order_items` ADD COLUMN `unit` TEXT NOT NULL DEFAULT 'plate'",
+                    "ALTER TABLE `expenses` ADD COLUMN `paymentMethod` TEXT NOT NULL DEFAULT 'CASH'",
+                ).forEach(db::execSQL)
+            }
+        }
     }
 }
 
@@ -327,6 +392,8 @@ object DatabaseModule {
                 SkDatabase.MIGRATION_4_5,
                 SkDatabase.MIGRATION_5_6,
                 SkDatabase.MIGRATION_6_7,
+                SkDatabase.MIGRATION_7_8,
+                SkDatabase.MIGRATION_8_9,
             )
             .build()
 
@@ -340,4 +407,5 @@ object DatabaseModule {
     @Provides fun paymentDao(db: SkDatabase) = db.paymentDao()
     @Provides fun ownerNotificationDao(db: SkDatabase) = db.ownerNotificationDao()
     @Provides fun takeoverDao(db: SkDatabase) = db.takeoverDao()
+    @Provides fun businessDao(db: SkDatabase) = db.businessDao()
 }

@@ -18,6 +18,7 @@ Checkpoint file. On resume, read this first, then run `git log --oneline` and `g
 | 11 | Security scan tests, permission review | ✅ Done |
 | 12 | Dashboard chat alerts, chat list badges | ✅ Done |
 | 13 | Final APK + docs | ✅ Done |
+| 14 | **v3.0.0 Business manager** (Room v8): orders with payments/discounts, customers, products & cost history, expenses, finance engine, reports, daily closing, WhatsApp text import, encrypted backup v3 + CSV, app lock | ✅ Done (deliverables/final/business-manager-v3.0.0/FINAL_REPORT.md) |
 | AI provider | Gemini free-tier integration, AI gateway, AI provider screen | ✅ Done (live answers pending the owner's key) |
 | UI v2 | Complete UI/UX redesign ("Chili & Cream", Space Grotesk, custom icons, logo, new navigation, AI Agent centre) | ✅ Done (DESIGN_SYSTEM.md, deliverables/ui-gallery-v2) |
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.BackendSyncTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:24" hostname="PSSPLAHM-JAYESH" time="0.062">
+  <properties/>
+  <testcase name="parseSetupLink validates HTTPS or local emulator URL and extracts token" classname="com.sapnaskitchen.aiagent.tests.BackendSyncTest" time="0.004"/>
+  <testcase name="BackendConnectionTester fails honestly when unconfigured or 401" classname="com.sapnaskitchen.aiagent.tests.BackendSyncTest" time="0.009"/>
+  <testcase name="BackendSyncEngine connects and auto-syncs menu, paid orders, takeovers and notifications" classname="com.sapnaskitchen.aiagent.tests.BackendSyncTest" time="0.049"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

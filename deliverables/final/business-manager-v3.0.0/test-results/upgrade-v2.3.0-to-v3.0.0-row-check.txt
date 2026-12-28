@@ -1,0 +1,39 @@
+In-place upgrade on emulator sk_test_api35 (Android 15): v2.3.0-automation (DB schema 7) -> v3.0.0-business (DB schema 8)
+Pre = DB copied before installing v3.0.0; Post = DB copied right after first launch of v3.0.0.
+
+schema version: 7 -> 8
+
+table                          pre  post  pre-existing ids missing after upgrade
+app_settings                     -     1  -
+audit_log                      227   231  0
+automation_events                1     1  0
+automation_messages              0     0  0
+backup_metadata                  -     0  -
+conversations                    8    34  0
+customer_addresses               1     1  0
+customers                        1     1  0
+daily_closings                   -     0  -
+delivery_bookings                0     0  0
+expenses                         -     0  -
+kitchen_events                   1     1  0
+menu_documents                   0     0  0
+menu_items                       1     4  0
+messages                        61   286  0
+order_events                     1     1  0
+order_items                      1     1  0
+orders                           1     1  0
+owner_notifications            108   114  0
+payment_qrs                      0     0  0
+payment_records                  0     0  0
+product_cost_history             -     3  -
+product_costs                    -     2  -
+takeover_incidents               4     9  0
+
+Notes:
+- Increases in conversations/messages/takeover_incidents/owner_notifications and menu items 3-4 came from the app's
+  pre-existing cloud-backend sync, which was already paired on this emulator (audit log: 'Cloud backend synced').
+- New tables are empty except product_costs/product_cost_history/app_settings, filled by the one-time catalogue setup.
+
+Existing order after migration: ('SK-261216-001', 'CONFIRMED', 12000, 'UNPAID', 1)
+Its item (price kept, no cost invented): ('Chicken Dry', 12000, 1, None)
+Cost history: [('Chicken Dry', 12000, 0, 'Price before the business manager upgrade'), ('Chicken Dry', 42000, 21000, 'Initial estimate'), ('Chicken Curry', 42000, 22000, 'Initial estimate')]

@@ -57,9 +57,11 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 enum class ReportPeriod(val label: String) {
-    TODAY("Today"), TOMORROW("Tomorrow"), WEEK("This week"), LAST7("Last 7 days"), MONTH("This month"), LAST30("1 month"),
-    LAST_MONTH("Last month"), YEAR("This year"), CUSTOM("Custom"), ALL("All time")
+    TODAY("Today"), YESTERDAY("Yesterday"), WEEK("This week"), LAST_WEEK("Last week"), LAST7("Last 7 days"),
+    MONTH("This month"), LAST30("1 month"), LAST_MONTH("Last month"), YEAR("This year"), CUSTOM("Custom"), ALL("All time")
 }
+
+data class TopCustomerRow(val name: String, val phone: String, val orders: Int, val spentPaise: Long)
 
 data class ReportState(
     val from: LocalDate,
@@ -68,6 +70,7 @@ data class ReportState(
     val summary: FinanceSummary,
     val trend: List<TrendPoint>,
     val products: List<ProductPerformance>,
+    val topCustomers: List<TopCustomerRow>,
     val mix: CustomerMix,
     val days: DayTypeSplit,
     val cancellationPct: Double,
@@ -93,10 +96,12 @@ class ReportsViewModel @Inject constructor(repo: BusinessRepository) : ViewModel
         val minExpenseDate = snap.expenses.minOfOrNull { java.time.Instant.ofEpochMilli(it.spentAt).atZone(zone).toLocalDate() }
         val allStart = listOfNotNull(minOrderDate, minExpenseDate, today.minusYears(1)).min()
         val allEnd = listOfNotNull(maxOrderDate, today.plusDays(1)).max()
+        val thisMonday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         val (from, to) = when (p) {
             ReportPeriod.TODAY -> today to today
-            ReportPeriod.TOMORROW -> today.plusDays(1) to today.plusDays(1)
-            ReportPeriod.WEEK -> today.with(java.time.DayOfWeek.MONDAY) to today
+            ReportPeriod.YESTERDAY -> today.minusDays(1) to today.minusDays(1)
+            ReportPeriod.WEEK -> thisMonday to today
+            ReportPeriod.LAST_WEEK -> thisMonday.minusWeeks(1) to thisMonday.minusDays(1)
             ReportPeriod.LAST7 -> today.minusDays(6) to today
             ReportPeriod.MONTH -> today.withDayOfMonth(1) to today
             ReportPeriod.LAST_MONTH -> today.minusMonths(1).withDayOfMonth(1) to today.withDayOfMonth(1).minusDays(1)
@@ -110,8 +115,21 @@ class ReportsViewModel @Inject constructor(repo: BusinessRepository) : ViewModel
         val bucket = b ?: when { days <= 31 -> FinanceEngine.Bucket.DAY; days <= 120 -> FinanceEngine.Bucket.WEEK; else -> FinanceEngine.Bucket.MONTH }
         val e = snap.engine
         val months = generateSequence(from.withDayOfMonth(1)) { it.plusMonths(1) }.takeWhile { !it.isAfter(to) }.toList()
+        val topCustomers = snap.orders.filter { it.orderAt in range && it.status.isCommitted }
+            .groupBy { it.phone.ifBlank { "id:${it.customerId}" } }
+            .map { (_, os) ->
+                TopCustomerRow(
+                    name = os.first().customerName,
+                    phone = os.first().phone,
+                    orders = os.size,
+                    spentPaise = os.sumOf { it.productRevenuePaise },
+                )
+            }
+            .sortedByDescending { it.spentPaise }
+            .take(10)
         ReportState(
-            from, to, bucket, e.summary(range), e.trend(range, bucket), e.products(range), e.customerMix(range), e.dayTypes(range),
+            from, to, bucket, e.summary(range), e.trend(range, bucket), e.products(range), topCustomers,
+            e.customerMix(range), e.dayTypes(range),
             e.cancellationRatePct(range), months.map { it to e.target(it, today) }, e, range,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -161,26 +179,27 @@ fun BizReportsScreen(onBack: (() -> Unit)? = null, vm: ReportsViewModel = hiltVi
                             when (b) { FinanceEngine.Bucket.DAY -> "Daily"; FinanceEngine.Bucket.WEEK -> "Weekly"; FinanceEngine.Bucket.MONTH -> "Monthly" }
                         }, { vm.bucketOverride.value = it })
                         Spacer(Modifier.height(6.dp))
-                        if (s.trend.all { it.orders == 0 }) EmptyNote("No sales in this period.")
+                        if (s.trend.all { it.orders == 0 && it.expensesPaise == 0L }) EmptyNote("No sales or expenses in this period.")
                         else {
-                            Bars(s.trend.map { it.revenuePaise }, s.trend.map { it.label }, secondary = s.trend.map { it.grossProfitPaise },
-                                primaryLabel = "Revenue", secondaryLabel = "Gross profit")
+                            Bars(s.trend.map { it.revenuePaise }, s.trend.map { it.label }, secondary = s.trend.map { it.expensesPaise },
+                                primaryLabel = "Revenue", secondaryLabel = "Expenses")
                             Spacer(Modifier.height(8.dp))
                             Text("Net profit", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Bars(s.trend.map { it.netProfitPaise }, s.trend.map { it.label }, height = 80.dp)
                             Spacer(Modifier.height(6.dp))
-                            val rows = s.trend.filter { it.orders > 0 || it.netProfitPaise != 0L }.takeLast(31)
+                            val rows = s.trend.filter { it.orders > 0 || it.expensesPaise > 0 || it.netProfitPaise != 0L }.takeLast(31)
                             DataTable(
-                                listOf("Period", "Orders", "Revenue", "Gross", "Net"),
-                                rows.map { listOf(it.label, it.orders.toString(), rupees(it.revenuePaise), rupees(it.grossProfitPaise), rupees(it.netProfitPaise)) } +
+                                listOf("Period", "Orders", "Revenue", "Expenses", "Net"),
+                                rows.map { listOf(it.label, it.orders.toString(), rupees(it.revenuePaise), rupees(it.expensesPaise), rupees(it.netProfitPaise)) } +
                                     listOf(listOf("Total", s.summary.saleOrders.toString(), rupees(s.summary.productRevenuePaise),
-                                        rupees(s.summary.grossProfitPaise), rupees(s.summary.netProfitPaise))),
-                                weights = listOf(1f, 0.7f, 1.2f, 1.1f, 1.1f), emphasizeLast = true,
+                                        rupees(s.summary.totalExpensesPaise), rupees(s.summary.netProfitPaise))),
+                                weights = listOf(1f, 0.7f, 1.15f, 1.1f, 1.1f), emphasizeLast = true,
                             )
                         }
                     }
                 }
                 item { ProductsPanel(s.products) }
+                item { TopCustomersPanel(s.topCustomers) }
                 item { CustomersPanel(s.mix, s.summary) }
                 item { PatternsPanel(s.days, s.cancellationPct, s.summary) }
                 item { TargetsPanel(s.targets) }
@@ -253,6 +272,17 @@ private fun ProductsPanel(list: List<ProductPerformance>) {
             list.map { listOf(it.name, it.quantity.toString(), rupees(it.revenuePaise), rupees(it.costPaise), rupees(it.profitPaise), pct(it.marginPct)) },
             weights = listOf(1.5f, 0.5f, 1.1f, 1f, 1f, 0.8f),
         )
+    }
+}
+
+@Composable
+private fun TopCustomersPanel(list: List<TopCustomerRow>) {
+    Panel(title = "Top customers") {
+        if (list.isEmpty()) { EmptyNote("No customer orders in this period."); return@Panel }
+        val max = list.maxOf { it.spentPaise }.coerceAtLeast(1)
+        list.forEach { c ->
+            RankRow(c.name, rupees(c.spentPaise), c.spentPaise.toFloat() / max, sub = "${c.orders} orders · ${c.phone}")
+        }
     }
 }
 

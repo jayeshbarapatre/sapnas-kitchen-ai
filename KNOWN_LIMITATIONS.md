@@ -31,3 +31,11 @@ These are deliberate, or are caused by what official APIs allow.
 16. The final APK is **debug-signed**. Moving to a release-signed build later means uninstalling, so take an encrypted backup first.
 17. Data lives on one phone. Use **Backup & restore** to keep a copy. Backups do not include API keys, so re-enter them after a restore.
 18. Delivery estimates are approximate (default 180 minutes after confirmation) and are never promised.
+
+## Business manager (v3.0.0)
+- **Cloud code is still in the app.** The earlier cloud-backend sync (`BackendSyncEngine`) and the Firebase Messaging library were kept, because removing features needs the owner's approval. They do nothing unless paired or configured, but on a phone that is already paired, the sync still runs. It also pushes and pulls menu items, which then show up as products without a cost.
+- **Orders from before v3 have no saved cost.** Their profit is overstated, and the app flags this. The **Apply** button on the notice in Products & costing fills them in only when the owner asks.
+- **WhatsApp import is rule-based.** It handles common English/Hinglish/Gujarati-transliterated messages and the WhatsApp export format. Unusual wording can be missed. Nothing is saved until the owner reviews and saves the order.
+- **Fingerprint/face unlock** needs Android 9+ and an enrolled biometric. It was not tested with a real fingerprint (the emulator had none enrolled). The PIN always works.
+- **Forgotten PIN:** the only way back in is clearing the app's data, which deletes everything. Keep backups.
+- **Debug-signed APK, tested on an emulator only.** It was not run on a physical phone.

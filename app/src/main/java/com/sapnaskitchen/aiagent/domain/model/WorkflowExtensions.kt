@@ -14,6 +14,8 @@ enum class OrderPaymentStatus(val label: String) {
     PAID_VERIFIED("Paid (Verified)"),
     PAYMENT_FAILED("Payment failed"),
     REFUNDED("Refunded"),
+    /** v8: some money received, balance still due. */
+    PARTIALLY_PAID("Partially paid"),
 }
 
 enum class PaymentMethod(val label: String) {
@@ -22,6 +24,10 @@ enum class PaymentMethod(val label: String) {
     MANUAL_RECONCILED("Manual transaction reconciliation"),
     /** In-app sandbox only. No money moved; never produced by a real gateway. */
     SANDBOX_SIMULATED("Sandbox test payment (no real money)"),
+    // v8: owner-recorded payments.
+    UPI("UPI"),
+    CASH("Cash"),
+    OTHER("Other"),
 }
 
 enum class PaymentRecordStatus(val label: String) {
@@ -30,6 +36,8 @@ enum class PaymentRecordStatus(val label: String) {
     SCREENSHOT_REVIEW("Screenshot awaiting review"),
     VERIFIED("Verified"),
     FAILED("Failed"),
+    /** v8: money returned to the customer (amount stored positive). */
+    REFUND("Refund"),
 }
 
 data class PaymentRecord(

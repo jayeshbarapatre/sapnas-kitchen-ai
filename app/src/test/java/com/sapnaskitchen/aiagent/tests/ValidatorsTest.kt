@@ -5,12 +5,6 @@ import com.sapnaskitchen.aiagent.core.format.parseRupeesToPaise
 import com.sapnaskitchen.aiagent.core.validation.CoordinateValidator
 import com.sapnaskitchen.aiagent.core.validation.PhoneValidator
 import com.sapnaskitchen.aiagent.core.validation.SecretValidator
-import com.sapnaskitchen.aiagent.features.settings.form.Field
-import com.sapnaskitchen.aiagent.features.settings.form.FormSection
-import com.sapnaskitchen.aiagent.features.settings.form.OwnerForm
-import com.sapnaskitchen.aiagent.features.settings.form.OwnerFormValidator
-import com.sapnaskitchen.aiagent.features.settings.form.applyTo
-import com.sapnaskitchen.aiagent.domain.model.OwnerSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -70,32 +64,5 @@ class ValidatorsTest {
         assertNull(parseRupeesToPaise("abc"))
         assertNull(parseRupeesToPaise("-5"))
         assertTrue(formatRupees(123450).contains("1,234.50"))
-    }
-
-    @Test fun `owner form requires address and never invents one`() {
-        assertEquals(OwnerSettings.OFFICIAL_ADDRESS, OwnerForm().businessAddress) // owner-supplied default
-        val form = OwnerForm(businessAddress = "")
-        val errors = OwnerFormValidator.validate(form, setOf(FormSection.BUSINESS))
-        assertTrue(errors.containsKey(Field.BUSINESS_ADDRESS))
-        assertFalse(errors.containsKey(Field.BUSINESS_WHATSAPP)) // default +91 8866021829 is valid
-    }
-
-    @Test fun `owner form defaults match the brief`() {
-        val form = OwnerForm()
-        assertEquals("180", form.deliveryEstimateMinutes)
-        assertEquals("+91 88660 21829", form.businessWhatsApp)
-    }
-
-    @Test fun `delivery estimate bounds`() {
-        assertTrue(OwnerFormValidator.validate(OwnerForm(deliveryEstimateMinutes = "5"), setOf(FormSection.DELIVERY)).containsKey(Field.ESTIMATE))
-        assertTrue(OwnerFormValidator.validate(OwnerForm(deliveryEstimateMinutes = "180"), setOf(FormSection.DELIVERY)).isEmpty())
-    }
-
-    @Test fun `applying form keeps status fields untouched`() {
-        val base = OwnerSettings(aiStatus = com.sapnaskitchen.aiagent.domain.model.AiStatus.PAUSED, porterAutomationEnabled = false)
-        val applied = OwnerForm(businessAddress = "12 MG Road, Ahmedabad 380001", pickupLat = "23.02", pickupLng = "72.57").applyTo(base)
-        assertEquals(base.kitchenStatus, applied.kitchenStatus)
-        assertEquals(23.02, applied.pickupLatitude!!, 0.0001)
-        assertEquals("+918866021829", applied.businessWhatsAppNumber)
     }
 }

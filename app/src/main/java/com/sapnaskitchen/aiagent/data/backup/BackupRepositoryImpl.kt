@@ -70,14 +70,25 @@ data class BackupPayload(
     val orderEvents: List<OrderEventEntity> = emptyList(),
     val kitchenEvents: List<KitchenEventEntity> = emptyList(),
     val automationEvents: List<AutomationEventEntity> = emptyList(),
+    // ---- format 3 (schema v8, business manager) ----
+    val schemaVersion: Int = 0,
+    val paymentRecords: List<com.sapnaskitchen.aiagent.database.entity.PaymentRecordEntity> = emptyList(),
+    val productCosts: List<com.sapnaskitchen.aiagent.database.entity.ProductCostEntity> = emptyList(),
+    val productCostHistory: List<com.sapnaskitchen.aiagent.database.entity.ProductCostHistoryEntity> = emptyList(),
+    val expenses: List<com.sapnaskitchen.aiagent.database.entity.ExpenseEntity> = emptyList(),
+    val dailyClosings: List<com.sapnaskitchen.aiagent.database.entity.DailyClosingEntity> = emptyList(),
+    val appSettings: List<com.sapnaskitchen.aiagent.database.entity.AppSettingEntity> = emptyList(),
+    val backupLog: List<com.sapnaskitchen.aiagent.database.entity.BackupMetadataEntity> = emptyList(),
 ) {
-    companion object { const val CURRENT_FORMAT = 2 }
+    companion object { const val CURRENT_FORMAT = 3 }
 }
 
 /**
  * Backups contain business data and non-secret settings only. API keys and tokens are bound to
  * this device's Keystore and are deliberately excluded; they must be re-entered after a restore.
  */
+const val SCHEMA_VERSION = 8
+
 @Singleton
 class BackupRepositoryImpl @Inject constructor(
     private val db: SkDatabase,
@@ -110,28 +121,66 @@ class BackupRepositoryImpl @Inject constructor(
                     orderEvents = db.orderDao().allEvents(),
                     kitchenEvents = db.eventDao().allKitchenEvents(),
                     automationEvents = db.eventDao().allAutomationEvents(),
+                    schemaVersion = SCHEMA_VERSION,
+                    paymentRecords = db.businessDao().allPayments(),
+                    productCosts = db.businessDao().allCosts(),
+                    productCostHistory = db.businessDao().allCostHistory(),
+                    expenses = db.businessDao().allExpenses(),
+                    dailyClosings = db.businessDao().allClosings(),
+                    // App-lock PIN data stays on this phone only.
+                    appSettings = db.businessDao().settings().filterNot { it.key.startsWith("lock.") },
+                    backupLog = db.businessDao().allBackupMetadata(),
                 )
             }
         }
         val encrypted = withContext(Dispatchers.Default) {
-            BackupCrypto.encrypt(json.encodeToString(BackupPayload.serializer(), payload).toByteArray(), password)
+            val bytes = BackupCrypto.encrypt(json.encodeToString(BackupPayload.serializer(), payload).toByteArray(), password)
+            // Validate before handing the file over: it must decrypt and parse back to the same record counts.
+            val check = decode(bytes, password)
+            check(check.orders.size == payload.orders.size && check.expenses.size == payload.expenses.size) { "Backup verification failed" }
+            bytes
         }
         withContext(Dispatchers.IO) { writeTo(encrypted) }
         audit.log(AuditCategory.BACKUP, "Encrypted backup exported", "${payload.orders.size} orders, ${payload.menu.size} menu items")
-        return BackupStats(payload.menu.size, payload.orders.size, payload.conversations.size, payload.createdAt, payload.customers.size)
+        return payload.stats()
     }
 
-    override suspend fun restore(encrypted: ByteArray, password: CharArray): BackupStats {
-        val payload = withContext(Dispatchers.Default) {
-            val plain = BackupCrypto.decrypt(encrypted, password)
-            try {
-                json.decodeFromString(BackupPayload.serializer(), plain.decodeToString())
-            } catch (e: Exception) {
-                throw BackupCrypto.InvalidBackupException("Backup content could not be read")
-            }
+    private fun BackupPayload.stats() = BackupStats(
+        menu.size, orders.size, conversations.size, createdAt, customers.size,
+        expenses = expenses.size, payments = paymentRecords.size, formatVersion = formatVersion, schemaVersion = schemaVersion,
+    )
+
+    private fun decode(encrypted: ByteArray, password: CharArray): BackupPayload {
+        val plain = BackupCrypto.decrypt(encrypted, password)
+        val payload = try {
+            json.decodeFromString(BackupPayload.serializer(), plain.decodeToString())
+        } catch (e: Exception) {
+            throw BackupCrypto.InvalidBackupException("Backup content could not be read")
         }
+        if (payload.formatVersion > BackupPayload.CURRENT_FORMAT || payload.schemaVersion > SCHEMA_VERSION) {
+            throw BackupCrypto.InvalidBackupException("This backup was made by a newer version of the app. Update the app first.")
+        }
+        val orderIds = payload.orders.map { it.id }.toSet()
+        if (payload.orderItems.any { it.orderId !in orderIds } || payload.paymentRecords.any { it.orderId !in orderIds }) {
+            throw BackupCrypto.InvalidBackupException("Backup is inconsistent (items or payments without an order)")
+        }
+        return payload
+    }
+
+    override suspend fun inspect(encrypted: ByteArray, password: CharArray): BackupStats =
+        withContext(Dispatchers.Default) { decode(encrypted, password).stats() }
+
+    override suspend fun restore(encrypted: ByteArray, password: CharArray): BackupStats {
+        val payload = withContext(Dispatchers.Default) { decode(encrypted, password) }
         withContext(Dispatchers.IO) {
             db.withTransaction {
+                val biz = db.businessDao()
+                biz.clearExpenses()
+                biz.clearClosings()
+                biz.clearPayments()
+                biz.clearCostHistory()
+                biz.clearCosts()
+                biz.clearPortableSettings()
                 db.orderDao().clear()
                 db.conversationDao().clear()
                 db.customerDao().clear()
@@ -152,6 +201,15 @@ class BackupRepositoryImpl @Inject constructor(
                 db.auditDao().insertAll(payload.auditLog)
                 db.eventDao().insertKitchenEvents(payload.kitchenEvents)
                 db.eventDao().insertAutomationEvents(payload.automationEvents)
+                biz.insertCosts(payload.productCosts)
+                biz.insertCostHistoryAll(payload.productCostHistory)
+                biz.insertPayments(payload.paymentRecords)
+                biz.insertExpenses(payload.expenses)
+                biz.insertClosings(payload.dailyClosings)
+                biz.insertSettings(payload.appSettings.filterNot { it.key.startsWith("lock.") })
+                biz.insertBackupMetadataAll(payload.backupLog)
+                // Backups from before schema v8 have no business date: use the creation time, as the v8 migration does.
+                db.openHelper.writableDatabase.execSQL("UPDATE orders SET orderAt = createdAt WHERE orderAt = 0")
             }
         }
         // Safety: a restore never re-opens the kitchen or re-enables automation.
@@ -166,7 +224,7 @@ class BackupRepositoryImpl @Inject constructor(
             AuditCategory.BACKUP, "Backup restored",
             "Kitchen CLOSED, AI PAUSED, Porter automation OFF. Re-enter API credentials.",
         )
-        return BackupStats(payload.menu.size, payload.orders.size, payload.conversations.size, payload.createdAt, payload.customers.size)
+        return payload.stats()
     }
 
     private fun BackupPayload.legacyBookings(): List<DeliveryBookingEntity> {

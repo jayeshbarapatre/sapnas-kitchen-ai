@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.PorterBookingClientTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:25" hostname="PSSPLAHM-JAYESH" time="0.024">
+  <properties/>
+  <testcase name="success without a Porter booking id is a failure, never an invented reference" classname="com.sapnaskitchen.aiagent.tests.PorterBookingClientTest" time="0.013"/>
+  <testcase name="http error is reported as failure" classname="com.sapnaskitchen.aiagent.tests.PorterBookingClientTest" time="0.005"/>
+  <testcase name="real booking id and tracking url are kept exactly as Porter returned them" classname="com.sapnaskitchen.aiagent.tests.PorterBookingClientTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

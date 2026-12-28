@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:25" hostname="PSSPLAHM-JAYESH" time="0.074">
+  <properties/>
+  <testcase name="no active menu alerts owner and marks FAILED" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.02"/>
+  <testcase name="S09 successful booking with tracking URL prepares tracking message for that customer" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.024"/>
+  <testcase name="menu detector ignores ordinary messages" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.001"/>
+  <testcase name="tracking link must be https" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.002"/>
+  <testcase name="menu auto-reply off prepares nothing" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.004"/>
+  <testcase name="S10 Porter booking failure prepares no tracking link" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.004"/>
+  <testcase name="S01 English menu request prepares active menu for the customer" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.004"/>
+  <testcase name="S05 order confirmation prepares QR message with order number and total" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.004"/>
+  <testcase name="S14 duplicate notification never prepares duplicate messages" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.003"/>
+  <testcase name="S03 Gujarati menu request is detected with PDF flag" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.004"/>
+  <testcase name="S02 Hindi menu request is detected" classname="com.sapnaskitchen.aiagent.tests.MessagingAutomationTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

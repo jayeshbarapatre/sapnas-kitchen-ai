@@ -71,3 +71,10 @@ Migrations `1→2`, `2→3` and `3→4` are all additive or copy-based (no destr
 ## Settings and secrets
 - `OwnerSettings` and `IntegrationConfig` are stored as JSON in DataStore and contain no secrets.
 - Secrets are kept in `CredentialVault`, encrypted with AES-GCM using a Keystore key, and are never logged or backed up.
+
+## Business manager layer (v3.0.0, Room v8)
+- `database/entity/BusinessEntities.kt` + `dao/BusinessDao.kt`: `product_costs` (1:1 with `menu_items`, kept separate because menu sync rewrites menu rows), `product_cost_history`, `expenses`, `daily_closings`, `app_settings`, `backup_metadata`. Orders gained `discountPaise`, `paymentMethod`, `area`, `orderAt`; order items gained the per-item `unitCostPaise` snapshot. `MIGRATION_7_8` only adds tables and columns, then backfills `orderAt`.
+- `domain/business/`: `BusinessModels` (6 business statuses mapped onto the 17 stored states; payment status and method; expense categories), `FinanceEngine` (pure Kotlin: P&L, trends, product performance, target, customer mix, closing figures), `WhatsAppOrderParser` (offline rules).
+- `data/business/BusinessRepository`: transactional writes (orders + customer upsert by normalised phone + cost snapshots + payments), one shared `live` snapshot for all screens, settings, closings, backup log. `CsvExporter`, `AppLock` (PBKDF2 PIN hash, never backed up).
+- Profit rules: revenue = item sales − discount, without delivery charges, counting only orders recognised as sales (from Confirmed by default; Delivered-only as an option). Gross = revenue − saved item costs. Net = gross − non-ingredient expenses. Ingredient expenses are not subtracted again unless "Actual purchases" mode is chosen.
+- UI: `features/business/*` (Home, Orders, Order editor/detail, Customers, Products, Expenses, Reports, Daily closing, Data & backup, Settings/Lock, WhatsApp import, More hub). Previous automation screens remain reachable from More.

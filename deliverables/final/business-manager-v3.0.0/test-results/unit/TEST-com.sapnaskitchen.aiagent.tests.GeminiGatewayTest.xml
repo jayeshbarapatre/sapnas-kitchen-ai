@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:25" hostname="PSSPLAHM-JAYESH" time="0.204">
+  <properties/>
+  <testcase name="bad model output is a failure, not a guess" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.047"/>
+  <testcase name="gujarati order is parsed" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.009"/>
+  <testcase name="english order is parsed and tokens are counted" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.007"/>
+  <testcase name="tester succeeds only when the selected model is offered to the key" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.011"/>
+  <testcase name="invalid key pauses AI and notifies" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.009"/>
+  <testcase name="fenced json answers are accepted" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.007"/>
+  <testcase name="usage counters reset on a new day" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.007"/>
+  <testcase name="per-minute app limit is enforced" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.008"/>
+  <testcase name="network failure is reported once without retry or pause" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.007"/>
+  <testcase name="classifier maps provider errors" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.001"/>
+  <testcase name="request uses header key, JSON mode, token cap, menu names only and no customer data" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.006"/>
+  <testcase name="grok cannot be used and makes no network calls" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.003"/>
+  <testcase name="provider unavailable 503 is recorded without retry or pause" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.006"/>
+  <testcase name="hindi menu question is parsed" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.006"/>
+  <testcase name="dishes not on the menu are dropped even if the model invents them" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.01"/>
+  <testcase name="tester reports invalid key and missing key honestly" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.012"/>
+  <testcase name="quota exhausted pauses AI, notifies owner, blocks further calls and never uses OpenAI" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.018"/>
+  <testcase name="per-minute 429 only cools down and does not pause AI" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.01"/>
+  <testcase name="app daily limit stops requests before they are sent and pauses AI" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.008"/>
+  <testcase name="long messages are truncated before sending" classname="com.sapnaskitchen.aiagent.tests.GeminiGatewayTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

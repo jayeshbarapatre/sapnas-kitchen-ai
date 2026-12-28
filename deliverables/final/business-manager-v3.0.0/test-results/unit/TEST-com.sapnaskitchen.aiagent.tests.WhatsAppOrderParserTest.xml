@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:26" hostname="PSSPLAHM-JAYESH" time="0.031">
+  <properties/>
+  <testcase name="structured message extracts every field" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.014"/>
+  <testcase name="single-line message with name label without colon keeps name and note out of the address" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.004"/>
+  <testcase name="maps link is kept and not treated as address text" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="comma separated address without keywords in every part is kept whole" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="weight converts to 500 g portions with medium confidence" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="my name is phrase" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.002"/>
+  <testcase name="hindi number words and suffix quantities" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="text without products never produces items" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="phone formats with country code and spaces" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.0"/>
+  <testcase name="whatsapp export line uses sender as name" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="missing quantity is assumed and flagged" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <testcase name="two phone numbers are flagged" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.002"/>
+  <testcase name="android export format with dash" classname="com.sapnaskitchen.aiagent.tests.WhatsAppOrderParserTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

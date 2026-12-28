@@ -353,7 +353,7 @@ class EditOrderUseCase @Inject constructor(
             items = priced,
             subtotalPaise = subtotal,
             deliveryFeePaise = edit.deliveryFeePaise,
-            totalPaise = subtotal + edit.deliveryFeePaise,
+            totalPaise = (subtotal - order.discountPaise).coerceAtLeast(0) + edit.deliveryFeePaise,
             notes = edit.notes.trim(),
             priorityRequested = edit.priorityRequested,
             priorityNote = edit.priorityNote.trim(),

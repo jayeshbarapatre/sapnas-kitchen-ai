@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-24T14:18:24" hostname="PSSPLAHM-JAYESH" time="0.137">
+  <properties/>
+  <testcase name="delivered-only recognition ignores orders still in progress" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.013"/>
+  <testcase name="net profit subtracts only operating expenses so ingredients are not counted twice" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.004"/>
+  <testcase name="csv cells are escaped and protected from formula injection" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.004"/>
+  <testcase name="weekday versus sunday split counts calendar days" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.003"/>
+  <testcase name="cancellation rate" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.001"/>
+  <testcase name="daily weekly and monthly trends add up to the period total" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.007"/>
+  <testcase name="cancelled order with money received appears as refund due, not as a sale" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.0"/>
+  <testcase name="new versus repeat customers and retention" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.002"/>
+  <testcase name="pin hashing never stores the pin and verifies correctly" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.095"/>
+  <testcase name="revenue excludes cancelled and unconfirmed orders and delivery charges" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.001"/>
+  <testcase name="adding a general expense lowers net profit by exactly that amount" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.0"/>
+  <testcase name="target compares with previous month when history exists" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.002"/>
+  <testcase name="monthly target uses calendar days and remaining days including today" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.002"/>
+  <testcase name="profit uses each order's own cost snapshot" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.0"/>
+  <testcase name="payment status rules" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.001"/>
+  <testcase name="discount reduces product revenue and is spread over products" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.001"/>
+  <testcase name="stored lifecycle statuses map onto the six business statuses" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.001"/>
+  <testcase name="partial payment leaves the right balance and status" classname="com.sapnaskitchen.aiagent.tests.BusinessEngineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

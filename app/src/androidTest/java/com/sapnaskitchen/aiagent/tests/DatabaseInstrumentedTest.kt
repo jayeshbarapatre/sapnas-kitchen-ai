@@ -129,7 +129,8 @@ class DatabaseInstrumentedTest {
         helper.runMigrationsAndValidate(name, 5, true, SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4, SkDatabase.MIGRATION_4_5).close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val room = Room.databaseBuilder(ctx, SkDatabase::class.java, name)
-            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4, SkDatabase.MIGRATION_4_5).build()
+            .addMigrations(SkDatabase.MIGRATION_1_2, SkDatabase.MIGRATION_2_3, SkDatabase.MIGRATION_3_4, SkDatabase.MIGRATION_4_5,
+                SkDatabase.MIGRATION_5_6, SkDatabase.MIGRATION_6_7, SkDatabase.MIGRATION_7_8).build()
         runTest {
             val o = room.orderDao().get(1)!!
             assertEquals("CONFIRMED", o.order.status)

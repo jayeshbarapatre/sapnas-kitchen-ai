@@ -99,7 +99,7 @@ internal fun OrderWithDetails.toDomain() = Order(
     deliveryAddress = order.deliveryAddress,
     status = OrderStatus.fromStored(order.status),
     source = safeEnum(order.source, OrderSource.MANUAL),
-    items = items.map { OrderItem(it.id, it.menuItemId, it.name, it.unitPricePaise, it.quantity) },
+    items = items.map { OrderItem(it.id, it.menuItemId, it.name, it.unitPricePaise, it.quantity, it.unitCostPaise) },
     subtotalPaise = order.subtotalPaise,
     deliveryFeePaise = order.deliveryFeePaise,
     totalPaise = order.totalPaise,
@@ -130,6 +130,10 @@ internal fun OrderWithDetails.toDomain() = Order(
     paidAmountPaise = order.paidAmountPaise,
     paymentVerifiedAt = order.paymentVerifiedAt,
     paymentReference = order.paymentReference,
+    discountPaise = order.discountPaise,
+    paymentMethod = order.paymentMethod,
+    area = order.area,
+    orderAt = if (order.orderAt > 0) order.orderAt else order.createdAt,
 )
 
 private fun Order.toEntity(customerId: Long?) = OrderEntity(
@@ -144,6 +148,7 @@ private fun Order.toEntity(customerId: Long?) = OrderEntity(
     priorityRequested = priorityRequested, priorityNote = priorityNote, conversationId = conversationId,
     requestKey = requestKey, paymentStatus = paymentStatus.name, paidAmountPaise = paidAmountPaise,
     paymentVerifiedAt = paymentVerifiedAt, paymentReference = paymentReference,
+    discountPaise = discountPaise, paymentMethod = paymentMethod, area = area, orderAt = orderAt,
 )
 
 private fun OrderEventEntity.toDomain() = OrderEvent(
@@ -312,13 +317,16 @@ class OrderRepositoryImpl @Inject constructor(
                     priorityNote = request.priorityNote,
                     conversationId = request.conversationId,
                     requestKey = request.requestKey,
+                    orderAt = now,
                 ),
             )
+            val costs = costSnapshot()
             orderDao.insertItems(
                 request.items.map {
                     OrderItemEntity(
                         orderId = orderId, menuItemId = it.menuItemId, name = it.name,
                         unitPricePaise = it.unitPricePaise, quantity = it.quantity,
+                        unitCostPaise = it.unitCostPaise ?: it.menuItemId?.let(costs::get),
                     )
                 },
             )
@@ -331,6 +339,9 @@ class OrderRepositoryImpl @Inject constructor(
             orderId
         }
     }
+
+    /** Current unit cost per product id (v8 costing). */
+    private suspend fun costSnapshot(): Map<Long, Long> = db.businessDao().costs().associate { it.productId to it.unitCostPaise }
 
     private suspend fun resolveDropAddress(customerId: Long, request: NewOrderRequest, now: Long): Long {
         request.dropAddressId?.let { id ->
@@ -373,11 +384,15 @@ class OrderRepositoryImpl @Inject constructor(
             val current = orderDao.get(order.id) ?: return@withTransaction
             orderDao.update(order.copy(updatedAt = clock.now()).toEntity(current.order.customerId))
             if (replaceItems) {
+                // Keep each line's cost snapshot; a line without one gets today's cost (the moment it was added).
+                val previous = current.items.associate { it.menuItemId to it.unitCostPaise }
+                val costs = costSnapshot()
                 orderDao.deleteItems(order.id)
                 orderDao.insertItems(
                     order.items.map {
                         OrderItemEntity(orderId = order.id, menuItemId = it.menuItemId, name = it.name,
-                            unitPricePaise = it.unitPricePaise, quantity = it.quantity)
+                            unitPricePaise = it.unitPricePaise, quantity = it.quantity,
+                            unitCostPaise = it.unitCostPaise ?: previous[it.menuItemId] ?: it.menuItemId?.let(costs::get))
                     },
                 )
             }

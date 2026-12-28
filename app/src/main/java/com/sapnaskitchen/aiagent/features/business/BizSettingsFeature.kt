@@ -1,0 +1,305 @@
+package com.sapnaskitchen.aiagent.features.business
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.CancellationSignal
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.sapnaskitchen.aiagent.data.business.AppLock
+import com.sapnaskitchen.aiagent.data.business.BusinessRepository
+import com.sapnaskitchen.aiagent.data.business.LockConfig
+import com.sapnaskitchen.aiagent.data.business.PinHasher
+import com.sapnaskitchen.aiagent.domain.business.BizSettings
+import com.sapnaskitchen.aiagent.domain.business.ProfitMode
+import com.sapnaskitchen.aiagent.domain.business.SaleRecognition
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+@HiltViewModel
+class BizSettingsViewModel @Inject constructor(private val repo: BusinessRepository, private val lock: AppLock) : ViewModel() {
+    val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val lockConfig = MutableStateFlow(LockConfig())
+    private val msg = Channel<String>(Channel.BUFFERED)
+    val messages = msg.receiveAsFlow()
+
+    init { refreshLock() }
+
+    private fun refreshLock() = viewModelScope.launch { lockConfig.value = lock.config() }
+
+    fun setTarget(text: String) = viewModelScope.launch {
+        val n = text.trim().toIntOrNull()
+        if (n == null || n !in 1..10_000) { msg.send("Enter a target between 1 and 10,000 orders"); return@launch }
+        repo.setMonthlyTarget(n); msg.send("Monthly target set to $n orders")
+    }
+
+    fun setProfitMode(m: ProfitMode) = viewModelScope.launch { repo.setProfitMode(m) }
+    fun setRecognition(r: SaleRecognition) = viewModelScope.launch { repo.setRecognition(r) }
+
+    fun setPin(pin: String) = viewModelScope.launch {
+        withContext(Dispatchers.Default) { lock.setPin(pin) }
+        refreshLock(); msg.send("App lock is on")
+    }
+
+    fun disableLock() = viewModelScope.launch { lock.disable(); refreshLock(); msg.send("App lock is off") }
+    fun setBiometric(on: Boolean) = viewModelScope.launch { lock.setBiometric(on); refreshLock() }
+}
+
+fun biometricAvailable(context: Context): Boolean = runCatching { biometricCheck(context) }.getOrDefault(false)
+
+private fun biometricCheck(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_FINGERPRINT)
+    val bm = context.getSystemService(BiometricManager::class.java) ?: return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+    else @Suppress("DEPRECATION") bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+}
+
+/** Shows the system biometric prompt (Android 9+), using the framework API so no extra library is needed. */
+fun showBiometricPrompt(context: Context, onSuccess: () -> Unit, onFail: (String) -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) { onFail("Biometric unlock needs Android 9 or newer"); return }
+    val prompt = BiometricPrompt.Builder(context)
+        .setTitle("Unlock Sapna's Kitchen")
+        .setNegativeButton("Use PIN", context.mainExecutor) { _, _ -> onFail("") }
+        .build()
+    runCatching {
+        prompt.authenticate(CancellationSignal(), context.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = onSuccess()
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) = onFail(errString?.toString().orEmpty())
+        })
+    }.onFailure { onFail(it.message.orEmpty()) }
+}
+
+@Composable
+fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsViewModel = hiltViewModel()) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val lockCfg by vm.lockConfig.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var pinDialog by remember { mutableStateOf(false) }
+    BizScaffold(title = "Business settings", onBack = onBack, messages = vm.messages) { pad ->
+        val s = settings ?: BizSettings()
+        var target by rememberText(s.monthlyTarget, s.monthlyTarget.toString())
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(Biz.pad, 4.dp, Biz.pad, 32.dp),
+            verticalArrangement = Arrangement.spacedBy(Biz.gap)) {
+            item {
+                Panel(title = "Monthly order target") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Field(target, { v -> target = v.filter(Char::isDigit).take(5) }, "Orders per month", Modifier.weight(1f), KeyboardType.Number)
+                        Spacer(Modifier.width(8.dp))
+                        ActionButton("Save", { vm.setTarget(target) }, enabled = target.toIntOrNull() != s.monthlyTarget)
+                    }
+                    Text("Progress uses calendar days and counts orders that are counted as sales (see below).", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item {
+                Panel(title = "When does an order count as a sale?") {
+                    Segmented(SaleRecognition.entries, s.recognition, {
+                        when (it) { SaleRecognition.CONFIRMED_ONWARD -> "From confirmed"; SaleRecognition.DELIVERED_ONLY -> "Only delivered" }
+                    }, vm::setRecognition)
+                    Text(
+                        when (s.recognition) {
+                            SaleRecognition.CONFIRMED_ONWARD -> "Confirmed, preparing, ready and delivered orders count. Received (unconfirmed) and cancelled orders do not."
+                            SaleRecognition.DELIVERED_ONLY -> "Only delivered orders count towards sales, profit and the target."
+                        }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            item {
+                Panel(title = "Product cost for profit") {
+                    Segmented(ProfitMode.entries, s.profitMode, {
+                        when (it) { ProfitMode.ESTIMATED_COSTS -> "Per-order cost"; ProfitMode.ACTUAL_PURCHASES -> "Actual purchases" }
+                    }, vm::setProfitMode)
+                    Text(
+                        when (s.profitMode) {
+                            ProfitMode.ESTIMATED_COSTS -> "Uses the cost saved on each order item (recommended). Ingredient expenses (chicken, packaging, masala, oil, gas) " +
+                                "are tracked as cash-out but not subtracted again, so nothing is counted twice."
+                            ProfitMode.ACTUAL_PURCHASES -> "Uses ingredient expenses entered in the period as product cost. Per-order cost estimates are ignored for profit."
+                        }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            item {
+                Panel(title = "App lock") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("PIN lock", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Asks for a PIN when the app opens or after 1 minute in the background.", fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(lockCfg.enabled, { on -> if (on) pinDialog = true else vm.disableLock() })
+                    }
+                    if (lockCfg.enabled) {
+                        TextButton({ pinDialog = true }) { Text("Change PIN") }
+                        val bioOk = remember { biometricAvailable(ctx) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Fingerprint / face unlock", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(if (bioOk) "PIN still works as a fallback." else "Not available on this phone (needs Android 9+ and an enrolled biometric).",
+                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(lockCfg.biometric && bioOk, vm::setBiometric, enabled = bioOk)
+                        }
+                    }
+                    Text("Forgot the PIN? The only way back in is clearing app data, which deletes everything — keep backups.", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            item {
+                Panel(title = "Appearance", onClick = onTheme) {
+                    Text("Theme (light / dark / system) and other app settings →", fontSize = 13.sp)
+                }
+            }
+        }
+    }
+    if (pinDialog) SetPinDialog({ pinDialog = false }) { vm.setPin(it); pinDialog = false }
+}
+
+@Composable
+private fun SetPinDialog(onDismiss: () -> Unit, onSet: (String) -> Unit) {
+    var a by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    val err = when {
+        a.isNotEmpty() && !PinHasher.isValidPin(a) -> "4 to 6 digits"
+        b.isNotEmpty() && a != b -> "PINs do not match"
+        else -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set app PIN") },
+        text = {
+            Column {
+                PinInput(a, { a = it }, "New PIN", err)
+                PinInput(b, { b = it }, "Repeat PIN", null)
+            }
+        },
+        confirmButton = { TextButton({ onSet(a) }, enabled = PinHasher.isValidPin(a) && a == b) { Text("Set PIN") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun PinInput(value: String, onChange: (String) -> Unit, label: String, error: String?, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value, { v -> onChange(v.filter(Char::isDigit).take(6)) }, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+        visualTransformation = PasswordVisualTransformation(), isError = error != null, supportingText = error?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), shape = Biz.small,
+        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, letterSpacing = 8.sp),
+    )
+}
+
+// ------------------------------------------------------------------------------------------------------------- lock screen
+@HiltViewModel
+class LockViewModel @Inject constructor(private val lock: AppLock) : ViewModel() {
+    val config = MutableStateFlow<LockConfig?>(null)
+    val error = MutableStateFlow<String?>(null)
+    private var failures = 0
+    init { viewModelScope.launch { config.value = lock.config() } }
+
+    fun submit(pin: String, clear: () -> Unit) = viewModelScope.launch {
+        val ok = withContext(Dispatchers.Default) { lock.verify(pin) }
+        if (!ok) {
+            failures++
+            error.value = "Wrong PIN" + if (failures >= 3) " ($failures attempts)" else ""
+            if (failures >= 5) kotlinx.coroutines.delay(failures * 1_000L)
+            clear()
+        }
+    }
+
+    fun biometricOk() = lock.unlockedByBiometric()
+}
+
+@Composable
+fun LockScreen(vm: LockViewModel = hiltViewModel()) {
+    val cfg by vm.config.collectAsStateWithLifecycle()
+    val err by vm.error.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    val bio = cfg?.biometric == true && remember { biometricAvailable(ctx) }
+    val askBio = { showBiometricPrompt(ctx.findActivityContext(), vm::biometricOk) { } }
+    LaunchedEffect(bio) { if (bio) askBio() }
+    // Back must not reach the screens underneath the lock.
+    androidx.activity.compose.BackHandler { (ctx.findActivityContext() as? android.app.Activity)?.moveTaskToBack(true) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            Column(Modifier.widthIn(max = 320.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(56.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Lock, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+                Text("Sapna's Kitchen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Enter your PIN", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                PinInput(pin, { pin = it; vm.error.value = null }, "PIN", err)
+                Spacer(Modifier.height(8.dp))
+                ActionButton("Unlock", { vm.submit(pin) { pin = "" } }, Modifier.fillMaxWidth(), enabled = pin.length >= 4)
+                if (bio) {
+                    Spacer(Modifier.height(8.dp))
+                    ActionButton("Use fingerprint / face", { askBio() }, Modifier.fillMaxWidth(), icon = Icons.Filled.Fingerprint, primary = false)
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivityContext(): Context = when (this) {
+    is android.app.Activity -> this
+    is ContextWrapper -> baseContext.findActivityContext()
+    else -> this
+}

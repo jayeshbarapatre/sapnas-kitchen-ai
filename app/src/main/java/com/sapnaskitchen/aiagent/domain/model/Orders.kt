@@ -115,6 +115,8 @@ data class OrderItem(
     val name: String,
     val unitPricePaise: Long,
     val quantity: Int,
+    /** v8: unit cost snapshot taken when the order was saved. Null = no cost recorded. Never re-read from the product. */
+    val unitCostPaise: Long? = null,
 ) {
     val lineTotalPaise: Long get() = unitPricePaise * quantity
 }
@@ -212,6 +214,12 @@ data class Order(
     val paidAmountPaise: Long = 0,
     val paymentVerifiedAt: Long? = null,
     val paymentReference: String? = null,
+    // ---- v8 business fields ----
+    val discountPaise: Long = 0,
+    val paymentMethod: String = "",
+    val area: String = "",
+    /** Business date of the order; equals createdAt unless the owner back-dated a late entry. */
+    val orderAt: Long = createdAt,
 ) {
     val itemCount: Int get() = items.sumOf { it.quantity }
 
