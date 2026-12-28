@@ -1161,10 +1161,20 @@
     }
 
     // EXPENSES
+    const EXP_CAT_LABELS = {
+      RAW_CHICKEN: 'Chicken', 'Chicken Purchase': 'Chicken',
+      MUTTON: 'Mutton', 'Mutton Purchase': 'Mutton',
+      MATERIAL: 'Material', BAG: 'Bag', PLASTIC_CONTAINER: 'Plastic Container',
+      PETROL: 'Petrol Expense', PACKAGING: 'Packaging', MASALA: 'Masala & Ingredients',
+      OIL: 'Oil', GAS: 'Gas', ELECTRICITY: 'Electricity',
+      DELIVERY_SUBSIDY: 'Delivery Charges', MARKETING: 'Marketing', MISCELLANEOUS: 'Other Expenses',
+    };
+    function normExpCat(c) { return EXP_CAT_LABELS[c] || c || 'Other Expenses'; }
     function setExpCat(val) {
-      const opts = EXP_CAT_OPTS.some(([v]) => v === val) ? EXP_CAT_OPTS : [[val, val], ...EXP_CAT_OPTS];
-      document.getElementById('eCat').value = val;
-      renderShSelect('eCatSelectWrap', opts, val, setExpCat);
+      const n = normExpCat(val);
+      const opts = EXP_CAT_OPTS.some(([v]) => v === n) ? EXP_CAT_OPTS : [[n, n], ...EXP_CAT_OPTS];
+      document.getElementById('eCat').value = n;
+      renderShSelect('eCatSelectWrap', opts, n, setExpCat);
     }
     function resetExpForm() {
       ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
@@ -1206,7 +1216,7 @@
         <tr>
           <td>#${e.id}</td><td>${new Date(Number(e.spentAt)).toLocaleDateString('en-IN')}</td>
           <td><strong>${esc(e.description)}</strong><br><span class="card-desc">${esc(e.notes)}</span></td>
-          <td><span class="badge badge-neutral">${esc(e.category)}</span></td><td>${esc(e.paymentMethod||'CASH')}</td>
+          <td><span class="badge badge-neutral">${esc(normExpCat(e.category))}</span></td><td>${esc(e.paymentMethod||'CASH')}</td>
           <td><strong>${rupees(e.amountPaise)}</strong></td>
           <td class="row-actions"><button class="btn btn-sm" onclick="editExpense(${e.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteExpense(${e.id})">Delete</button></td>
         </tr>`).join('');
