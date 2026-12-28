@@ -194,21 +194,26 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
       box-shadow: var(--shadow-xs); transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
+    .sh-select-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sh-select-trigger svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted-foreground); transition: transform 0.15s ease; }
     .sh-select-trigger:hover { background: var(--muted); }
-    .sh-select-trigger[aria-expanded="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16); }
+    .sh-select.open .sh-select-trigger { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16); }
+    .sh-select.open .sh-select-trigger svg { transform: rotate(180deg); }
     .sh-select-menu {
-      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: 100%; z-index: 50;
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
       padding: 4px; box-shadow: var(--shadow-sm); max-height: 240px; overflow-y: auto; display: none;
     }
-    .sh-select-menu.open { display: block; }
+    .sh-select.open .sh-select-menu { display: block; }
     .sh-select-item {
       width: 100%; border: 0; background: transparent; color: var(--foreground);
       padding: 7px 10px; border-radius: 6px; font-size: 13px; text-align: left; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .sh-select-item svg { width: 14px; height: 14px; flex-shrink: 0; opacity: 0; color: var(--primary); }
     .sh-select-item:hover { background: var(--muted); }
-    .sh-select-item.selected { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .sh-select-item.active, .sh-select-item.selected { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .sh-select-item.active svg, .sh-select-item.selected svg { opacity: 1; }
 
     /* Custom shadcn/ui Radio Group */
     .sh-radio-group { display: flex; flex-wrap: wrap; gap: 6px; }
