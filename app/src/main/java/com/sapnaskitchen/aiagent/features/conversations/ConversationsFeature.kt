@@ -385,29 +385,14 @@ fun ConversationDetailScreen(onBack: () -> Unit, vm: ConversationDetailViewModel
                     Card2(contentPadding = PaddingValues(Spacing.sm)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("State: ${c.workflowState.label}", style = MaterialTheme.typography.labelLarge)
-                            c.assignedAgentName?.let { Text("Agent: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                c.assignedAgentName?.let { Text("Agent: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                                SecondaryButton("Assign", { assignDialog = true })
+                            }
                         }
                         if (c.takeoverReason.isNotBlank()) {
                             Text("Takeover reason: ${c.takeoverReason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(horizontal = Spacing.sm))
-                        }
-                        ToggleRow(
-                            "AI for this chat", c.aiEnabled, vm::setChatAi,
-                            subtitle = when {
-                                s.value.globalAi == AiStatus.PAUSED -> "Global AI is PAUSED — overrides this switch. AI will not reply."
-                                c.manualTakeover -> "You have taken over. AI stays silent until you resume it."
-                                s.value.aiWillReply -> "AI drafts replies for your review. Nothing is sent automatically."
-                                else -> "AI will not reply in this chat."
-                            },
-                        )
-                        Row(Modifier.padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            if (c.manualTakeover) {
-                                SecondaryButton("Resume AI", { vm.resumeAi() })
-                                SecondaryButton("Resolve", { vm.resolve() })
-                            } else {
-                                SecondaryButton("Take over chat", { vm.takeOver() })
-                            }
-                            SecondaryButton("Assign", { assignDialog = true })
                         }
                     }
                     if (assignDialog) {

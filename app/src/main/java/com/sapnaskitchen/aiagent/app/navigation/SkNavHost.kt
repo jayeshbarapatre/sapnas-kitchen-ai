@@ -60,6 +60,7 @@ import com.sapnaskitchen.aiagent.domain.repository.ConversationRepository
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
 import com.sapnaskitchen.aiagent.features.conversations.ConversationDetailScreen
 import com.sapnaskitchen.aiagent.features.conversations.ConversationsScreen
+import com.sapnaskitchen.aiagent.features.business.*
 import com.sapnaskitchen.aiagent.features.dashboard.DashboardActions
 import com.sapnaskitchen.aiagent.features.dashboard.DashboardScreen
 import com.sapnaskitchen.aiagent.features.kitchen.KitchenScreen
@@ -98,6 +99,7 @@ data class NavBadges(
         Route.Conversations -> inbox
         Route.Orders -> orders
         Route.Porter -> delivery
+        is Route.BizOrders -> orders
         else -> 0
     }
 }
@@ -125,11 +127,11 @@ class NavBadgeViewModel @Inject constructor(
 }
 
 private val topLevel = listOf(
-    TopLevel(Route.Dashboard, "Home", SkIcons.Home),
-    TopLevel(Route.Conversations, "Inbox", SkIcons.Inbox),
-    TopLevel(Route.Orders, "Orders", SkIcons.Receipt),
-    TopLevel(Route.Porter, "Delivery", SkIcons.Scooter),
-    TopLevel(Route.More, "Settings", SkIcons.Gear),
+    TopLevel(Route.Home, "Home", SkIcons.Home),
+    TopLevel(Route.BizOrders(), "Orders", SkIcons.Receipt),
+    TopLevel(Route.BizCustomers, "Customers", SkIcons.Users),
+    TopLevel(Route.BizReports, "Reports", SkIcons.Chart),
+    TopLevel(Route.BizMore, "More", SkIcons.Gear),
 )
 
 /** Floating pill navigation bar with an animated indicator and live attention badges. */
@@ -193,6 +195,8 @@ fun SkNavHost(
     badgeVm: NavBadgeViewModel = hiltViewModel(),
     deepLink: PendingNotificationDeepLink? = null,
     onConsumeDeepLink: () -> Unit = {},
+    importRequest: Boolean = false,
+    onConsumeImport: () -> Unit = {},
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
@@ -211,6 +215,13 @@ fun SkNavHost(
                 else -> navController.navigate(Route.NotificationCenter)
             }
             onConsumeDeepLink()
+        }
+    }
+
+    LaunchedEffect(importRequest, destination) {
+        if (importRequest && destination != null && !destination.hasRoute(Route.Splash::class)) {
+            navController.navigate(Route.WhatsAppImport)
+            onConsumeImport()
         }
     }
 
@@ -233,13 +244,15 @@ fun SkNavHost(
         ) {
             composable<Route.Splash> {
                 SplashScreen(onReady = { needsSetup ->
-                    nav.navigate(if (needsSetup) Route.Setup else Route.Dashboard) { popUpTo<Route.Splash> { inclusive = true } }
+                    // The business manager works fully offline, so it opens straight to Home. The earlier automation setup
+                    // wizard (API keys, cloud) stays reachable from More → Previous automation features.
+                    nav.navigate(Route.Home) { popUpTo<Route.Splash> { inclusive = true } }
                 })
             }
             composable<Route.Setup> {
                 SetupScreen(
                     onFinished = {
-                        nav.navigate(Route.Dashboard) {
+                        nav.navigate(Route.Home) {
                             popUpTo(nav.graph.id) { inclusive = true }
                             launchSingleTop = true
                         }
@@ -416,6 +429,94 @@ fun SkNavHost(
             composable<Route.Backup> { BackupScreen(onBack = back) }
             composable<Route.AuditLog> { AuditLogScreen(onBack = back) }
             composable<Route.About> { AboutScreen(onBack = back) }
+            businessGraph(nav, back)
         }
+    }
+}
+
+/** Business manager screens (v3). Argument names match the SavedStateHandle keys the ViewModels read. */
+private fun androidx.navigation.NavGraphBuilder.businessGraph(nav: NavHostController, back: () -> Unit) {
+    val openOrder: (Long) -> Unit = { nav.navigate(Route.BizOrderDetail(it)) }
+    composable<Route.Home> {
+        HomeScreen(
+            HomeActions(
+                newOrder = { nav.navigate(Route.OrderEditor()) },
+                importWhatsApp = { nav.navigate(Route.WhatsAppImport) },
+                addExpense = { nav.navigate(Route.ExpenseEdit()) },
+                closeDay = { nav.navigate(Route.DailyClosing) },
+                openOrder = openOrder,
+                orders = { nav.navigateTopLevel(Route.BizOrders()) },
+                pendingPayments = { nav.navigate(Route.BizOrders(dueOnly = true)) },
+                reports = { nav.navigateTopLevel(Route.BizReports) },
+                backup = { nav.navigate(Route.DataBackup) },
+                products = { nav.navigate(Route.Products) },
+                settings = { nav.navigate(Route.BizSettings) },
+            ),
+        )
+    }
+    composable<Route.BizOrders> { e ->
+        val dueOnly = e.toRoute<Route.BizOrders>().dueOnly
+        BizOrdersScreen(onOpen = openOrder, onNew = { nav.navigate(Route.OrderEditor()) }, onImport = { nav.navigate(Route.WhatsAppImport) },
+            onBack = if (dueOnly) back else null)
+    }
+    composable<Route.BizOrderDetail> {
+        BizOrderDetailScreen(
+            onBack = back,
+            onEdit = { nav.navigate(Route.OrderEditor(it)) },
+            onCustomer = { nav.navigate(Route.BizCustomerDetail(it)) },
+            onAddExpense = { nav.navigate(Route.ExpenseEdit(orderId = it)) },
+            onOpenExpense = { nav.navigate(Route.ExpenseEdit(expenseId = it)) },
+        )
+    }
+    composable<Route.OrderEditor> { e ->
+        val editing = e.toRoute<Route.OrderEditor>().orderId > 0
+        OrderEditorScreen(onBack = back, onSaved = { id ->
+            if (editing) back() else nav.navigate(Route.BizOrderDetail(id)) {
+                popUpTo<Route.OrderEditor> { inclusive = true }
+            }
+        })
+    }
+    composable<Route.BizCustomers> { BizCustomersScreen(onOpen = { nav.navigate(Route.BizCustomerDetail(it)) }) }
+    composable<Route.BizCustomerDetail> {
+        BizCustomerDetailScreen(onBack = back, onOrder = openOrder, onNewOrder = { nav.navigate(Route.OrderEditor()) })
+    }
+    composable<Route.Products> { ProductsScreen(onBack = back, onEdit = { nav.navigate(Route.ProductEdit(it)) }) }
+    composable<Route.ProductEdit> { ProductEditScreen(onBack = back) }
+    composable<Route.Expenses> {
+        ExpensesScreen(onBack = back, onEdit = { nav.navigate(Route.ExpenseEdit(expenseId = it)) }, onAdd = { nav.navigate(Route.ExpenseEdit()) })
+    }
+    composable<Route.ExpenseEdit> { ExpenseEditScreen(onBack = back) }
+    composable<Route.BizReports> { BizReportsScreen() }
+    composable<Route.DailyClosing> { DailyClosingScreen(onBack = back) }
+    composable<Route.DataBackup> { DataBackupScreen(onBack = back) }
+    composable<Route.BizSettings> { BizSettingsScreen(onBack = back, onTheme = { nav.navigate(Route.Settings) }) }
+    composable<Route.WhatsAppImport> {
+        WhatsAppImportScreen(onBack = back, onReview = {
+            nav.navigate(Route.OrderEditor()) { popUpTo<Route.WhatsAppImport> { inclusive = true } }
+        })
+    }
+    composable<Route.BizMore> {
+        BizMoreScreen(
+            business = listOf(
+                MoreLink("Products & costing", "Prices, cost breakdown, cost history", MoreIcons.products) { nav.navigate(Route.Products) },
+                MoreLink("Expenses", "Chicken, packaging, gas, marketing…", MoreIcons.expenses) { nav.navigate(Route.Expenses) },
+                MoreLink("Daily closing", "Close the day, view previous days", MoreIcons.closing) { nav.navigate(Route.DailyClosing) },
+                MoreLink("Pending payments", "Orders with a balance due", MoreIcons.payments) { nav.navigate(Route.BizOrders(dueOnly = true)) },
+                MoreLink("Import from WhatsApp", "Paste a message to create an order", MoreIcons.paste) { nav.navigate(Route.WhatsAppImport) },
+                MoreLink("Data & backup", "Encrypted backup, restore, CSV export", MoreIcons.backup) { nav.navigate(Route.DataBackup) },
+                MoreLink("Business settings", "Monthly target, profit rules, app lock", MoreIcons.settings) { nav.navigate(Route.BizSettings) },
+            ),
+            previous = listOf(
+                MoreLink("Operations board", "Earlier dashboard: chats, kitchen, delivery", MoreIcons.board) { nav.navigate(Route.Dashboard) },
+                MoreLink("WhatsApp inbox", "Captured conversations", MoreIcons.inbox) { nav.navigate(Route.Conversations) },
+                MoreLink("Kitchen board", "Cooking queue", MoreIcons.kitchen) { nav.navigate(Route.Kitchen) },
+                MoreLink("Delivery (Porter)", "Delivery bookings", MoreIcons.delivery) { nav.navigate(Route.Porter) },
+                MoreLink("Menu catalogue", "Menu documents and items for the AI", MoreIcons.menu) { nav.navigate(Route.Menu) },
+                MoreLink("Automation order list", "Earlier orders screen", MoreIcons.orders) { nav.navigate(Route.Orders) },
+                MoreLink("Automation reports", "Earlier reports screen", MoreIcons.chart) { nav.navigate(Route.Reports) },
+                MoreLink("Notifications", "Alerts raised by automation", MoreIcons.bell) { nav.navigate(Route.NotificationCenter) },
+                MoreLink("All automation settings", "API keys, permissions, audit log, setup…", MoreIcons.gear) { nav.navigate(Route.More) },
+            ),
+        )
     }
 }

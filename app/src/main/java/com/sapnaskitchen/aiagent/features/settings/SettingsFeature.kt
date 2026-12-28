@@ -122,7 +122,7 @@ fun MoreScreen(
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    SkScreen(title = "Settings", subtitle = "Business, AI and app controls") { padding ->
+    SkScreen(title = "Settings", subtitle = "Business, WhatsApp and app controls") { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen)) {
             HeroCard {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -145,16 +145,14 @@ fun MoreScreen(
                 SettingsRow("Sales & analytics", subtitle = "Revenue, best sellers and trends", icon = SkIcons.Chart, onClick = onReports)
             }
 
-            SectionHeader("AI & WhatsApp")
+            SectionHeader("WhatsApp & Cloud")
             SkCard(contentPadding = PaddingValues(Spacing.sm)) {
                 SettingsRow("Cloud & Meta Setup (Checklist)", subtitle = "4-step owner guide, backend sync & approvals", icon = SkIcons.Shield, onClick = onCloudSetup)
                 SettingsRow("Human Intervention Center", subtitle = "Takeover queue, agent assignment & AI lock", icon = SkIcons.Shield, onClick = onHumanIntervention)
                 SettingsRow("Notification Center", subtitle = "Order, payment & critical takeover alerts", icon = SkIcons.Bell, onClick = onNotificationCenter)
                 SettingsRow("Notification settings", subtitle = "Categories, critical policy, quiet hours & FCM", icon = SkIcons.Bell, onClick = onNotificationSettings)
-                SettingsRow("AI assistant", subtitle = "Turn AI on/off and choose model", icon = SkIcons.Sparkle, onClick = onAiAgent)
                 SettingsRow("WhatsApp & auto-replies", subtitle = "Message capture, payment QR and tracking", icon = SkIcons.Inbox, onClick = onMessaging)
                 SettingsRow("API keys & integrations", subtitle = "Gemini, OpenAI, Maps, WhatsApp and Porter", icon = Icons.Default.Key, onClick = onApiConfig)
-                SettingsRow("Try AI chat (safe test)", subtitle = "Test replies offline — nothing is sent", icon = Icons.Default.Science, onClick = onAiTest)
                 SettingsRow("WhatsApp & Workflow Sandbox", subtitle = "Test webhook, chef, Porter, payment & alerts", icon = Icons.Default.Science, onClick = onWorkflowSimulator)
             }
 

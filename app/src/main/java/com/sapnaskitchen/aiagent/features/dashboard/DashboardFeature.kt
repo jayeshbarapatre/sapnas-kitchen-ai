@@ -492,28 +492,6 @@ private fun KitchenCommandHero(
                     color = b.heroOn,
                 )
             }
-            Spacer(Modifier.weight(1f))
-            val ai = state.aiDisplay
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(b.heroOn.copy(alpha = 0.16f))
-                    .clickable(onClick = if (ai == AiDisplayState.NOT_CONFIGURED) onOpenAi else onToggleAi)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(SkIcons.Sparkle, null, tint = b.heroOn, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    when (ai) {
-                        AiDisplayState.ACTIVE -> "AI On"
-                        AiDisplayState.PAUSED -> "AI Paused"
-                        AiDisplayState.NOT_CONFIGURED -> "Set up AI"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = b.heroOn,
-                )
-            }
         }
         Spacer(Modifier.height(Spacing.md))
         Row(verticalAlignment = Alignment.Bottom) {
