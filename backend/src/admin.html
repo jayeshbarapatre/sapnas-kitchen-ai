@@ -36,6 +36,7 @@
       --topbar-bg: rgba(255,255,255,0.88);
       --row-hover: #fafafa;
       --radius: 0.875rem;
+      --header-h: 64px;
       --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
       --shadow-sm: 0 4px 12px 0 rgb(0 0 0 / 0.05);
     }
@@ -73,9 +74,13 @@
     .shell { display: flex; min-height: 100vh; }
     .sidebar {
       width: 248px; flex-shrink: 0; background: var(--sidebar-bg); color: var(--sidebar-fg);
-      display: flex; flex-direction: column; padding: 18px 14px; position: sticky; top: 0; height: 100vh;
+      display: flex; flex-direction: column; padding: 0 14px 16px; position: sticky; top: 0; height: 100vh;
+      border-right: 1px solid #27272a;
     }
-    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 14px; border-bottom: 1px solid #1f2937; margin-bottom: 14px; }
+    .brand {
+      display: flex; align-items: center; gap: 10px; height: var(--header-h); padding: 0 6px;
+      border-bottom: 1px solid #27272a; margin-bottom: 12px; flex-shrink: 0;
+    }
     .brand-icon {
       width: 36px; height: 36px; border-radius: 10px; background: var(--primary); color: #fff;
       display: grid; place-items: center; font-weight: 700; font-size: 15px;
@@ -96,13 +101,13 @@
     .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: var(--topbar-bg); backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border); padding: 12px 24px;
+      border-bottom: 1px solid var(--border); min-height: var(--header-h); padding: 10px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; }
     .topbar-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
     .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .content { padding: 20px 24px 48px; max-width: 1280px; width: 100%; margin: 0 auto; }
+    .content { padding: 20px 24px 48px; width: 100%; }
 
     /* shadcn/ui Button */
     .btn {
