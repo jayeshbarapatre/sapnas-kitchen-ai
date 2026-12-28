@@ -8,31 +8,34 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* shadcn/ui design tokens + Metor restaurant admin palette */
+    /* Delivo + shadcn/ui design tokens */
     :root {
-      --background: #fafafa;
-      --foreground: #09090b;
+      --background: #f8f9fa;
+      --foreground: #0a0a0a;
       --card: #ffffff;
-      --card-foreground: #09090b;
-      --muted: #f4f4f5;
-      --muted-foreground: #71717a;
-      --border: #e4e4e7;
-      --input: #e4e4e7;
-      --primary: #dc2626;
+      --card-soft: #f4f5f7;
+      --card-foreground: #0a0a0a;
+      --muted: #f4f5f7;
+      --muted-foreground: #6b7280;
+      --border: #eaecef;
+      --input: #e5e7eb;
+      --primary: #f26b3a;
       --primary-foreground: #ffffff;
-      --primary-soft: #fef2f2;
-      --secondary: #f4f4f5;
-      --secondary-foreground: #18181b;
+      --primary-soft: #fff1eb;
+      --secondary: #f4a974;
+      --secondary-foreground: #0a0a0a;
       --success: #16a34a;
       --success-soft: #f0fdf4;
       --warning: #d97706;
       --warning-soft: #fffbeb;
       --destructive: #ef4444;
       --destructive-soft: #fef2f2;
-      --sidebar-bg: #ffffff;
-      --radius: 0.625rem;
-      --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.04);
-      --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+      --sidebar-bg: #0a0a0a;
+      --sidebar-fg: #e5e7eb;
+      --sidebar-muted: #9ca3af;
+      --radius: 0.875rem;
+      --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
+      --shadow-sm: 0 4px 12px 0 rgb(0 0 0 / 0.05);
     }
     * { box-sizing: border-box; }
     body {
@@ -50,26 +53,26 @@
     /* Layout Shell */
     .shell { display: flex; min-height: 100vh; }
     .sidebar {
-      width: 244px; flex-shrink: 0; background: var(--sidebar-bg); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; padding: 16px 12px; position: sticky; top: 0; height: 100vh;
+      width: 248px; flex-shrink: 0; background: var(--sidebar-bg); color: var(--sidebar-fg);
+      display: flex; flex-direction: column; padding: 18px 14px; position: sticky; top: 0; height: 100vh;
     }
-    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 14px; border-bottom: 1px solid #1f2937; margin-bottom: 14px; }
     .brand-icon {
-      width: 34px; height: 34px; border-radius: 9px; background: var(--primary); color: #fff;
-      display: grid; place-items: center; font-weight: 700; font-size: 15px; box-shadow: var(--shadow-sm);
+      width: 36px; height: 36px; border-radius: 10px; background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 15px;
     }
-    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 11px; color: var(--muted-foreground); }
-    .nav-group { font-size: 11px; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px 4px; }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+    .brand-sub { font-size: 11px; color: var(--sidebar-muted); }
+    .nav-group { font-size: 10.5px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 10px 4px; }
     .nav-item {
       display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent;
-      color: var(--muted-foreground); padding: 9px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 500;
-      cursor: pointer; transition: all 0.15s ease; text-align: left; margin-bottom: 2px;
+      color: var(--sidebar-muted); padding: 10px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s ease; text-align: left; margin-bottom: 3px;
     }
-    .nav-item:hover { background: var(--muted); color: var(--foreground); }
-    .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .nav-item:hover { background: #18181b; color: #fff; }
+    .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
     .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
-    .sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
+    .sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid #1f2937; }
 
     .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .topbar {
@@ -110,22 +113,26 @@
     .card-desc { font-size: 12px; color: var(--muted-foreground); margin: 2px 0 0; }
     .card-body { padding: 0 18px 18px; }
 
-    /* KPI Stat Cards (Metor style) */
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    /* KPI Stat Cards (Delivo style: first/active card in coral-orange, others soft #F4F5F7) */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .kpi-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 14px 16px; box-shadow: var(--shadow-xs); display: flex; flex-direction: column; gap: 6px;
+      background: var(--card-soft); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: all 0.15s ease;
     }
+    .kpi-card.hero { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: var(--shadow-sm); }
+    .kpi-card.hero .kpi-label, .kpi-card.hero .kpi-sub { color: rgba(255,255,255,0.88); }
+    .kpi-card.hero .kpi-icon { background: rgba(255,255,255,0.2); color: #fff; }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; }
     .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
     .kpi-icon {
-      width: 30px; height: 30px; border-radius: 8px; background: var(--muted); color: var(--foreground);
+      width: 30px; height: 30px; border-radius: 8px; background: #fff; color: var(--foreground);
       display: grid; place-items: center;
     }
     .kpi-icon.red { background: var(--primary-soft); color: var(--primary); }
     .kpi-icon.green { background: var(--success-soft); color: var(--success); }
-    .kpi-val { font-size: 23px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 11.5px; color: var(--muted-foreground); }
+    .btn-primary:hover { background: #e05a2b; }
 
     /* Grid 2-col Analytics */
     .grid-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-bottom: 16px; }
@@ -182,7 +189,7 @@
     .bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 140px; }
     .bar { width: 13px; border-radius: 5px 5px 0 0; min-height: 3px; transition: height 0.25s ease; }
     .bar.rev { background: var(--primary); }
-    .bar.exp { background: #18181b; }
+    .bar.exp { background: var(--secondary); }
     .bar-lbl { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; }
     .rank-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .rank-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
@@ -678,16 +685,16 @@
       document.getElementById('dashRangeLabel').textContent =
         DASH_PERIOD === 'ALL' ? 'All dates' : `${new Date(from).toLocaleDateString('en-IN')} – ${new Date(to).toLocaleDateString('en-IN')}`;
       document.getElementById('dashKpis').innerHTML = [
-        ['Total Revenue', rupees(rev), `${completed.length} completed orders`, 'red', '₹'],
+        ['Total Revenue', rupees(rev), `${completed.length} completed orders`, 'hero', '₹'],
         ['Total Expenses', rupees(expTotal), `${exps.length} recorded entries`, '', '↓'],
         ['Net Profit', rupees(net), rev > 0 ? `${Math.round((net/rev)*100)}% margin` : '0% margin', net >= 0 ? 'green' : 'red', '↗'],
         ['Total Orders', active.length, `${orders.filter(o => o.status==='CANCELLED').length} cancelled`, '', '#'],
         ['Total Customers', custSet.size, `${SNAP.customers.length} total saved`, '', '☺'],
         ['Avg Order Value', rupees(aov), 'Completed orders', '', '≈'],
       ].map(([l, v, sub, cls, ico]) => `
-        <div class="kpi-card">
-          <div class="kpi-top"><span class="kpi-label">${l}</span><span class="kpi-icon ${cls}">${ico}</span></div>
-          <div class="kpi-val" style="color:${cls==='green'?'var(--success)':cls==='red'?'var(--primary)':'var(--foreground)'}">${v}</div>
+        <div class="kpi-card ${cls==='hero'?'hero':''}">
+          <div class="kpi-top"><span class="kpi-label">${l}</span><span class="kpi-icon ${cls==='hero'?'':cls}">${ico}</span></div>
+          <div class="kpi-val" style="color:${cls==='hero'?'#fff':cls==='green'?'var(--success)':cls==='red'?'var(--primary)':'var(--foreground)'}">${v}</div>
           <div class="kpi-sub">${sub}</div>
         </div>`).join('');
 

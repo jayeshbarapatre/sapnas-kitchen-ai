@@ -30,26 +30,26 @@ import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
 /** Raw brand palette. Components never use these directly; they read the scheme / [SkBrand] below. */
 object Palette {
-    val Chili = Color(0xFFC62828)
-    val ChiliDeep = Color(0xFF8E1B1B)
-    val ChiliSoft = Color(0xFFFFE3DE)
-    val Orange = Color(0xFFE87532)
-    val OrangeSoft = Color(0xFFFFE6D3)
-    val Cream = Color(0xFFFFF8F0)
-    val CreamDeep = Color(0xFFF6EBDD)
+    val Chili = Color(0xFFF26B3A)       // Delivo Coral-Orange
+    val ChiliDeep = Color(0xFFD95224)
+    val ChiliSoft = Color(0xFFFFEDE5)
+    val Orange = Color(0xFFF4A974)      // Delivo Soft Peach
+    val OrangeSoft = Color(0xFFFFF1E8)
+    val Cream = Color(0xFFF8F9FA)       // Delivo Off-White Canvas
+    val CreamDeep = Color(0xFFF4F5F7)   // Delivo Soft Cool-Gray Card
     val White = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF241D19)
-    val InkSoft = Color(0xFF81766D)
-    val Line = Color(0xFFEFE3D6)
-    val Night = Color(0xFF171412)
-    val NightSurface = Color(0xFF24201D)
-    val NightRaised = Color(0xFF2E2925)
-    val NightLine = Color(0xFF3A332E)
-    val NightInk = Color(0xFFF7EEE6)
-    val NightInkSoft = Color(0xFFB3A79D)
-    val Success = Color(0xFF27865A)
-    val Warning = Color(0xFFE5A12C)
-    val Error = Color(0xFFD83B36)
+    val Ink = Color(0xFF0A0A0A)         // Delivo Pitch Black Ink
+    val InkSoft = Color(0xFF6B7280)
+    val Line = Color(0xFFEAECEF)
+    val Night = Color(0xFF0A0A0A)       // Delivo Pure Dark Mode
+    val NightSurface = Color(0xFF141416)
+    val NightRaised = Color(0xFF1E1E22)
+    val NightLine = Color(0xFF27272A)
+    val NightInk = Color(0xFFFAFAFA)
+    val NightInkSoft = Color(0xFFA1A1AA)
+    val Success = Color(0xFF16A34A)
+    val Warning = Color(0xFFD97706)
+    val Error = Color(0xFFEF4444)
 }
 
 private val LightColors = lightColorScheme(

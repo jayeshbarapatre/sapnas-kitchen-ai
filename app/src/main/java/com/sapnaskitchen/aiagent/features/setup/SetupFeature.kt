@@ -69,9 +69,9 @@ fun SplashScreen(onReady: (needsSetup: Boolean) -> Unit, vm: SplashViewModel = h
     LaunchedEffect(Unit) { shown = true }
     val scale by animateFloatAsState(if (shown) 1f else 0.6f, spring(dampingRatio = 0.55f, stiffness = 220f), label = "logo")
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(600), label = "fade")
-    Box(Modifier.fillMaxSize().background(b.hero)) {
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0A0A0A))) {
         Icon(
-            SkIcons.Drumstick, null, tint = b.heroOn.copy(alpha = 0.06f),
+            SkIcons.Drumstick, null, tint = androidx.compose.ui.graphics.Color(0xFFF26B3A).copy(alpha = 0.08f),
             modifier = Modifier.size(420.dp).align(Alignment.BottomEnd)
                 .graphicsLayer { translationX = 120f; translationY = 80f; rotationZ = -18f },
         )
@@ -82,28 +82,28 @@ fun SplashScreen(onReady: (needsSetup: Boolean) -> Unit, vm: SplashViewModel = h
         ) {
             Box(
                 Modifier.size(112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(RoundedCornerShape(34.dp)).background(b.heroOn.copy(alpha = 0.14f)),
+                    .clip(RoundedCornerShape(34.dp)).background(androidx.compose.ui.graphics.Color(0xFFF26B3A)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(SkIcons.Drumstick, null, tint = b.heroOn, modifier = Modifier.size(68.dp))
+                Icon(SkIcons.Drumstick, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(64.dp))
             }
             Spacer(Modifier.height(Spacing.xl))
             Column(Modifier.graphicsLayer { this.alpha = alpha }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Sapna's Kitchen", style = MaterialTheme.typography.displaySmall, color = b.heroOn)
+                Text("Sapna's Kitchen", style = MaterialTheme.typography.displaySmall, color = androidx.compose.ui.graphics.Color.White)
                 Spacer(Modifier.height(Spacing.xs))
-                Text("RESTAURANT BUSINESS MANAGER", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp), color = b.heroMuted)
+                Text("RESTAURANT BUSINESS MANAGER", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp), color = androidx.compose.ui.graphics.Color(0xFFF26B3A))
             }
             Spacer(Modifier.height(Spacing.xxxl))
             LinearProgressIndicator(
                 modifier = Modifier.padding(horizontal = 120.dp).fillMaxWidth().clip(CircleShape),
-                color = b.heroOn,
-                trackColor = b.heroOn.copy(alpha = 0.2f),
+                color = androidx.compose.ui.graphics.Color(0xFFF26B3A),
+                trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
             )
         }
         Text(
             "Ghar jaisa swaad, smartly managed",
             style = MaterialTheme.typography.bodyMedium,
-            color = b.heroMuted,
+            color = androidx.compose.ui.graphics.Color(0xFFA1A1AA),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Spacing.xxl).graphicsLayer { this.alpha = alpha },
         )
     }
