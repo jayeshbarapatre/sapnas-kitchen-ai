@@ -144,6 +144,9 @@ interface BusinessDao {
 
     // ---------------------------------------------------------------- Customers
     @Query("SELECT * FROM customers ORDER BY updatedAt DESC")
+    suspend fun customersOnce(): List<CustomerEntity>
+
+    @Query("SELECT * FROM customers ORDER BY updatedAt DESC")
     fun observeCustomers(): Flow<List<CustomerEntity>>
 
     @Query("SELECT * FROM customers WHERE id = :id")

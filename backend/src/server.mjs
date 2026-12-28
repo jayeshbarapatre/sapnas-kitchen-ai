@@ -343,6 +343,128 @@ export async function createAppServer(envOverride = null) {
           return sendJson(res, 200, { menu, customers, orders, expenses });
         }
 
+        if (method === 'POST' && pathname === '/api/business/sync') {
+          const raw = await readRawBody(req, 4 * 1024 * 1024);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const now = Date.now();
+
+          // 1. Upsert menu items from Android app (matched by case-insensitive name)
+          for (const item of (Array.isArray(body.menu) ? body.menu : [])) {
+            const name = String(item.name || '').trim();
+            const pricePaise = Math.round(Number(item.pricePaise || 0));
+            if (!name || pricePaise <= 0) continue;
+            const category = String(item.category || 'Chicken').trim() || 'Chicken';
+            const unit = String(item.unit || 'plate').trim() || 'plate';
+            const description = String(item.description || '');
+            const isAvailable = item.isAvailable === false || item.isAvailable === 0 ? 0 : 1;
+            const isArchived = item.isArchived ? 1 : 0;
+            const costPaise = item.costPaise == null ? null : Math.round(Number(item.costPaise));
+            const updatedAt = Number(item.updatedAt || now);
+            const existing = await db.get('SELECT * FROM menu_items WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+            if (!existing) {
+              await db.insert('menu_items', {
+                name, description, category, pricePaise, isVeg: 0, isAvailable, prepTimeMinutes: 45,
+                photoUrl: '', variantsJson: '[]', addonsJson: '[]', availableUntil: null, isArchived,
+                unit, costPaise, updatedAt,
+              });
+            } else if (updatedAt >= Number(existing.updatedAt || 0)) {
+              await db.run(
+                'UPDATE menu_items SET description=?, category=?, "pricePaise"=?, "isAvailable"=?, "isArchived"=?, unit=?, "costPaise"=?, "updatedAt"=? WHERE id=?',
+                [description || existing.description, category, pricePaise, isAvailable, isArchived, unit, costPaise ?? existing.costPaise, updatedAt, Number(existing.id)],
+              );
+            }
+          }
+
+          // 2. Upsert customers from Android app (matched by phone)
+          for (const c of (Array.isArray(body.customers) ? body.customers : [])) {
+            const name = String(c.name || '').trim();
+            const phone = String(c.phone || '').trim();
+            if (!name || !phone) continue;
+            const area = String(c.area || '').trim();
+            const address = String(c.address || '').trim();
+            const notes = String(c.notes || '').trim();
+            const updatedAt = Number(c.updatedAt || now);
+            const existing = await db.get('SELECT * FROM customers WHERE phone = ? LIMIT 1', [phone]);
+            if (!existing) {
+              await db.insert('customers', { name, phone, area, address, notes, createdAt: Number(c.createdAt || now), updatedAt });
+            } else if (updatedAt >= Number(existing.updatedAt || 0)) {
+              await db.run('UPDATE customers SET name=?, area=?, address=?, notes=?, "updatedAt"=? WHERE id=?',
+                [name, area || existing.area, address || existing.address, notes || existing.notes, updatedAt, Number(existing.id)]);
+            }
+          }
+
+          // 3. Upsert orders from Android app (matched by orderNumber)
+          for (const o of (Array.isArray(body.orders) ? body.orders : [])) {
+            const orderNumber = String(o.orderNumber || '').trim();
+            const customerName = String(o.customerName || '').trim();
+            const customerPhone = String(o.customerPhone || '').trim();
+            if (!orderNumber || !customerName) continue;
+            const existing = await db.get('SELECT * FROM orders WHERE "orderNumber" = ? LIMIT 1', [orderNumber]);
+            const updatedAt = Number(o.updatedAt || now);
+            const itemsJson = typeof o.itemsJson === 'string' ? o.itemsJson : JSON.stringify(o.items || []);
+            if (!existing) {
+              await db.insert('orders', {
+                orderNumber, customerPhone, customerName,
+                deliveryAddress: String(o.deliveryAddress || ''), itemsJson,
+                subtotalPaise: Math.round(Number(o.subtotalPaise || 0)),
+                deliveryFeePaise: Math.round(Number(o.deliveryFeePaise || 0)),
+                totalPaise: Math.round(Number(o.totalPaise || 0)),
+                discountPaise: Math.round(Number(o.discountPaise || 0)),
+                paymentMethod: String(o.paymentMethod || 'UPI'),
+                area: String(o.area || ''),
+                notes: String(o.notes || ''),
+                status: String(o.status || 'CONFIRMED'),
+                paymentStatus: String(o.paymentStatus || 'UNPAID'),
+                paidAmountPaise: Math.round(Number(o.paidAmountPaise || 0)),
+                orderAt: Number(o.orderAt || now),
+                requestedDeliveryAt: o.requestedDeliveryAt == null ? null : Number(o.requestedDeliveryAt),
+                reminderMinutesBefore: Number(o.reminderMinutesBefore ?? 180),
+                createdAt: Number(o.createdAt || now),
+                updatedAt,
+              });
+            } else if (updatedAt >= Number(existing.updatedAt || 0)) {
+              await db.run(
+                `UPDATE orders SET "customerPhone"=?, "customerName"=?, "deliveryAddress"=?, "itemsJson"=?, "subtotalPaise"=?, "deliveryFeePaise"=?, "totalPaise"=?, "discountPaise"=?, "paymentMethod"=?, area=?, notes=?, status=?, "paymentStatus"=?, "paidAmountPaise"=?, "orderAt"=?, "requestedDeliveryAt"=?, "reminderMinutesBefore"=?, "updatedAt"=? WHERE id=?`,
+                [
+                  customerPhone, customerName, String(o.deliveryAddress || ''), itemsJson,
+                  Math.round(Number(o.subtotalPaise || 0)), Math.round(Number(o.deliveryFeePaise || 0)),
+                  Math.round(Number(o.totalPaise || 0)), Math.round(Number(o.discountPaise || 0)),
+                  String(o.paymentMethod || 'UPI'), String(o.area || ''), String(o.notes || ''),
+                  String(o.status || 'CONFIRMED'), String(o.paymentStatus || 'UNPAID'),
+                  Math.round(Number(o.paidAmountPaise || 0)), Number(o.orderAt || now),
+                  o.requestedDeliveryAt == null ? null : Number(o.requestedDeliveryAt),
+                  Number(o.reminderMinutesBefore ?? 180), updatedAt, Number(existing.id),
+                ],
+              );
+            }
+          }
+
+          // 4. Upsert expenses from Android app (matched by spentAt + amountPaise + description)
+          for (const e of (Array.isArray(body.expenses) ? body.expenses : [])) {
+            const amountPaise = Math.round(Number(e.amountPaise || 0));
+            const spentAt = Number(e.spentAt || 0);
+            const description = String(e.description || '').trim();
+            if (amountPaise <= 0 || !spentAt || !description) continue;
+            const existing = await db.get(
+              'SELECT id FROM expenses WHERE "spentAt" = ? AND "amountPaise" = ? AND LOWER(description) = LOWER(?) LIMIT 1',
+              [spentAt, amountPaise, description],
+            );
+            if (!existing) {
+              await db.insert('expenses', {
+                amountPaise, spentAt, category: String(e.category || 'Other Expenses'),
+                description, paymentMethod: String(e.paymentMethod || 'CASH'),
+                notes: String(e.notes || ''), createdAt: Number(e.createdAt || now), updatedAt: Number(e.updatedAt || now),
+              });
+            }
+          }
+
+          const menu = await db.all('SELECT * FROM menu_items WHERE "isArchived" = 0 ORDER BY category ASC, name ASC');
+          const customers = await db.all('SELECT * FROM customers ORDER BY "updatedAt" DESC');
+          const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
+          const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
+          return sendJson(res, 200, { ok: true, menu, customers, orders, expenses });
+        }
+
         if (method === 'POST' && pathname === '/api/business/customers') {
           const raw = await readRawBody(req);
           const body = JSON.parse(raw.toString('utf8') || '{}');

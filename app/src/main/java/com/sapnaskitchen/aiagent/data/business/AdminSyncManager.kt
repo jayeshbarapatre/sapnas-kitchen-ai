@@ -21,16 +21,20 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,10 +77,100 @@ class AdminSyncManager @Inject constructor(
             val token = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty().trim()
             if (token.isBlank()) return@runCatching "Admin token not set"
 
+            val localCosts = dao.costs().associateBy { it.productId }
+            val localMenuItems = dao.products()
+            val localCustomersList = dao.customersOnce()
+            val localOrdersList = dao.ordersOnce()
+            val localOrderItemsByOrder = dao.observeOrderItems().let { _ ->
+                localOrdersList.associate { o -> o.id to dao.items(o.id) }
+            }
+            val localExpensesList = dao.expensesOnce()
+
+            val payload = buildJsonObject {
+                put("menu", buildJsonArray {
+                    for (m in localMenuItems) {
+                        add(buildJsonObject {
+                            put("name", m.name)
+                            put("description", m.description)
+                            put("category", m.category)
+                            put("unit", m.unit)
+                            put("pricePaise", m.pricePaise)
+                            localCosts[m.id]?.unitCostPaise?.let { put("costPaise", it) }
+                            put("isAvailable", m.isAvailable)
+                            put("isArchived", m.isArchived)
+                            put("updatedAt", m.updatedAt)
+                        })
+                    }
+                })
+                put("customers", buildJsonArray {
+                    for (c in localCustomersList) {
+                        add(buildJsonObject {
+                            put("name", c.name)
+                            put("phone", c.phone)
+                            put("area", c.area)
+                            put("address", c.address)
+                            put("notes", c.notes)
+                            put("createdAt", c.createdAt)
+                            put("updatedAt", c.updatedAt)
+                        })
+                    }
+                })
+                put("orders", buildJsonArray {
+                    for (o in localOrdersList) {
+                        val items = localOrderItemsByOrder[o.id].orEmpty()
+                        add(buildJsonObject {
+                            put("orderNumber", o.orderNumber)
+                            put("customerName", o.customerName)
+                            put("customerPhone", o.customerPhone)
+                            put("deliveryAddress", o.deliveryAddress)
+                            put("area", o.area)
+                            put("subtotalPaise", o.subtotalPaise)
+                            put("discountPaise", o.discountPaise)
+                            put("deliveryFeePaise", o.deliveryFeePaise)
+                            put("totalPaise", o.totalPaise)
+                            put("paidAmountPaise", o.paidAmountPaise)
+                            put("paymentStatus", o.paymentStatus)
+                            put("paymentMethod", o.paymentMethod)
+                            put("status", o.status)
+                            put("notes", o.notes)
+                            put("orderAt", o.orderAt)
+                            o.requestedDeliveryAt?.let { put("requestedDeliveryAt", it) }
+                            put("reminderMinutesBefore", o.reminderMinutesBefore)
+                            put("createdAt", o.createdAt)
+                            put("updatedAt", o.updatedAt)
+                            put("items", buildJsonArray {
+                                for (it in items) {
+                                    add(buildJsonObject {
+                                        put("name", it.name)
+                                        put("unit", it.unit)
+                                        put("quantity", it.quantity)
+                                        put("unitPricePaise", it.unitPricePaise)
+                                    })
+                                }
+                            })
+                        })
+                    }
+                })
+                put("expenses", buildJsonArray {
+                    for (e in localExpensesList) {
+                        add(buildJsonObject {
+                            put("amountPaise", e.amountPaise)
+                            put("spentAt", e.spentAt)
+                            put("category", e.category)
+                            put("description", e.description)
+                            put("paymentMethod", e.paymentMethod)
+                            put("notes", e.notes)
+                            put("createdAt", e.createdAt)
+                            put("updatedAt", e.updatedAt)
+                        })
+                    }
+                })
+            }.toString()
+
             val req = Request.Builder()
-                .url("$baseUrl/api/business/snapshot")
+                .url("$baseUrl/api/business/sync")
                 .header("Authorization", "Bearer $token")
-                .get()
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
 
             val bodyStr = withContext(Dispatchers.IO) {
