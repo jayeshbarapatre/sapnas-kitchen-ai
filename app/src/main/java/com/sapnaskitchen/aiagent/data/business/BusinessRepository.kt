@@ -314,27 +314,31 @@ class BusinessRepository @Inject constructor(
      * Applies the owner's initial catalogue once: Chicken Dry ₹420 (cost ₹210) and Chicken Curry ₹420 (cost ₹220).
      * An existing product with the same name is reused (its old price is kept in the cost history), never duplicated.
      */
+    private data class SeedItem(val name: String, val category: String, val price: Long, val cost: Long?, val portion: String)
+
     suspend fun ensureInitialCatalogue() {
         if (dao.setting(SettingKeys.SEEDED_PRODUCTS) != null) return
         db.withTransaction {
             if (dao.setting(SettingKeys.SEEDED_PRODUCTS) != null) return@withTransaction
             val now = clock.now()
             val defaults = listOf(
-                Triple("Chicken Dry", 21_000L, "500 gm raw chicken"),
-                Triple("Chicken Curry", 22_000L, "500 gm raw chicken + approx. 300 gm gravy"),
+                SeedItem("Chicken Dry", "Starters", 42_000L, 21_000L, "500 gm raw chicken"),
+                SeedItem("Chicken Curry", "Chicken", 42_000L, 22_000L, "500 gm raw chicken + approx. 300 gm gravy"),
+                SeedItem("Chicken Kalegi", "Chicken", 35_000L, null, ""),
+                SeedItem("Chicken Tikka", "Chicken", 15_000L, null, ""),
             )
             val existing = dao.products()
-            for ((name, cost, portion) in defaults) {
-                val match = existing.firstOrNull { it.name.trim().equals(name, ignoreCase = true) && !it.isArchived }
+            for (item in defaults) {
+                val match = existing.firstOrNull { it.name.trim().equals(item.name, ignoreCase = true) && !it.isArchived }
                 val id = if (match == null) {
                     dao.insertProduct(
                         MenuItemEntity(
-                            name = name, description = portion, category = "Chicken", pricePaise = 42_000, isVeg = false,
-                            isAvailable = true, prepTimeMinutes = 45, createdAt = now, updatedAt = now,
+                            name = item.name, description = item.portion, category = item.category, pricePaise = item.price, isVeg = false,
+                            isAvailable = true, prepTimeMinutes = 45, createdAt = now, updatedAt = now, unit = "plate",
                         ),
                     )
                 } else {
-                    if (match.pricePaise != 42_000L) {
+                    if (match.pricePaise != item.price) {
                         dao.insertCostHistory(
                             ProductCostHistoryEntity(
                                 productId = match.id, productName = match.name, sellingPricePaise = match.pricePaise,
@@ -343,24 +347,26 @@ class BusinessRepository @Inject constructor(
                             ),
                         )
                     }
-                    dao.updateProduct(match.copy(pricePaise = 42_000, updatedAt = now, description = match.description.ifBlank { portion }))
+                    dao.updateProduct(match.copy(pricePaise = item.price, category = item.category, updatedAt = now, description = match.description.ifBlank { item.portion }))
                     match.id
                 }
-                if (dao.cost(id) == null) {
-                    dao.upsertCost(
-                        ProductCostEntity(id, portion, CostMode.TOTAL.name, cost, 0, 0, 0, 0, 0, 0, now),
+                if (item.cost != null) {
+                    if (dao.cost(id) == null) {
+                        dao.upsertCost(
+                            ProductCostEntity(id, item.portion, CostMode.TOTAL.name, item.cost, 0, 0, 0, 0, 0, 0, now),
+                        )
+                    }
+                    dao.insertCostHistory(
+                        ProductCostHistoryEntity(
+                            productId = id, productName = item.name, sellingPricePaise = item.price, unitCostPaise = item.cost,
+                            costMode = CostMode.TOTAL.name, breakdown = "", note = "Initial estimate", changedAt = now,
+                        ),
                     )
                 }
-                dao.insertCostHistory(
-                    ProductCostHistoryEntity(
-                        productId = id, productName = name, sellingPricePaise = 42_000, unitCostPaise = cost,
-                        costMode = CostMode.TOTAL.name, breakdown = "", note = "Initial estimate", changedAt = now,
-                    ),
-                )
             }
             dao.putSetting(AppSettingEntity(SettingKeys.SEEDED_PRODUCTS, now.toString(), now))
         }
-        audit.log(AuditCategory.MENU, "Initial product catalogue applied", "Chicken Dry ₹420 / cost ₹210 · Chicken Curry ₹420 / cost ₹220")
+        audit.log(AuditCategory.MENU, "Initial product catalogue applied", "Chicken Dry, Chicken Curry, Chicken Kalegi, Chicken Tikka")
     }
 
     // ============================================================================================ products
