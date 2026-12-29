@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -370,9 +372,9 @@ private fun CustomerFormDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Field(name, { name = it }, "Name *")
-                Field(phone, { phone = it }, "Mobile *", keyboard = KeyboardType.Phone, prefix = "+91 ")
+                Field(phone, { phone = ExternalApps.normalizePhone10(it) }, "Mobile *", keyboard = KeyboardType.Phone, prefix = "+91 ")
                 if (dup != null) {
                     Notice(
                         "Existing customer found: ${dup.name} (${dup.phone})",
@@ -381,6 +383,12 @@ private fun CustomerFormDialog(
                     )
                 }
                 Field(area, { area = it }, "Area")
+                val areaQuick = remember { listOf("Maninagar", "Bopal", "Vastrapur", "Gota", "Ghatlodiya", "Navrangpura", "Satellite") }
+                ChipRow {
+                    areaQuick.forEach { a ->
+                        Chip(a, area.equals(a, ignoreCase = true), { area = a })
+                    }
+                }
                 Field(address, { address = it }, "Address", singleLine = false, minLines = 2)
                 Field(notes, { notes = it }, "Notes", singleLine = false)
             }

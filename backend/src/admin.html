@@ -913,9 +913,19 @@
         <input type="hidden" id="cId" />
         <div class="form-grid">
           <div class="field"><label>Name *</label><input id="cName" class="input" placeholder="Customer name" /></div>
-          <div class="field"><label>Mobile *</label><input id="cPhone" class="input" placeholder="9876543210" /></div>
-          <div class="field"><label>Area</label><input id="cArea" class="input" placeholder="Maninagar" /></div>
-          <div class="field"><label>Address</label><input id="cAddr" class="input" placeholder="Full address" /></div>
+          <div class="field"><label>Mobile *</label><input id="cPhone" class="input" maxlength="10" placeholder="9876543210" oninput="var d=this.value.replace(/\D/g,'');this.value=d.length>10?d.slice(-10):d" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>Area (1-tap or type)</label><input id="cArea" class="input" placeholder="Maninagar" />
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Maninagar'">Maninagar</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Bopal'">Bopal</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Vastrapur'">Vastrapur</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Gota'">Gota</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Ghatlodiya'">Ghatlodiya</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Navrangpura'">Navrangpura</button>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:11px;padding:0 8px;" onclick="document.getElementById('cArea').value='Satellite'">Satellite</button>
+            </div>
+          </div>
+          <div class="field" style="grid-column:1/-1;"><label>Address</label><input id="cAddr" class="input" placeholder="Full address (House / Flat no., Society, Landmark)" /></div>
           <div class="field" style="grid-column:1/-1;"><label>Notes</label><input id="cNotes" class="input" placeholder="Preferences" /></div>
         </div>
       </div>
