@@ -965,26 +965,44 @@
     const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
 
-    function renderShSelect(wrapId, options, currentVal, onChange) {
+    function renderShSelect(wrapId, options, currentVal, onChange, opts = {}) {
       const wrap = document.getElementById(wrapId);
       if (!wrap) return;
       const cur = options.find(([v]) => String(v) === String(currentVal)) || options[0] || ['', 'Select...'];
+      const searchBox = opts.searchable
+        ? `<div style="padding:4px 4px 6px;border-bottom:1px solid var(--border);margin-bottom:4px;position:sticky;top:0;background:var(--card);z-index:2;"><input type="text" class="input sh-select-search" placeholder="${esc(opts.placeholder || 'Search...')}" style="height:32px;font-size:12.5px;" /></div>`
+        : '';
       wrap.innerHTML = `
         <div class="sh-select">
           <button type="button" class="sh-select-trigger"><span>${esc(cur[1])}</span>${CHEVRON_SVG}</button>
           <div class="sh-select-menu">
-            ${options.map(([v, l]) => `<button type="button" class="sh-select-item ${String(v)===String(cur[0])?'active':''}" data-val="${esc(v)}"><span>${esc(l)}</span>${CHECK_SVG}</button>`).join('')}
+            ${searchBox}
+            <div class="sh-select-list">
+              ${options.map(([v, l]) => `<button type="button" class="sh-select-item ${String(v)===String(cur[0])?'active':''}" data-val="${esc(v)}" data-label="${esc(String(l).toLowerCase())}"><span>${esc(l)}</span>${CHECK_SVG}</button>`).join('')}
+            </div>
           </div>
         </div>`;
       const root = wrap.querySelector('.sh-select');
       const trig = wrap.querySelector('.sh-select-trigger');
+      const searchInp = wrap.querySelector('.sh-select-search');
+      const items = wrap.querySelectorAll('.sh-select-item');
       trig.addEventListener('click', e => {
         e.stopPropagation();
         const wasOpen = root.classList.contains('open');
         document.querySelectorAll('.sh-select.open').forEach(el => el.classList.remove('open'));
-        if (!wasOpen) root.classList.add('open');
+        if (!wasOpen) {
+          root.classList.add('open');
+          if (searchInp) { searchInp.value = ''; items.forEach(b => b.style.display = ''); setTimeout(() => searchInp.focus(), 20); }
+        }
       });
-      wrap.querySelectorAll('.sh-select-item').forEach(btn => {
+      if (searchInp) {
+        searchInp.addEventListener('click', e => e.stopPropagation());
+        searchInp.addEventListener('input', () => {
+          const q = searchInp.value.trim().toLowerCase();
+          items.forEach(b => { b.style.display = (!q || b.dataset.label.includes(q)) ? '' : 'none'; });
+        });
+      }
+      items.forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
           root.classList.remove('open');
@@ -1316,7 +1334,7 @@
       const pickEl = document.getElementById('oMenuPick');
       const curPick = availOpts.some(([id]) => id === pickEl.value) ? pickEl.value : (availOpts[0]?.[0] || '');
       const opts = availOpts.length ? availOpts : [['', 'No available items']];
-      const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick); };
+      const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick, { searchable: true, placeholder: 'Search dish or price...' }); };
       setPick(curPick);
     }
     let QR_MODE = 'CLOUD';
@@ -1511,7 +1529,7 @@
         document.getElementById('oName').value = c.name || '';
         document.getElementById('oArea').value = c.area || '';
         document.getElementById('oAddr').value = c.address || '';
-      });
+      }, { searchable: true, placeholder: 'Search customer or mobile...' });
     }
     function openAddOrderModal() {
       resetOrderForm(); renderOrderCustomerPicker(); openModal('orderModal');
