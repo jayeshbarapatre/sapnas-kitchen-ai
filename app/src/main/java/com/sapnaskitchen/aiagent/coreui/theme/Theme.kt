@@ -25,26 +25,26 @@ import com.sapnaskitchen.aiagent.R
 import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
 // =====================================================================================================================
-// Design tokens: Sapna's Kitchen ("Obsidian & Champagne Gold"). Every colour in the app comes from here.
+// Design tokens: Sapna's Kitchen ("Carbon Black & Electric Indigo"). Every colour in the app comes from here.
 // =====================================================================================================================
 
 /** Raw brand palette. Components never use these directly; they read the scheme / [SkBrand] below. */
 object Palette {
-    val Gold = Color(0xFFD4AF37)        // Champagne Gold Primary Accent
-    val GoldDeep = Color(0xFFB5922B)
-    val GoldSoft = Color(0x26D4AF37)
-    val WarmSand = Color(0xFFF3E5AB)    // Warm Sand Secondary Accent
-    val WarmSandSoft = Color(0x26F3E5AB)
+    val Gold = Color(0xFF6366F1)        // Electric Indigo Primary Accent
+    val GoldDeep = Color(0xFF4F46E5)
+    val GoldSoft = Color(0x266366F1)
+    val WarmSand = Color(0xFF38BDF8)    // Sky Cyan Secondary / Revenue Chart Accent
+    val WarmSandSoft = Color(0x2638BDF8)
     val Cream = Color(0xFFF8FAFC)       // Crisp Ivory
     val CreamDeep = Color(0xFFE2E8F0)
     val White = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF0B0D10)
+    val Ink = Color(0xFF090A0F)
     val InkSoft = Color(0xFF64748B)
     val Line = Color(0xFFE2E8F0)
-    val Night = Color(0xFF0B0D10)       // Rich Obsidian Main Background
-    val NightSurface = Color(0xFF15181E) // Deep Charcoal Cards, Sidebars & Nav
-    val NightRaised = Color(0xFF1C2028) // Subtle Row Hover
-    val NightLine = Color(0xFF22262F)   // Graphite Elevated Surfaces, Inputs & Borders
+    val Night = Color(0xFF090A0F)       // Carbon Black Main Background
+    val NightSurface = Color(0xFF12141D) // Cards & Sidebar
+    val NightRaised = Color(0xFF171A26) // Hero Revenue Card & Row Hover
+    val NightLine = Color(0xFF202433)   // Borders & Inputs
     val NightInk = Color(0xFFF8FAFC)    // Crisp Ivory Text
     val NightInkSoft = Color(0xFF94A3B8) // Cool Slate Muted Text
     val Success = Color(0xFF10B981)
@@ -90,14 +90,14 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary = Palette.Gold,
-    onPrimary = Palette.Night,
-    primaryContainer = Color(0xFF2B2412),
-    onPrimaryContainer = Palette.WarmSand,
+    onPrimary = Palette.White,
+    primaryContainer = Color(0xFF1E1F3B),
+    onPrimaryContainer = Color(0xFFC7D2FE),
     secondary = Palette.WarmSand,
     onSecondary = Palette.Night,
     secondaryContainer = Palette.NightLine,
     onSecondaryContainer = Palette.WarmSand,
-    tertiary = Palette.Gold,
+    tertiary = Palette.WarmSand,
     onTertiary = Palette.Night,
     tertiaryContainer = Palette.NightLine,
     onTertiaryContainer = Palette.WarmSand,
@@ -184,15 +184,15 @@ private val LightBrand = BrandTokens(
 )
 
 private val DarkBrand = BrandTokens(
-    hero = Brush.linearGradient(listOf(Palette.NightSurface, Palette.NightRaised, Palette.NightLine)),
+    hero = Brush.linearGradient(listOf(Palette.NightRaised, Palette.NightSurface, Palette.NightLine)),
     heroOn = Palette.NightInk,
     heroMuted = Palette.WarmSand,
     warm = Brush.linearGradient(listOf(Palette.Gold, Palette.WarmSand)),
     cardBorder = Palette.NightLine,
     shadow = Color.Transparent,
-    chart = listOf(Palette.Gold, Palette.WarmSand, Palette.Warning, Palette.Success, Palette.NightInkSoft),
+    chart = listOf(Palette.WarmSand, Palette.Gold, Palette.Warning, Palette.Success, Palette.NightInkSoft),
     navBar = Palette.NightSurface,
-    navIndicator = Color(0x26D4AF37),
+    navIndicator = Color(0x266366F1),
     isDark = true,
 )
 
