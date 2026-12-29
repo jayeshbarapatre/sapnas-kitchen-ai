@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
@@ -192,14 +193,20 @@ fun BizOrderDetailScreen(
             Panel(title = "Customer", trailing = { if (s.customerOrders >= 2) Pill("Repeat · ${s.customerOrders} orders", Tone.Success) else Pill("New", Tone.Info) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(o.customerName, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(o.phone, style = Biz.num, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(o.customerName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(o.phone, style = Biz.num, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${o.phone}"))) }) { Icon(Icons.Filled.Call, "Call") }
                     s.customerId?.let { id -> IconButton(onClick = { onCustomer(id) }) { Icon(Icons.Filled.Person, "Customer profile") } }
                 }
                 if (o.area.isNotBlank() || o.address.isNotBlank()) {
-                    Text(listOf(o.address, o.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.sp)
+                    val fullAddr = listOf(o.address, o.area).filter { it.isNotBlank() }.joinToString(" · ")
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(fullAddr, fontSize = 14.5.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { ExternalApps.copyAddress(ctx, fullAddr) }) {
+                            Icon(Icons.Filled.ContentCopy, "Copy address", Modifier.size(19.dp))
+                        }
+                    }
                 }
                 HDivider()
                 KV("Booked on", "${fmtDayDate(o.orderAt.toLocalDate())} · ${fmtTime(o.orderAt)}")

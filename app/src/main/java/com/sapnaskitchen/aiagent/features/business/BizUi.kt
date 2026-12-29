@@ -338,12 +338,12 @@ fun profitColor(paise: Long): Color = if (paise < 0) SkBrand.status.danger else 
 fun KV(key: String, value: String, modifier: Modifier = Modifier, strong: Boolean = false, valueColor: Color = Color.Unspecified, hint: String? = null) {
     Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text(key, fontSize = 13.sp, lineHeight = 18.sp, color = if (strong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(key, fontSize = 14.5.sp, lineHeight = 20.sp, color = if (strong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal)
-            if (hint != null) Text(hint, fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hint != null) Text(hint, fontSize = 12.5.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Same line height as the label so label and amount share a baseline.
-        Text(value, style = Biz.num.copy(lineHeight = 18.sp), fontSize = 13.sp, fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium,
+        Text(value, style = Biz.num.copy(lineHeight = 20.sp), fontSize = 14.5.sp, fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium,
             color = valueColor, textAlign = TextAlign.End)
     }
 }
@@ -366,7 +366,7 @@ fun Notice(text: String, tone: Tone = Tone.Warning, modifier: Modifier = Modifie
     val (bg, fg) = toneColors(tone)
     Row(modifier.fillMaxWidth().clip(Biz.small).background(bg).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), color = fg, fontSize = 12.sp, lineHeight = 16.sp)
+        Text(text, Modifier.weight(1f), color = fg, fontSize = 13.5.sp, lineHeight = 18.sp)
         action?.invoke()
     }
 }
@@ -388,7 +388,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        Text(text, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (!enabled) cs.onSurfaceVariant.copy(alpha = 0.5f) else if (selected) cs.onPrimary else cs.onSurface, maxLines = 1)
         if (count != null) {
             Spacer(Modifier.width(4.dp))

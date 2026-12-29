@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -50,6 +52,7 @@ import com.sapnaskitchen.aiagent.data.business.BusinessValidationException
 import com.sapnaskitchen.aiagent.data.business.CustomerView
 import com.sapnaskitchen.aiagent.data.business.OrderDraft
 import com.sapnaskitchen.aiagent.data.business.OrderView
+import com.sapnaskitchen.aiagent.integrations.ExternalApps
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -175,12 +178,12 @@ private fun CustomerRow(c: CustomerView, onClick: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     if (c.isRepeat) Pill("Repeat", Tone.Success) else if (c.totalOrders == 1) Pill("New", Tone.Info)
                 }
-                Text(listOf(c.phone, c.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp,
+                Text(listOf(c.phone, c.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Text(
                     "${c.totalOrders} orders" + (c.lastOrderAt?.let { " · last ${fmtDate(it)}" } ?: "") +
                         (c.favourites.firstOrNull()?.let { " · likes ${it.first}" } ?: ""),
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -274,15 +277,21 @@ fun BizCustomerDetailScreen(
                     )
                     if (c.favourites.isNotEmpty()) {
                         HDivider()
-                        Text("Most ordered: " + c.favourites.joinToString(" · ") { "${it.first} ×${it.second}" }, fontSize = 13.sp)
+                        Text("Most ordered: " + c.favourites.joinToString(" · ") { "${it.first} ×${it.second}" }, fontSize = 14.sp)
                     }
                     if (c.area.isNotBlank() || c.address.isNotBlank()) {
                         HDivider()
-                        Text(listOf(c.address, c.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.sp)
+                        val fullAddr = listOf(c.address, c.area).filter { it.isNotBlank() }.joinToString(" · ")
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(fullAddr, fontSize = 14.5.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { ExternalApps.copyAddress(ctx, fullAddr) }) {
+                                Icon(Icons.Filled.ContentCopy, "Copy address", Modifier.size(19.dp))
+                            }
+                        }
                     }
                     if (c.notes.isNotBlank()) {
                         HDivider()
-                        Text("Notes: ${c.notes}", fontSize = 13.sp)
+                        Text("Notes: ${c.notes}", fontSize = 14.sp)
                     }
                 }
             }

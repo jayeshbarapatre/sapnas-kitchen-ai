@@ -18,6 +18,15 @@ object ExternalApps {
     fun isInstalled(context: Context, pkg: String): Boolean =
         context.packageManager.getLaunchIntentForPackage(pkg) != null
 
+    /** Copies a delivery address to the clipboard and shows a short confirmation toast. */
+    fun copyAddress(context: Context, addressText: String) {
+        val clean = addressText.trim()
+        if (clean.isBlank()) return
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Customer Address", clean))
+        android.widget.Toast.makeText(context, "Address copied!", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     /** Copies Pickup (Sapna's Kitchen) + Customer Drop Details to clipboard and opens the Porter app. */
     fun openPorterWithDetails(context: Context, customerName: String, phone: String, area: String, address: String): Boolean {
         val dropLoc = listOf(address, area).map { it.trim() }.filter { it.isNotBlank() }.joinToString(", ")

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
@@ -491,7 +492,13 @@ private fun UpcomingOrderRow(o: OrderView, onClick: () -> Unit) {
                 }
                 val upLoc = listOf(o.area, o.address).filter { it.isNotBlank() }.joinToString(", ")
                 if (upLoc.isNotBlank()) {
-                    Text("📍 $upLoc", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    val ctx = LocalContext.current
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("📍 $upLoc", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { ExternalApps.copyAddress(ctx, upLoc) }, modifier = Modifier.width(32.dp).height(32.dp)) {
+                            Icon(Icons.Filled.ContentCopy, "Copy address", modifier = Modifier.width(16.dp).height(16.dp))
+                        }
+                    }
                 }
                 Text(
                     o.items.joinToString(", ") {
@@ -543,18 +550,28 @@ fun OrderRow(
                         },
                     )
                 }
+                val ctx = LocalContext.current
+                val addrOnly = listOf(o.area, o.address).filter { it.isNotBlank() }.joinToString(", ")
                 val custDetails = listOfNotNull(
                     o.phone.takeIf { it.isNotBlank() },
-                    listOf(o.area, o.address).filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
+                    addrOnly.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (custDetails.isNotBlank()) {
-                    Text(
-                        custDetails,
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(
+                            custDetails,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (addrOnly.isNotBlank()) {
+                            IconButton(onClick = { ExternalApps.copyAddress(ctx, addrOnly) }, modifier = Modifier.width(32.dp).height(32.dp)) {
+                                Icon(Icons.Filled.ContentCopy, "Copy address", modifier = Modifier.width(16.dp).height(16.dp))
+                            }
+                        }
+                    }
                 }
                 Text(
                     listOfNotNull(
@@ -562,13 +579,13 @@ fun OrderRow(
                         if (showDate) fmtDate(o.orderAt) else null,
                         o.itemSummary.takeIf { it.isNotBlank() },
                     ).joinToString(" · "),
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 if (o.notes.isNotBlank()) {
-                    Text("📝 ${o.notes}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text("📝 ${o.notes}", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
