@@ -169,17 +169,26 @@ fun BizCustomersScreen(onOpenCustomer: (Long) -> Unit, vm: CustomersViewModel = 
 
 @Composable
 private fun CustomerRow(c: CustomerView, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val fullAddr = listOf(c.address, c.area).filter { it.isNotBlank() }.joinToString(", ")
     Panel(onClick = onClick, contentPadding = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(c.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(6.dp))
                     if (c.isRepeat) Pill("Repeat", Tone.Success) else if (c.totalOrders == 1) Pill("New", Tone.Info)
                 }
-                Text(listOf(c.phone, c.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(listOf(c.phone, c.area).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (fullAddr.isNotBlank()) {
+                        IconButton(onClick = { ExternalApps.copyAddress(ctx, fullAddr) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.ContentCopy, "Copy address", modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
                 Text(
                     "${c.totalOrders} orders" + (c.lastOrderAt?.let { " · last ${fmtDate(it)}" } ?: "") +
                         (c.favourites.firstOrNull()?.let { " · likes ${it.first}" } ?: ""),

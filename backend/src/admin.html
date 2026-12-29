@@ -2113,7 +2113,7 @@
         const spend = ords.reduce((s, o) => s + Number(o.totalPaise||0), 0);
         return `<tr>
           <td>#${c.id}</td><td><strong>${esc(c.name)}</strong></td><td>${esc(c.phone)}</td>
-          <td>${esc([c.area, c.address].filter(Boolean).join(' · '))}</td><td>${ords.length} orders · ${rupees(spend)}</td>
+          <td><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>${esc([c.area, c.address].filter(Boolean).join(' · '))}</span>${(c.area || c.address) ? `<button type="button" class="btn btn-icon" style="width:26px;height:26px;flex-shrink:0;" title="Copy Address" aria-label="Copy Address" onclick="copyAddrText('${esc([c.address, c.area].filter(Boolean).join(', '))}')">${ICO_COPY}</button>` : ''}</div></td><td>${ords.length} orders · ${rupees(spend)}</td>
           <td class="row-actions"><button class="btn btn-icon" title="Edit Customer" aria-label="Edit Customer" onclick="editCustomer(${c.id})">${ICO_EDIT}</button><button class="btn btn-icon btn-destructive" title="Delete Customer" aria-label="Delete Customer" onclick="deleteCustomer(${c.id})">${ICO_TRASH}</button></td>
         </tr>`;
       }).join('');
