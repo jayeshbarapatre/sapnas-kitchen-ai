@@ -5,12 +5,34 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.sapnaskitchen.aiagent.integrations.whatsapp.WhatsAppNotificationListener
 
 /** Opens other apps for manual fallbacks. Every call reports whether something actually opened. */
 object ExternalApps {
+    data class DeviceContact(val name: String, val phone10: String)
+
+    fun normalizePhone10(raw: String): String {
+        val d = raw.filter { it.isDigit() }
+        return if (d.length > 10) d.takeLast(10) else d
+    }
+
+    /** Reads name + 10-digit phone from a contact URI returned by Intent(ACTION_PICK, Phone.CONTENT_URI). No READ_CONTACTS permission needed. */
+    fun readPickedPhoneContact(context: Context, uri: Uri): DeviceContact? = runCatching {
+        val proj = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        context.contentResolver.query(uri, proj, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return null
+            val name = c.getString(0).orEmpty().trim()
+            val phone = normalizePhone10(c.getString(1).orEmpty())
+            if (name.isBlank() && phone.isBlank()) null else DeviceContact(name, phone)
+        }
+    }.getOrNull()
+
     const val WHATSAPP = "com.whatsapp"
     const val WHATSAPP_BUSINESS = "com.whatsapp.w4b"
     const val PORTER = "com.theporter.android.customerapp"

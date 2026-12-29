@@ -2,6 +2,9 @@ package com.sapnaskitchen.aiagent.features.business
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -342,10 +346,29 @@ private fun CustomerFormDialog(
     var area by remember { mutableStateOf(existing?.area ?: "") }
     var address by remember { mutableStateOf(existing?.address ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    val ctx = LocalContext.current
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri = res.data?.data ?: return@rememberLauncherForActivityResult
+        ExternalApps.readPickedPhoneContact(ctx, uri)?.let { picked ->
+            if (picked.name.isNotBlank()) name = picked.name
+            if (picked.phone10.isNotBlank()) phone = picked.phone10
+        }
+    }
     val dup = if (existing == null) findDuplicate(phone) else null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add customer" else "Edit customer", fontWeight = FontWeight.Bold) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(if (existing == null) "Add customer" else "Edit customer", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                }) {
+                    Icon(Icons.Filled.Contacts, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Contacts", fontSize = 12.5.sp)
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Field(name, { name = it }, "Name *")
