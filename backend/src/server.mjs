@@ -94,8 +94,8 @@ export async function createAppServer(envOverride = null) {
         return;
       }
 
-      // 1a-1. Sapna's Kitchen SVG Logo (Lady Chef + Chicken Leg)
-      if (method === 'GET' && pathname === '/logo.svg') {
+      // 1a-1. Sapna's Kitchen SVG Logo & Favicon (Lady Chef + Chicken Leg)
+      if (method === 'GET' && (pathname === '/logo.svg' || pathname === '/favicon.ico')) {
         const svgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'logo.svg');
         const svg = fs.readFileSync(svgPath, 'utf8');
         res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
