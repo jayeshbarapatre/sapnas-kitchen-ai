@@ -206,50 +206,51 @@ export async function createAppServer(envOverride = null) {
           createdAt: now,
           updatedAt: now,
         });
-        const numEmoji = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
         const fmtInr = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
         const itemsWa = verifiedItems.map((i, idx) => {
-          const badge = numEmoji[idx] || `${idx + 1}.`;
           const qtyLabel = i.quantity > 1 ? `${i.quantity} × ${i.unit}` : i.unit;
-          return `${badge} *${i.name}*\n   Quantity: ${qtyLabel}\n   Price: ${fmtInr(i.unitPricePaise * i.quantity)}`;
+          return `${idx + 1}. *${i.name}*\n   Quantity: ${qtyLabel}\n   Price: ${fmtInr(i.unitPricePaise * i.quantity)}`;
         }).join('\n\n');
         const fullAddr = [deliveryAddress, area].filter(Boolean).join(', ');
         const waLines = [
           `🍗 *SAPNA'S KITCHEN*`,
           `━━━━━━━━━━━━━━━━━━`,
-          ``,
-          `🧾 *NEW ORDER RECEIVED!*`,
+          `🧾 *NEW ORDER RECEIVED*`,
           ``,
           `*Order ID:* ${orderNumber}`,
           ``,
-          `👤 *CUSTOMER DETAILS*`,
-          `• Name: ${customerName}`,
-          `• Mobile: ${phone}`,
+          `👤 *CUSTOMER INFORMATION*`,
+          `Name: ${customerName}`,
+          `Mobile: ${phone}`,
           ``,
-          `📍 *DELIVERY ADDRESS*`,
-          fullAddr || area,
+          `📍 *DELIVERY DETAILS*`,
+          `Address: ${fullAddr || area}`,
         ];
         if (gpsLink) {
-          waLines.push('', `📌 *Google Maps Location:*`, gpsLink);
+          waLines.push(`GPS Location: ${gpsLink}`);
         }
+        waLines.push(
+          ``,
+          `🍗 *ORDER DETAILS*`,
+          `━━━━━━━━━━━━━━━━━━`,
+          itemsWa,
+          ``,
+          `━━━━━━━━━━━━━━━━━━`,
+          `💰 *TOTAL BILL: ${fmtInr(totalPaise)}*`,
+        );
         if (rawNotes) {
-          waLines.push('', `📝 *Notes:* ${rawNotes}`);
+          waLines.push(
+            ``,
+            `📝 *SPECIAL INSTRUCTIONS*`,
+            rawNotes,
+          );
         }
         waLines.push(
           ``,
           `━━━━━━━━━━━━━━━━━━`,
-          `🍗 *ORDER SUMMARY*`,
-          ``,
-          itemsWa,
-          ``,
-          `━━━━━━━━━━━━━━━━━━`,
-          `💰 *TOTAL AMOUNT: ${fmtInr(totalPaise)}*`,
-          `━━━━━━━━━━━━━━━━━━`,
-          ``,
-          `🙏 Thank you for ordering from *Sapna's Kitchen!*`,
-          ``,
-          `❤️ Fresh Food | Homemade Masala | Homemade Taste`,
-          `📸 Instagram: https://www.instagram.com/sapna_s_kitchen_ahmedabad/`,
+          `❤️ Thank you for ordering!`,
+          `*Sapna's Kitchen*`,
+          `Fresh Food | Homemade Masala | Homemade Taste`,
         );
         const waText = waLines.join('\n');
         await sendWhatsAppText(cfg, cfg.businessWhatsAppNumber || '+918866021829', waText).catch(() => {});
