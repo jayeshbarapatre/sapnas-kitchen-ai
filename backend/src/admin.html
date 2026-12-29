@@ -319,7 +319,9 @@
       box-shadow: var(--shadow-sm); z-index: 60; display: none;
     }
     td.row-actions { white-space: nowrap; }
-    td.row-actions .btn + .btn { margin-left: 6px; }
+    td.row-actions .btn + .btn { margin-left: 5px; }
+    .btn-icon { width: 30px; height: 30px; padding: 0; border-radius: 7px; }
+    .btn-icon svg { width: 14px; height: 14px; flex-shrink: 0; }
 
     /* Loader Bar & Spinner */
     @keyframes sh-spin { to { transform: rotate(360deg); } }
@@ -1017,6 +1019,11 @@
 
     const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
+    const ICO_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICO_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+    const ICO_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+    const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+    const ICO_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
 
     function renderShSelect(wrapId, options, currentVal, onChange, opts = {}) {
       const wrap = document.getElementById(wrapId);
@@ -1443,9 +1450,9 @@
           <td>${cost} <span class="card-desc">(${margin})</span></td>
           <td><span class="badge ${m.isAvailable ? 'badge-ok' : 'badge-warn'}">${m.isAvailable ? 'Available' : 'Unavailable'}</span></td>
           <td class="row-actions">
-            <button class="btn btn-sm" onclick="editMenu(${m.id})">Edit</button>
-            <button class="btn btn-sm" onclick="toggleMenu(${m.id}, ${m.isAvailable ? 0 : 1})">${m.isAvailable ? 'Hide' : 'Show'}</button>
-            <button class="btn btn-sm btn-destructive" onclick="deleteMenu(${m.id})">Delete</button>
+            <button class="btn btn-icon" title="Edit" aria-label="Edit" onclick="editMenu(${m.id})">${ICO_EDIT}</button>
+            <button class="btn btn-icon" title="${m.isAvailable ? 'Hide from menu' : 'Show on menu'}" aria-label="Toggle availability" onclick="toggleMenu(${m.id}, ${m.isAvailable ? 0 : 1})">${m.isAvailable ? ICO_EYE_OFF : ICO_EYE}</button>
+            <button class="btn btn-icon btn-destructive" title="Delete" aria-label="Delete" onclick="deleteMenu(${m.id})">${ICO_TRASH}</button>
           </td>
         </tr>`;
       }).join('');
@@ -1795,17 +1802,17 @@
         const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
         const cls = statusBadgeClass(o.status);
-        const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'CONFIRMED')">Confirm</button>`
-          : o.status === 'CONFIRMED' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'PREPARING')">Preparing</button>`
-          : o.status === 'PREPARING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'READY')">Ready</button>`
-          : o.status === 'READY' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'DELIVERED')">Complete</button>` : '';
+        const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-icon" title="Confirm Order" aria-label="Confirm Order" onclick="quickOrderStatus(${o.id},'CONFIRMED')">${ICO_NEXT}</button>`
+          : o.status === 'CONFIRMED' ? `<button class="btn btn-icon" title="Mark Preparing" aria-label="Mark Preparing" onclick="quickOrderStatus(${o.id},'PREPARING')">${ICO_NEXT}</button>`
+          : o.status === 'PREPARING' ? `<button class="btn btn-icon" title="Mark Ready" aria-label="Mark Ready" onclick="quickOrderStatus(${o.id},'READY')">${ICO_NEXT}</button>`
+          : o.status === 'READY' ? `<button class="btn btn-icon" title="Mark Completed" aria-label="Mark Completed" onclick="quickOrderStatus(${o.id},'DELIVERED')">${ICO_NEXT}</button>` : '';
         return `<tr>
           <td><button type="button" class="btn btn-sm btn-ghost" style="padding:2px 4px;font-weight:700;color:var(--primary);" onclick="viewOrder(${o.id})">${esc(o.orderNumber)}</button></td>
           <td>${esc(o.customerName)}<br><span class="card-desc">${esc(o.customerPhone)}</span></td>
           <td>${itemsHtml}</td><td>${book}${del}</td>
           <td><strong>${rupees(o.totalPaise)}</strong><br><span class="card-desc">Paid ${rupees(o.paidAmountPaise)}</span></td>
           <td><span class="badge ${cls}">${esc(o.status)}</span></td>
-          <td class="row-actions"><button class="btn btn-sm" onclick="viewOrder(${o.id})">View</button>${nextBtn}<button class="btn btn-sm" onclick="editOrder(${o.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteOrder(${o.id})">Delete</button></td>
+          <td class="row-actions"><button class="btn btn-icon" title="View Order" aria-label="View Order" onclick="viewOrder(${o.id})">${ICO_EYE}</button>${nextBtn}<button class="btn btn-icon" title="Edit Order" aria-label="Edit Order" onclick="editOrder(${o.id})">${ICO_EDIT}</button><button class="btn btn-icon btn-destructive" title="Delete Order" aria-label="Delete Order" onclick="deleteOrder(${o.id})">${ICO_TRASH}</button></td>
         </tr>`;
       }).join('');
     }
@@ -1855,7 +1862,7 @@
         return `<tr>
           <td>#${c.id}</td><td><strong>${esc(c.name)}</strong></td><td>${esc(c.phone)}</td>
           <td>${esc([c.area, c.address].filter(Boolean).join(' · '))}</td><td>${ords.length} orders · ${rupees(spend)}</td>
-          <td class="row-actions"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteCustomer(${c.id})">Delete</button></td>
+          <td class="row-actions"><button class="btn btn-icon" title="Edit Customer" aria-label="Edit Customer" onclick="editCustomer(${c.id})">${ICO_EDIT}</button><button class="btn btn-icon btn-destructive" title="Delete Customer" aria-label="Delete Customer" onclick="deleteCustomer(${c.id})">${ICO_TRASH}</button></td>
         </tr>`;
       }).join('');
     }
@@ -1931,7 +1938,7 @@
           <td><strong>${esc(e.description)}</strong><br><span class="card-desc">${esc(e.notes)}</span></td>
           <td><span class="badge badge-neutral">${esc(normExpCat(e.category))}</span></td><td>${esc(e.paymentMethod||'CASH')}</td>
           <td><strong>${rupees(e.amountPaise)}</strong></td>
-          <td class="row-actions"><button class="btn btn-sm" onclick="editExpense(${e.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteExpense(${e.id})">Delete</button></td>
+          <td class="row-actions"><button class="btn btn-icon" title="Edit Expense" aria-label="Edit Expense" onclick="editExpense(${e.id})">${ICO_EDIT}</button><button class="btn btn-icon btn-destructive" title="Delete Expense" aria-label="Delete Expense" onclick="deleteExpense(${e.id})">${ICO_TRASH}</button></td>
         </tr>`).join('');
     }
 
