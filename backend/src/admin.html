@@ -10,54 +10,77 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
   <style>
-    /* Delivo + shadcn/ui design tokens */
+    /* Obsidian & Champagne Gold + shadcn/ui design tokens */
     :root {
-      --background: #f8f9fa;
-      --foreground: #0a0a0a;
-      --card: #ffffff;
-      --card-soft: #f4f5f7;
-      --card-foreground: #0a0a0a;
-      --muted: #f4f5f7;
-      --muted-foreground: #6b7280;
-      --border: #eaecef;
-      --input: #e5e7eb;
-      --primary: #f26b3a;
-      --primary-foreground: #ffffff;
-      --primary-soft: #fff1eb;
-      --secondary: #f4a974;
-      --secondary-foreground: #0a0a0a;
-      --success: #16a34a;
-      --success-soft: #f0fdf4;
-      --warning: #d97706;
-      --warning-soft: #fffbeb;
-      --destructive: #ef4444;
-      --destructive-soft: #fef2f2;
-      --sidebar-bg: #0a0a0a;
-      --sidebar-fg: #e5e7eb;
-      --sidebar-muted: #9ca3af;
-      --topbar-bg: rgba(255,255,255,0.88);
-      --row-hover: #fafafa;
+      --background: #0B0D10;
+      --foreground: #F8FAFC;
+      --card: #15181E;
+      --card-soft: #1C2028;
+      --card-foreground: #F8FAFC;
+      --muted: #22262F;
+      --muted-foreground: #94A3B8;
+      --border: #22262F;
+      --input: #22262F;
+      --primary: #D4AF37;
+      --primary-foreground: #0B0D10;
+      --primary-soft: rgba(212, 175, 55, 0.15);
+      --secondary: #F3E5AB;
+      --secondary-foreground: #0B0D10;
+      --success: #10B981;
+      --success-soft: rgba(16, 185, 129, 0.15);
+      --warning: #F59E0B;
+      --warning-soft: rgba(245, 158, 11, 0.15);
+      --destructive: #EF4444;
+      --destructive-soft: rgba(239, 68, 68, 0.15);
+      --sidebar-bg: #15181E;
+      --sidebar-fg: #F8FAFC;
+      --sidebar-muted: #94A3B8;
+      --topbar-bg: rgba(11, 13, 16, 0.92);
+      --row-hover: #1C2028;
       --radius: 0.875rem;
       --header-h: 64px;
-      --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
-      --shadow-sm: 0 4px 12px 0 rgb(0 0 0 / 0.05);
+      --shadow-xs: none;
+      --shadow-sm: none;
+    }
+    [data-theme="light"] {
+      --background: #f8f9fa;
+      --foreground: #0B0D10;
+      --card: #ffffff;
+      --card-soft: #f4f5f7;
+      --card-foreground: #0B0D10;
+      --muted: #f4f5f7;
+      --muted-foreground: #64748b;
+      --border: #e2e8f0;
+      --input: #e2e8f0;
+      --primary: #D4AF37;
+      --primary-foreground: #0B0D10;
+      --primary-soft: rgba(212, 175, 55, 0.16);
+      --secondary: #F3E5AB;
+      --topbar-bg: rgba(255,255,255,0.92);
+      --row-hover: #f8fafc;
     }
     [data-theme="dark"] {
-      --background: #0a0a0a;
-      --foreground: #fafafa;
-      --card: #141416;
-      --card-soft: #1b1b1f;
-      --card-foreground: #fafafa;
-      --muted: #222226;
-      --muted-foreground: #a1a1aa;
-      --border: #27272a;
-      --input: #27272a;
-      --primary-soft: rgba(242, 107, 58, 0.16);
-      --success-soft: rgba(22, 163, 74, 0.16);
-      --warning-soft: rgba(217, 119, 6, 0.18);
-      --destructive-soft: rgba(239, 68, 68, 0.16);
-      --topbar-bg: rgba(10,10,10,0.88);
-      --row-hover: #1e1e22;
+      --background: #0B0D10;
+      --foreground: #F8FAFC;
+      --card: #15181E;
+      --card-soft: #1C2028;
+      --card-foreground: #F8FAFC;
+      --muted: #22262F;
+      --muted-foreground: #94A3B8;
+      --border: #22262F;
+      --input: #22262F;
+      --primary: #D4AF37;
+      --primary-foreground: #0B0D10;
+      --primary-soft: rgba(212, 175, 55, 0.15);
+      --secondary: #F3E5AB;
+      --success: #10B981;
+      --success-soft: rgba(16, 185, 129, 0.15);
+      --warning: #F59E0B;
+      --warning-soft: rgba(245, 158, 11, 0.15);
+      --destructive: #EF4444;
+      --destructive-soft: rgba(239, 68, 68, 0.15);
+      --topbar-bg: rgba(11, 13, 16, 0.92);
+      --row-hover: #1C2028;
     }
     * { box-sizing: border-box; }
     body {
@@ -121,8 +144,8 @@
     .btn:hover { background: var(--muted); }
     .btn:active { transform: scale(0.98); }
     .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary); }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-    .btn-primary:hover { background: #dc5b2c; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+    .btn-primary:hover { background: #c5a028; border-color: #c5a028; }
     .btn-destructive { background: var(--destructive-soft); border-color: rgba(239,68,68,0.35); color: #ef4444; }
     .btn-destructive:hover { background: rgba(239,68,68,0.22); }
     .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
@@ -188,7 +211,7 @@
     }
     textarea.input { height: auto; min-height: 68px; }
     .input:focus, select.sh-native-select:focus, textarea:focus {
-      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16);
+      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
     }
 
     /* Custom shadcn/ui Select Dropdown */
@@ -202,7 +225,7 @@
     .sh-select-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sh-select-trigger svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted-foreground); transition: transform 0.15s ease; }
     .sh-select-trigger:hover { background: var(--muted); }
-    .sh-select.open .sh-select-trigger { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242, 107, 58, 0.16); }
+    .sh-select.open .sh-select-trigger { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18); }
     .sh-select.open .sh-select-trigger svg { transform: rotate(180deg); }
     .sh-select-menu {
       position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: 100%; z-index: 50;
@@ -275,12 +298,12 @@
       display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
       font-size: 11px; font-weight: 600; border: 1px solid transparent;
     }
-    .badge-ok { background: var(--success-soft); color: #22c55e; border-color: rgba(34,197,94,0.35); }
-    .badge-warn { background: var(--warning-soft); color: #f59e0b; border-color: rgba(245,158,11,0.35); }
-    .badge-info { background: rgba(59,130,246,0.16); color: #60a5fa; border-color: rgba(59,130,246,0.35); }
-    .badge-prep { background: rgba(242,107,58,0.16); color: #fb923c; border-color: rgba(242,107,58,0.4); }
-    .badge-ready { background: rgba(168,85,247,0.16); color: #c084fc; border-color: rgba(168,85,247,0.38); }
-    .badge-bad { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.38); }
+    .badge-ok { background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.35); }
+    .badge-warn { background: rgba(245, 158, 11, 0.15); color: #F59E0B; border-color: rgba(245, 158, 11, 0.35); }
+    .badge-info { background: rgba(243, 229, 171, 0.15); color: #F3E5AB; border-color: rgba(243, 229, 171, 0.35); }
+    .badge-prep { background: rgba(212, 175, 55, 0.15); color: #D4AF37; border-color: rgba(212, 175, 55, 0.4); }
+    .badge-ready { background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.38); }
+    .badge-bad { background: rgba(239, 68, 68, 0.15); color: #EF4444; border-color: rgba(239, 68, 68, 0.38); }
     .badge-neutral { background: var(--muted); color: var(--muted-foreground); border-color: var(--border); }
 
     /* Charts */
@@ -299,13 +322,12 @@
     /* Dashboard Split & Highlighted Advance Orders */
     .dash-split { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
     .dash-aside .advance-card {
-      border: 1.5px solid rgba(242, 107, 58, 0.45);
-      box-shadow: 0 6px 24px -6px rgba(242, 107, 58, 0.18);
+      border: 1px solid rgba(212, 175, 55, 0.45);
       margin-bottom: 0;
     }
     .adv-list { display: flex; flex-direction: column; gap: 10px; }
     .adv-item {
-      background: var(--primary-soft); border: 1px solid rgba(242, 107, 58, 0.3);
+      background: var(--primary-soft); border: 1px solid rgba(212, 175, 55, 0.3);
       border-left: 4px solid var(--primary); border-radius: 10px; padding: 12px 13px;
       display: flex; flex-direction: column; gap: 6px; transition: transform 0.15s ease;
     }
@@ -383,7 +405,7 @@
       display: flex; flex-direction: column; gap: 4px; transition: background 0.15s, border-color 0.15s;
     }
     .notif-item:hover { background: var(--muted); }
-    .notif-item.unread { background: var(--primary-soft); border-color: rgba(242,107,58,0.35); }
+    .notif-item.unread { background: var(--primary-soft); border-color: rgba(212,175,55,0.4); }
 
     /* Loader Bar & Spinner */
     @keyframes sh-spin { to { transform: rotate(360deg); } }
@@ -982,7 +1004,7 @@
       </div>
       <div class="sh-modal-body" style="text-align:center;">
         <div id="qrTargetRadio" class="sh-radio-group" style="justify-content:center;margin-bottom:12px;"></div>
-        <div style="background:#141416;border:1.5px solid rgba(242,107,58,0.65);border-radius:16px;padding:16px 18px;display:inline-flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 12px 28px -8px rgba(242,107,58,0.28);">
+        <div style="background:#15181E;border:1px solid rgba(212,175,55,0.65);border-radius:16px;padding:16px 18px;display:inline-flex;flex-direction:column;align-items:center;gap:10px;">
           <div style="display:flex;align-items:center;gap:9px;">
             <img src="/logo.svg" alt="Sapna's Kitchen" style="width:32px;height:32px;border-radius:8px;" />
             <div style="text-align:left;">
@@ -994,7 +1016,7 @@
             <img id="qrImg" alt="Menu QR Code" style="width:210px;height:210px;display:block;" />
             <img src="/logo.svg" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:10px;border:3px solid #fff;background:#141416;" />
           </div>
-          <div style="font-size:12px;font-weight:700;color:#fff;background:#f26b3a;padding:5px 14px;border-radius:999px;">Scan to View Menu &amp; Order</div>
+          <div style="font-size:12px;font-weight:700;color:#0B0D10;background:#D4AF37;padding:5px 14px;border-radius:999px;">Scan to View Menu &amp; Order</div>
           <div style="font-size:11px;color:#a1a1aa;">📸 @sapna_s_kitchen_ahmedabad</div>
         </div>
         <p id="qrUrlText" class="card-desc" style="margin:10px 0 0;word-break:break-all;"></p>
@@ -1485,7 +1507,7 @@
       ].map(([l, v, sub, cls, ico, target]) => `
         <div class="kpi-card ${cls==='hero'?'hero':''}" onclick="openKpiTarget('${target}')" title="View ${l} details">
           <div class="kpi-top"><span class="kpi-label">${l}</span><span class="kpi-icon ${cls==='hero'?'':cls}">${ico}</span></div>
-          <div class="kpi-val" style="color:${cls==='hero'?'#fff':cls==='green'?'var(--success)':cls==='red'?'var(--primary)':'var(--foreground)'}">${v}</div>
+          <div class="kpi-val" style="color:${cls==='hero'?'#0B0D10':cls==='green'?'var(--success)':cls==='red'?'var(--destructive)':'var(--foreground)'}">${v}</div>
           <div class="kpi-sub">${sub}</div>
         </div>`).join('');
 
@@ -1679,18 +1701,18 @@
         const [qrImg, logoImg] = await Promise.all([loadImg(qrSrc), loadImg('/logo.svg')]);
         const c = document.createElement('canvas'); c.width = 640; c.height = 820;
         const g = c.getContext('2d');
-        g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, 640, 820);
-        g.strokeStyle = '#f26b3a'; g.lineWidth = 6; g.beginPath(); g.roundRect(24, 24, 592, 772, 32); g.stroke();
-        g.fillStyle = '#141416'; g.fill();
+        g.fillStyle = '#0B0D10'; g.fillRect(0, 0, 640, 820);
+        g.strokeStyle = '#D4AF37'; g.lineWidth = 6; g.beginPath(); g.roundRect(24, 24, 592, 772, 32); g.stroke();
+        g.fillStyle = '#15181E'; g.fill();
         g.drawImage(logoImg, 64, 56, 84, 84);
-        g.fillStyle = '#fafafa'; g.font = 'bold 34px "DM Sans", sans-serif'; g.fillText("Sapna's Kitchen", 168, 96);
-        g.fillStyle = '#f4a974'; g.font = '600 20px "DM Sans", sans-serif'; g.fillText('Fresh Home-Style Non-Veg', 168, 130);
-        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(80, 176, 480, 480, 24); g.fill();
+        g.fillStyle = '#F8FAFC'; g.font = 'bold 34px "DM Sans", sans-serif'; g.fillText("Sapna's Kitchen", 168, 96);
+        g.fillStyle = '#F3E5AB'; g.font = '600 20px "DM Sans", sans-serif'; g.fillText('Fresh Home-Style Non-Veg', 168, 130);
+        g.fillStyle = '#F8FAFC'; g.beginPath(); g.roundRect(80, 176, 480, 480, 24); g.fill();
         g.drawImage(qrImg, 100, 196, 440, 440);
-        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(272, 368, 96, 96, 20); g.fill();
+        g.fillStyle = '#15181E'; g.beginPath(); g.roundRect(272, 368, 96, 96, 20); g.fill();
         g.drawImage(logoImg, 280, 376, 80, 80);
-        g.fillStyle = '#f26b3a'; g.beginPath(); g.roundRect(120, 690, 400, 58, 29); g.fill();
-        g.fillStyle = '#ffffff'; g.font = 'bold 24px "DM Sans", sans-serif'; g.textAlign = 'center';
+        g.fillStyle = '#D4AF37'; g.beginPath(); g.roundRect(120, 690, 400, 58, 29); g.fill();
+        g.fillStyle = '#0B0D10'; g.font = 'bold 24px "DM Sans", sans-serif'; g.textAlign = 'center';
         g.fillText('Scan to View Menu & Order', 320, 728);
         const a = document.createElement('a'); a.download = 'sapnas-kitchen-branded-qr.png'; a.href = c.toDataURL('image/png'); a.click();
       } catch { document.getElementById('qrDownloadLink').click(); }

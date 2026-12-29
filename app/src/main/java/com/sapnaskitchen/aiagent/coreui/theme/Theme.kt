@@ -25,44 +25,44 @@ import com.sapnaskitchen.aiagent.R
 import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
 // =====================================================================================================================
-// Design tokens: Sapna's Kitchen v2 ("Chili & Cream"). Every colour in the app comes from here.
+// Design tokens: Sapna's Kitchen ("Obsidian & Champagne Gold"). Every colour in the app comes from here.
 // =====================================================================================================================
 
 /** Raw brand palette. Components never use these directly; they read the scheme / [SkBrand] below. */
 object Palette {
-    val Chili = Color(0xFFF26B3A)       // Delivo Coral-Orange
-    val ChiliDeep = Color(0xFFD95224)
-    val ChiliSoft = Color(0xFFFFEDE5)
-    val Orange = Color(0xFFF4A974)      // Delivo Soft Peach
-    val OrangeSoft = Color(0xFFFFF1E8)
-    val Cream = Color(0xFFF8F9FA)       // Delivo Off-White Canvas
-    val CreamDeep = Color(0xFFF4F5F7)   // Delivo Soft Cool-Gray Card
+    val Gold = Color(0xFFD4AF37)        // Champagne Gold Primary Accent
+    val GoldDeep = Color(0xFFB5922B)
+    val GoldSoft = Color(0x26D4AF37)
+    val WarmSand = Color(0xFFF3E5AB)    // Warm Sand Secondary Accent
+    val WarmSandSoft = Color(0x26F3E5AB)
+    val Cream = Color(0xFFF8FAFC)       // Crisp Ivory
+    val CreamDeep = Color(0xFFE2E8F0)
     val White = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF0A0A0A)         // Delivo Pitch Black Ink
-    val InkSoft = Color(0xFF6B7280)
-    val Line = Color(0xFFEAECEF)
-    val Night = Color(0xFF0A0A0A)       // Delivo Pure Dark Mode
-    val NightSurface = Color(0xFF141416)
-    val NightRaised = Color(0xFF1E1E22)
-    val NightLine = Color(0xFF27272A)
-    val NightInk = Color(0xFFFAFAFA)
-    val NightInkSoft = Color(0xFFA1A1AA)
-    val Success = Color(0xFF16A34A)
-    val Warning = Color(0xFFD97706)
+    val Ink = Color(0xFF0B0D10)
+    val InkSoft = Color(0xFF64748B)
+    val Line = Color(0xFFE2E8F0)
+    val Night = Color(0xFF0B0D10)       // Rich Obsidian Main Background
+    val NightSurface = Color(0xFF15181E) // Deep Charcoal Cards, Sidebars & Nav
+    val NightRaised = Color(0xFF1C2028) // Subtle Row Hover
+    val NightLine = Color(0xFF22262F)   // Graphite Elevated Surfaces, Inputs & Borders
+    val NightInk = Color(0xFFF8FAFC)    // Crisp Ivory Text
+    val NightInkSoft = Color(0xFF94A3B8) // Cool Slate Muted Text
+    val Success = Color(0xFF10B981)
+    val Warning = Color(0xFFF59E0B)
     val Error = Color(0xFFEF4444)
 }
 
 private val LightColors = lightColorScheme(
-    primary = Palette.Chili,
-    onPrimary = Palette.White,
-    primaryContainer = Palette.ChiliSoft,
-    onPrimaryContainer = Color(0xFF5A0F0F),
-    secondary = Palette.Orange,
-    onSecondary = Palette.White,
-    secondaryContainer = Palette.OrangeSoft,
-    onSecondaryContainer = Color(0xFF5C2A08),
-    tertiary = Color(0xFF8A5A12),
-    onTertiary = Palette.White,
+    primary = Palette.Gold,
+    onPrimary = Palette.Night,
+    primaryContainer = Color(0xFFFDF5D7),
+    onPrimaryContainer = Color(0xFF3E2F00),
+    secondary = Palette.WarmSand,
+    onSecondary = Palette.Night,
+    secondaryContainer = Color(0xFFFAF1CE),
+    onSecondaryContainer = Color(0xFF3E2F00),
+    tertiary = Palette.GoldDeep,
+    onTertiary = Palette.Night,
     tertiaryContainer = Color(0xFFFCEBCB),
     onTertiaryContainer = Color(0xFF3D2800),
     error = Palette.Error,
@@ -75,52 +75,52 @@ private val LightColors = lightColorScheme(
     onSurface = Palette.Ink,
     surfaceVariant = Palette.CreamDeep,
     onSurfaceVariant = Palette.InkSoft,
-    outline = Color(0xFFD9CABB),
+    outline = Color(0xFFCBD5E1),
     outlineVariant = Palette.Line,
     surfaceContainerLowest = Palette.White,
     surfaceContainerLow = Palette.White,
-    surfaceContainer = Color(0xFFFFFBF6),
-    surfaceContainerHigh = Color(0xFFFBF1E6),
+    surfaceContainer = Color(0xFFF8FAFC),
+    surfaceContainerHigh = Color(0xFFF1F5F9),
     surfaceContainerHighest = Palette.CreamDeep,
     inverseSurface = Palette.Ink,
     inverseOnSurface = Palette.Cream,
-    inversePrimary = Color(0xFFFF8A7A),
+    inversePrimary = Palette.Gold,
     scrim = Color(0xFF000000),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFF6B5E),
-    onPrimary = Color(0xFF3B0605),
-    primaryContainer = Color(0xFF5E1714),
-    onPrimaryContainer = Color(0xFFFFDAD4),
-    secondary = Color(0xFFFF9A5C),
-    onSecondary = Color(0xFF3F1800),
-    secondaryContainer = Color(0xFF4A2410),
-    onSecondaryContainer = Color(0xFFFFDCC7),
-    tertiary = Color(0xFFF2C15F),
-    onTertiary = Color(0xFF3D2800),
-    tertiaryContainer = Color(0xFF4A3510),
-    onTertiaryContainer = Color(0xFFFCEBCB),
-    error = Color(0xFFFF8A80),
-    onError = Color(0xFF4A0606),
-    errorContainer = Color(0xFF5C1512),
-    onErrorContainer = Color(0xFFFFDAD6),
+    primary = Palette.Gold,
+    onPrimary = Palette.Night,
+    primaryContainer = Color(0xFF2B2412),
+    onPrimaryContainer = Palette.WarmSand,
+    secondary = Palette.WarmSand,
+    onSecondary = Palette.Night,
+    secondaryContainer = Palette.NightLine,
+    onSecondaryContainer = Palette.WarmSand,
+    tertiary = Palette.Gold,
+    onTertiary = Palette.Night,
+    tertiaryContainer = Palette.NightLine,
+    onTertiaryContainer = Palette.WarmSand,
+    error = Palette.Error,
+    onError = Palette.White,
+    errorContainer = Color(0x26EF4444),
+    onErrorContainer = Color(0xFFFCA5A5),
     background = Palette.Night,
     onBackground = Palette.NightInk,
-    surface = Palette.Night,
+    surface = Palette.NightSurface,
     onSurface = Palette.NightInk,
-    surfaceVariant = Palette.NightRaised,
+    surfaceVariant = Palette.NightLine,
     onSurfaceVariant = Palette.NightInkSoft,
-    outline = Color(0xFF51473F),
+    outline = Palette.NightLine,
     outlineVariant = Palette.NightLine,
-    surfaceContainerLowest = Color(0xFF110E0C),
+    surfaceContainerLowest = Palette.Night,
     surfaceContainerLow = Palette.NightSurface,
-    surfaceContainer = Color(0xFF27221F),
+    surfaceContainer = Palette.NightSurface,
     surfaceContainerHigh = Palette.NightRaised,
-    surfaceContainerHighest = Color(0xFF38312C),
+    surfaceContainerHighest = Palette.NightLine,
     inverseSurface = Palette.NightInk,
     inverseOnSurface = Palette.Night,
-    inversePrimary = Palette.Chili,
+    inversePrimary = Palette.Gold,
     scrim = Color(0xFF000000),
 )
 
@@ -145,12 +145,12 @@ private val LightStatus = StatusColors(
 )
 
 private val DarkStatus = StatusColors(
-    successContainer = Color(0xFF173A2A), onSuccessContainer = Color(0xFF8FE0B5),
-    warningContainer = Color(0xFF453214), onWarningContainer = Color(0xFFF7D08A),
-    dangerContainer = Color(0xFF4D1A17), onDangerContainer = Color(0xFFFFAFA7),
-    infoContainer = Color(0xFF1D2C45), onInfoContainer = Color(0xFFB4CBF2),
-    neutralContainer = Color(0xFF332D29), onNeutralContainer = Color(0xFFCFC3B8),
-    success = Color(0xFF5ACB91), warning = Color(0xFFF2C15F), danger = Color(0xFFFF8A80),
+    successContainer = Color(0x2610B981), onSuccessContainer = Palette.Success,
+    warningContainer = Color(0x26F59E0B), onWarningContainer = Palette.Warning,
+    dangerContainer = Color(0x26EF4444), onDangerContainer = Palette.Error,
+    infoContainer = Color(0x26F3E5AB), onInfoContainer = Palette.WarmSand,
+    neutralContainer = Palette.NightLine, onNeutralContainer = Palette.NightInkSoft,
+    success = Palette.Success, warning = Palette.Warning, danger = Palette.Error,
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatus }
@@ -171,28 +171,28 @@ data class BrandTokens(
 )
 
 private val LightBrand = BrandTokens(
-    hero = Brush.linearGradient(listOf(Color(0xFFB71F1F), Palette.Chili, Color(0xFFDB4A2B))),
-    heroOn = Palette.White,
-    heroMuted = Color(0xFFFFD9D2),
-    warm = Brush.linearGradient(listOf(Palette.Orange, Color(0xFFF29A4A))),
+    hero = Brush.linearGradient(listOf(Palette.NightSurface, Palette.NightLine)),
+    heroOn = Palette.NightInk,
+    heroMuted = Palette.WarmSand,
+    warm = Brush.linearGradient(listOf(Palette.Gold, Palette.WarmSand)),
     cardBorder = Palette.Line,
-    shadow = Color(0x332B1A10),
-    chart = listOf(Palette.Chili, Palette.Orange, Palette.Warning, Palette.Success, Color(0xFF8C6A5A)),
+    shadow = Color.Transparent,
+    chart = listOf(Palette.Gold, Palette.WarmSand, Palette.Warning, Palette.Success, Palette.InkSoft),
     navBar = Palette.White,
-    navIndicator = Palette.ChiliSoft,
+    navIndicator = Color(0xFFFDF5D7),
     isDark = false,
 )
 
 private val DarkBrand = BrandTokens(
-    hero = Brush.linearGradient(listOf(Color(0xFF5E1714), Color(0xFF7A1D18), Color(0xFF8A3418))),
-    heroOn = Color(0xFFFFF3EE),
-    heroMuted = Color(0xFFE8B7AE),
-    warm = Brush.linearGradient(listOf(Color(0xFF7A3A12), Color(0xFF8C4A1C))),
+    hero = Brush.linearGradient(listOf(Palette.NightSurface, Palette.NightRaised, Palette.NightLine)),
+    heroOn = Palette.NightInk,
+    heroMuted = Palette.WarmSand,
+    warm = Brush.linearGradient(listOf(Palette.Gold, Palette.WarmSand)),
     cardBorder = Palette.NightLine,
-    shadow = Color(0x66000000),
-    chart = listOf(Color(0xFFFF6B5E), Color(0xFFFF9A5C), Color(0xFFF2C15F), Color(0xFF5ACB91), Color(0xFFC9A796)),
+    shadow = Color.Transparent,
+    chart = listOf(Palette.Gold, Palette.WarmSand, Palette.Warning, Palette.Success, Palette.NightInkSoft),
     navBar = Palette.NightSurface,
-    navIndicator = Color(0xFF5E1714),
+    navIndicator = Color(0x26D4AF37),
     isDark = true,
 )
 
