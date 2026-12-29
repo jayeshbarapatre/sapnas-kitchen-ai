@@ -143,6 +143,7 @@
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .kpi-card {
       background: var(--card-soft); border: 1px solid var(--border); border-radius: var(--radius);
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
       padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: all 0.15s ease;
     }
     .kpi-card.hero { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: var(--shadow-sm); }
@@ -1342,6 +1343,29 @@
       document.getElementById('dashCustomRow').classList.toggle('hidden', DASH_PERIOD !== 'CUSTOM');
     }
     function setPeriod(p) { DASH_PERIOD = p; renderDashFilters(); renderDashboard(); }
+    function openKpiTarget(target) {
+      if (target === 'revenue' || target === 'profit') {
+        REP_PERIOD = DASH_PERIOD;
+        if (DASH_PERIOD === 'CUSTOM') {
+          document.getElementById('repFrom').value = document.getElementById('dashFrom').value;
+          document.getElementById('repTo').value = document.getElementById('dashTo').value;
+        }
+        switchTab('reports');
+        renderReports();
+      } else if (target === 'expenses') {
+        switchTab('expenses');
+      } else if (target === 'orders') {
+        ORDER_STATUS_FILTER = 'ALL';
+        switchTab('orders');
+        renderOrders();
+      } else if (target === 'aov') {
+        ORDER_STATUS_FILTER = 'DELIVERED';
+        switchTab('orders');
+        renderOrders();
+      } else if (target === 'customers') {
+        switchTab('customers');
+      }
+    }
 
     function renderDashboard() {
       const [from, to] = getRange();
@@ -1358,14 +1382,14 @@
       document.getElementById('dashRangeLabel').textContent =
         DASH_PERIOD === 'ALL' ? 'All dates' : `${new Date(from).toLocaleDateString('en-IN')} – ${new Date(to).toLocaleDateString('en-IN')}`;
       document.getElementById('dashKpis').innerHTML = [
-        ['Total Revenue', rupees(rev), `${completed.length} completed orders`, 'hero', '₹'],
-        ['Total Expenses', rupees(expTotal), `${exps.length} recorded entries`, '', '↓'],
-        ['Net Profit', rupees(net), rev > 0 ? `${Math.round((net/rev)*100)}% margin` : '0% margin', net >= 0 ? 'green' : 'red', '↗'],
-        ['Total Orders', active.length, `${orders.filter(o => o.status==='CANCELLED').length} cancelled`, '', '#'],
-        ['Total Customers', custSet.size, `${SNAP.customers.length} total saved`, '', '☺'],
-        ['Avg Order Value', rupees(aov), 'Completed orders', '', '≈'],
-      ].map(([l, v, sub, cls, ico]) => `
-        <div class="kpi-card ${cls==='hero'?'hero':''}">
+        ['Total Revenue', rupees(rev), `${completed.length} completed orders`, 'hero', '₹', 'revenue'],
+        ['Total Expenses', rupees(expTotal), `${exps.length} recorded entries`, '', '↓', 'expenses'],
+        ['Net Profit', rupees(net), rev > 0 ? `${Math.round((net/rev)*100)}% margin` : '0% margin', net >= 0 ? 'green' : 'red', '↗', 'profit'],
+        ['Total Orders', active.length, `${orders.filter(o => o.status==='CANCELLED').length} cancelled`, '', '#', 'orders'],
+        ['Total Customers', custSet.size, `${SNAP.customers.length} total saved`, '', '☺', 'customers'],
+        ['Avg Order Value', rupees(aov), 'Completed orders', '', '≈', 'aov'],
+      ].map(([l, v, sub, cls, ico, target]) => `
+        <div class="kpi-card ${cls==='hero'?'hero':''}" onclick="openKpiTarget('${target}')" title="View ${l} details">
           <div class="kpi-top"><span class="kpi-label">${l}</span><span class="kpi-icon ${cls==='hero'?'':cls}">${ico}</span></div>
           <div class="kpi-val" style="color:${cls==='hero'?'#fff':cls==='green'?'var(--success)':cls==='red'?'var(--primary)':'var(--foreground)'}">${v}</div>
           <div class="kpi-sub">${sub}</div>
