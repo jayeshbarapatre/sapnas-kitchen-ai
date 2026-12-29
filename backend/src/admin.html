@@ -477,6 +477,7 @@
         </div>
         <div class="topbar-actions">
           <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
+          <button class="btn btn-sm" onclick="openQrModal()">Menu QR</button>
           <button class="btn btn-sm" onclick="switchTab('menu');openAddMenuModal()">+ Menu Item</button>
           <button class="btn btn-sm btn-primary" onclick="switchTab('orders');openAddOrderModal()">+ New Order</button>
           <button class="btn btn-sm" onclick="loadSnapshot(true)">↻ Sync</button>
@@ -552,6 +553,7 @@
                 <div class="sh-search-wrap" style="min-width:190px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="menuSearch" class="input" placeholder="Search item name or price..." oninput="renderMenu()" /></div>
                 <div id="menuCatFilterWrap" style="min-width:150px;"></div>
                 <span id="menuCount" class="badge badge-neutral"></span>
+                <button class="btn btn-sm" onclick="openQrModal()">Share Menu QR</button>
                 <button class="btn btn-sm btn-primary" onclick="openAddMenuModal()">+ Add Menu Item</button>
               </div>
             </div>
@@ -646,20 +648,33 @@
         <section id="tab-reports" class="hidden">
           <div class="card">
             <div class="card-header">
-              <div><h2 class="card-title">Financial &amp; Business Reports</h2><p class="card-desc">Earned revenue, expenses, profit &amp; collection</p></div>
-              <button class="btn btn-sm btn-primary" onclick="exportCsvReport()">Export CSV</button>
+              <div><h2 class="card-title">Financial &amp; Business Reports</h2><p id="repRangeLabel" class="card-desc">Earned revenue, expenses, profit &amp; collection</p></div>
+              <div class="sh-filter-bar">
+                <div style="min-width:170px;" id="repPeriodSelectWrap"></div>
+                <button class="btn btn-sm btn-primary" onclick="exportCsvReport()">Export CSV</button>
+              </div>
             </div>
-            <div class="card-body"><div id="repSummary" class="kpi-grid" style="margin-bottom:0;"></div></div>
+            <div class="card-body">
+              <div id="repCustomRow" class="form-grid hidden" style="margin-bottom:12px;">
+                <div class="field"><label>From Date</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="repFrom" class="input" onchange="renderReports()" /></div></div>
+                <div class="field"><label>To Date</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="repTo" class="input" onchange="renderReports()" /></div></div>
+              </div>
+              <div id="repSummary" class="kpi-grid" style="margin-bottom:0;"></div>
+            </div>
           </div>
-          <div class="grid-2">
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-header"><h2 class="card-title">Category-Wise Expenses</h2><span id="repExpCatTotal" class="badge badge-neutral"></span></div>
+              <div class="card-body" id="repExpCats"></div>
+            </div>
             <div class="card" style="margin-bottom:0;">
               <div class="card-header"><h2 class="card-title">Best-Selling Items</h2></div>
               <div class="card-body"><div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty Sold</th><th>Revenue</th></tr></thead><tbody id="repItems"></tbody></table></div></div>
             </div>
-            <div class="card" style="margin-bottom:0;">
-              <div class="card-header"><h2 class="card-title">Top Customers</h2></div>
-              <div class="card-body"><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Orders</th><th>Total Spend</th></tr></thead><tbody id="repCusts"></tbody></table></div></div>
-            </div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-header"><h2 class="card-title">Top Customers</h2></div>
+            <div class="card-body"><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Orders</th><th>Total Spend</th></tr></thead><tbody id="repCusts"></tbody></table></div></div>
           </div>
         </section>
       </div>
@@ -715,10 +730,11 @@
       <div class="sh-modal-body">
         <input type="hidden" id="oId" />
         <div class="form-grid">
+          <div class="field"><label>Pick Existing Customer (Optional)</label><div id="oCustPickWrap"></div></div>
+          <div class="field"><label>Mobile * (auto-fills saved customer)</label><input id="oPhone" class="input" placeholder="9876543210" oninput="autoFillOrderCustomer(this.value)" /></div>
           <div class="field"><label>Customer Name *</label><input id="oName" class="input" placeholder="e.g. Ravi" /></div>
-          <div class="field"><label>Mobile *</label><input id="oPhone" class="input" placeholder="9876543210" /></div>
           <div class="field"><label>Area</label><input id="oArea" class="input" placeholder="Maninagar" /></div>
-          <div class="field"><label>Address</label><input id="oAddr" class="input" placeholder="Delivery address" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>Address</label><input id="oAddr" class="input" placeholder="Delivery address" /></div>
         </div>
         <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -833,6 +849,33 @@
     </div>
   </div>
 
+  <!-- MENU QR / BARCODE MODAL -->
+  <div id="qrModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('qrModal')">
+    <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+      <div class="sh-modal-head">
+        <div>
+          <h2 id="qrModalTitle" class="card-title">Customer Menu QR Code</h2>
+          <p class="card-desc">Scan to view menu &amp; order (no cost or profit shown)</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('qrModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body" style="text-align:center;">
+        <div id="qrTargetRadio" class="sh-radio-group" style="justify-content:center;margin-bottom:12px;"></div>
+        <div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;border:1px solid var(--border);">
+          <img id="qrImg" alt="Menu QR Code" style="width:220px;height:220px;display:block;" />
+        </div>
+        <p id="qrUrlText" class="card-desc" style="margin:10px 0 0;word-break:break-all;"></p>
+      </div>
+      <div class="sh-modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" onclick="copyQrLink()">Copy Link</button>
+          <a id="qrPreviewLink" class="btn btn-sm" target="_blank" style="text-decoration:none;">Preview</a>
+        </div>
+        <a id="qrDownloadLink" class="btn btn-sm btn-primary" download="sapnas-kitchen-menu-qr.png" style="text-decoration:none;">Download PNG</a>
+      </div>
+    </div>
+  </div>
+
   <!-- SHARED DELETE CONFIRMATION MODAL -->
   <div id="confirmDeleteModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('confirmDeleteModal')">
     <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="delModalTitle">
@@ -868,6 +911,7 @@
     applyTheme(localStorage.getItem(THEME_KEY) || 'light');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
+    let REP_PERIOD = 'THIS_MONTH';
     let MENU_CAT_FILTER = 'ALL';
     let ORDER_STATUS_FILTER = 'ALL';
 
@@ -975,7 +1019,7 @@
     }
     function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
     async function api(path, opts = {}) {
-      setLoading(true, opts._overlay || '');
+      if (!opts._silent) setLoading(true, opts._overlay || '');
       try {
         const res = await fetch(path, {
           ...opts,
@@ -986,7 +1030,7 @@
         if (!res.ok) throw new Error(data.error || 'Request failed');
         return data;
       } finally {
-        setLoading(false);
+        if (!opts._silent) setLoading(false);
       }
     }
 
@@ -1056,32 +1100,45 @@
       document.getElementById('sidebar').classList.remove('open');
     }
 
-    async function loadSnapshot(notify = false) {
-      SNAP = await api('/api/business/snapshot');
+    let KNOWN_ORDER_IDS = null;
+    async function loadSnapshot(notify = false, silent = false) {
+      const data = await api('/api/business/snapshot', silent ? { _silent: true } : {});
+      const ids = new Set((data.orders || []).map(o => o.id));
+      if (KNOWN_ORDER_IDS !== null) {
+        const fresh = (data.orders || []).filter(o => !KNOWN_ORDER_IDS.has(o.id));
+        if (fresh.length > 0) {
+          const o = fresh[0];
+          toast(`🔔 New Order ${o.orderNumber} from ${o.customerName} (${o.customerPhone})`);
+        }
+      }
+      KNOWN_ORDER_IDS = ids;
+      SNAP = data;
       renderAll();
       if (notify) toast('Synced with server');
     }
+    setInterval(() => { if (token() && !document.getElementById('appShell').classList.contains('hidden')) loadSnapshot(false, true).catch(() => {}); }, 15000);
 
-    function getRange() {
+    function getRangeFor(period, fromId, toId) {
       const now = new Date();
       const sDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       const eDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
       const t0 = sDay(now);
-      if (DASH_PERIOD === 'TODAY') return [t0, eDay(now)];
-      if (DASH_PERIOD === 'YESTERDAY') { const y = new Date(now); y.setDate(y.getDate() - 1); return [sDay(y), eDay(y)]; }
-      if (DASH_PERIOD === 'LAST_7') { const d = new Date(now); d.setDate(d.getDate() - 6); return [sDay(d), eDay(now)]; }
-      if (DASH_PERIOD === 'LAST_30') { const d = new Date(now); d.setDate(d.getDate() - 29); return [sDay(d), eDay(now)]; }
-      if (DASH_PERIOD === 'THIS_WEEK') { const d = new Date(now); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return [sDay(d), eDay(now)]; }
-      if (DASH_PERIOD === 'LAST_WEEK') { const d = new Date(now); d.setDate(d.getDate() - ((d.getDay()+6)%7) - 7); const e = new Date(d); e.setDate(d.getDate()+6); return [sDay(d), eDay(e)]; }
-      if (DASH_PERIOD === 'THIS_MONTH') return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), eDay(now)];
-      if (DASH_PERIOD === 'LAST_MONTH') return [new Date(now.getFullYear(), now.getMonth()-1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()];
-      if (DASH_PERIOD === 'THIS_YEAR') return [new Date(now.getFullYear(), 0, 1).getTime(), eDay(now)];
-      if (DASH_PERIOD === 'CUSTOM') {
-        const f = document.getElementById('dashFrom').value, t = document.getElementById('dashTo').value;
+      if (period === 'TODAY') return [t0, eDay(now)];
+      if (period === 'YESTERDAY') { const y = new Date(now); y.setDate(y.getDate() - 1); return [sDay(y), eDay(y)]; }
+      if (period === 'LAST_7') { const d = new Date(now); d.setDate(d.getDate() - 6); return [sDay(d), eDay(now)]; }
+      if (period === 'LAST_30') { const d = new Date(now); d.setDate(d.getDate() - 29); return [sDay(d), eDay(now)]; }
+      if (period === 'THIS_WEEK') { const d = new Date(now); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return [sDay(d), eDay(now)]; }
+      if (period === 'LAST_WEEK') { const d = new Date(now); d.setDate(d.getDate() - ((d.getDay()+6)%7) - 7); const e = new Date(d); e.setDate(d.getDate()+6); return [sDay(d), eDay(e)]; }
+      if (period === 'THIS_MONTH') return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), eDay(now)];
+      if (period === 'LAST_MONTH') return [new Date(now.getFullYear(), now.getMonth()-1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()];
+      if (period === 'THIS_YEAR') return [new Date(now.getFullYear(), 0, 1).getTime(), eDay(now)];
+      if (period === 'CUSTOM') {
+        const f = document.getElementById(fromId).value, t = document.getElementById(toId).value;
         return [f ? new Date(f+'T00:00:00').getTime() : 0, t ? new Date(t+'T23:59:59').getTime() : Date.now()+864e8];
       }
       return [0, Date.now()+864e8];
     }
+    function getRange() { return getRangeFor(DASH_PERIOD, 'dashFrom', 'dashTo'); }
 
     function renderAll() {
       renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
@@ -1167,6 +1224,8 @@
             const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name} (${i.unit || 'plate'})`).join(', ');
             const del = new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
             const remHrs = Math.round(Number(o.reminderMinutesBefore ?? 180) / 60);
+            const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
+            const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
             return `<div class="adv-item">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
@@ -1175,7 +1234,10 @@
               <div class="adv-items">${esc(items || 'No items')}</div>
               <div class="adv-meta">
                 <span class="badge badge-bad">📅 ${del}</span>
-                <span class="badge badge-neutral">🔔 ${remHrs}h before · ${esc(o.status)}</span>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <span class="badge badge-neutral">🔔 ${remHrs}h · ${esc(o.status)}</span>
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
+                </div>
               </div>
             </div>`;
           }).join('') + `</div>`;
@@ -1223,6 +1285,30 @@
       const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick); };
       setPick(curPick);
     }
+    let QR_MODE = 'CLOUD';
+    function setQrTarget(mode) {
+      QR_MODE = mode;
+      const targetUrl = mode === 'CLOUD'
+        ? 'https://sapnas-kitchen-ai-backend.onrender.com/menu'
+        : `${window.location.origin}/menu`;
+      renderShRadio('qrTargetRadio', 'qrModeHidden', [['CLOUD', 'Live Cloud Link (Anywhere)'], ['LOCAL', 'This Server Link']], mode, setQrTarget);
+      document.getElementById('qrImg').src = `/api/public/menu-qr.svg?url=${encodeURIComponent(targetUrl)}`;
+      document.getElementById('qrUrlText').textContent = targetUrl;
+      document.getElementById('qrPreviewLink').href = targetUrl;
+      document.getElementById('qrDownloadLink').href = `/api/public/menu-qr.png?url=${encodeURIComponent(targetUrl)}`;
+    }
+    function openQrModal() {
+      if (!document.getElementById('qrModeHidden')) {
+        const h = document.createElement('input'); h.type = 'hidden'; h.id = 'qrModeHidden'; document.body.appendChild(h);
+      }
+      setQrTarget(QR_MODE);
+      openModal('qrModal');
+    }
+    function copyQrLink() {
+      const url = document.getElementById('qrUrlText').textContent;
+      navigator.clipboard?.writeText(url).then(() => toast('Menu link copied!')).catch(() => toast(url));
+    }
+
     let PENDING_DELETE = null;
     function openModal(id) { document.getElementById(id)?.classList.add('open'); }
     function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
@@ -1288,7 +1374,7 @@
       });
     }
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') ['menuModal','orderModal','custModal','expModal','confirmDeleteModal'].forEach(closeModal);
+      if (e.key === 'Escape') ['menuModal','orderModal','custModal','expModal','confirmDeleteModal','qrModal'].forEach(closeModal);
     });
 
     // ORDERS
@@ -1328,9 +1414,35 @@
       document.getElementById('oReminder').value = remVal;
       renderShSelect('oReminderSelectWrap', REMINDER_OPTS, remVal, v => setOrderSelects(document.getElementById('oStatus').value, document.getElementById('oPayStatus').value, document.getElementById('oMethod').value, v));
     }
+    function autoFillOrderCustomer(val) {
+      const digits = String(val || '').replace(/\D/g, '');
+      if (digits.length < 10) return;
+      const tail = digits.slice(-10);
+      const match = SNAP.customers.find(c => String(c.phone || '').replace(/\D/g, '').endsWith(tail));
+      if (!match) return;
+      if (!document.getElementById('oName').value.trim()) document.getElementById('oName').value = match.name || '';
+      if (!document.getElementById('oArea').value.trim()) document.getElementById('oArea').value = match.area || '';
+      if (!document.getElementById('oAddr').value.trim()) document.getElementById('oAddr').value = match.address || '';
+      toast(`Auto-filled ${match.name}`);
+    }
+    function renderOrderCustomerPicker() {
+      const opts = [['', 'New / Type mobile...'], ...SNAP.customers.map(c => [String(c.id), `${c.name} (${c.phone})`])];
+      renderShSelect('oCustPickWrap', opts, '', cid => {
+        const c = SNAP.customers.find(x => String(x.id) === String(cid)); if (!c) return;
+        document.getElementById('oPhone').value = c.phone || '';
+        document.getElementById('oName').value = c.name || '';
+        document.getElementById('oArea').value = c.area || '';
+        document.getElementById('oAddr').value = c.address || '';
+      });
+    }
     function openAddOrderModal() {
-      resetOrderForm(); openModal('orderModal');
-      setTimeout(() => document.getElementById('oName').focus(), 40);
+      resetOrderForm(); renderOrderCustomerPicker(); openModal('orderModal');
+      setTimeout(() => document.getElementById('oPhone').focus(), 40);
+    }
+    async function quickOrderStatus(id, status) {
+      await api(`/api/business/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      toast(`Order marked ${status}`);
+      await loadSnapshot();
     }
     function resetOrderForm() {
       ['oId','oName','oPhone','oArea','oAddr','oNotes'].forEach(i => document.getElementById(i).value = '');
@@ -1352,6 +1464,7 @@
       document.getElementById('oDeliveryAt').value = toLocalInput(o.requestedDeliveryAt);
       document.getElementById('oNotes').value = o.notes || '';
       ORDER_LINES = parseItems(o.itemsJson); renderOrderLines();
+      renderOrderCustomerPicker();
       document.getElementById('orderFormTitle').textContent = `Edit Order ${o.orderNumber}`;
       openModal('orderModal');
     }
@@ -1402,13 +1515,17 @@
         const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
         const cls = o.status === 'DELIVERED' ? 'badge-ok' : (o.status === 'CANCELLED' ? 'badge-bad' : 'badge-neutral');
+        const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'CONFIRMED')">Confirm</button>`
+          : o.status === 'CONFIRMED' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'PREPARING')">Preparing</button>`
+          : o.status === 'PREPARING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'READY')">Ready</button>`
+          : o.status === 'READY' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'DELIVERED')">Complete</button>` : '';
         return `<tr>
           <td><strong>${esc(o.orderNumber)}</strong></td>
           <td>${esc(o.customerName)}<br><span class="card-desc">${esc(o.customerPhone)}</span></td>
           <td>${esc(items)}</td><td>${book}${del}</td>
           <td><strong>${rupees(o.totalPaise)}</strong><br><span class="card-desc">Paid ${rupees(o.paidAmountPaise)}</span></td>
           <td><span class="badge ${cls}">${esc(o.status)}</span></td>
-          <td class="row-actions"><button class="btn btn-sm" onclick="editOrder(${o.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteOrder(${o.id})">Delete</button></td>
+          <td class="row-actions">${nextBtn}<button class="btn btn-sm" onclick="editOrder(${o.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteOrder(${o.id})">Delete</button></td>
         </tr>`;
       }).join('');
     }
@@ -1540,15 +1657,38 @@
 
     // REPORTS
     function renderReports() {
-      const completed = SNAP.orders.filter(o => o.status === 'DELIVERED');
+      renderShSelect('repPeriodSelectWrap', PERIODS, REP_PERIOD, p => { REP_PERIOD = p; renderReports(); });
+      document.getElementById('repCustomRow').classList.toggle('hidden', REP_PERIOD !== 'CUSTOM');
+      const [from, to] = getRangeFor(REP_PERIOD, 'repFrom', 'repTo');
+      document.getElementById('repRangeLabel').textContent =
+        REP_PERIOD === 'ALL' ? 'All dates' : `${new Date(from).toLocaleDateString('en-IN')} – ${new Date(to).toLocaleDateString('en-IN')}`;
+
+      const orders = SNAP.orders.filter(o => { const ts = Number(o.orderAt || o.createdAt || 0); return ts >= from && ts <= to; });
+      const completed = orders.filter(o => o.status === 'DELIVERED');
+      const active = orders.filter(o => o.status !== 'CANCELLED');
+      const exps = SNAP.expenses.filter(e => Number(e.spentAt) >= from && Number(e.spentAt) <= to);
+
       const rev = completed.reduce((s, o) => s + Math.max(0, Number(o.subtotalPaise||0) - Number(o.discountPaise||0)), 0);
-      const exp = SNAP.expenses.reduce((s, e) => s + Number(e.amountPaise||0), 0);
-      const paid = SNAP.orders.filter(o => o.status !== 'CANCELLED').reduce((s, o) => s + Number(o.paidAmountPaise||0), 0);
-      const due = SNAP.orders.filter(o => o.status !== 'CANCELLED').reduce((s, o) => s + Math.max(0, Number(o.totalPaise||0) - Number(o.paidAmountPaise||0)), 0);
+      const exp = exps.reduce((s, e) => s + Number(e.amountPaise||0), 0);
+      const paid = active.reduce((s, o) => s + Number(o.paidAmountPaise||0), 0);
+      const due = active.reduce((s, o) => s + Math.max(0, Number(o.totalPaise||0) - Number(o.paidAmountPaise||0)), 0);
       document.getElementById('repSummary').innerHTML = [
         ['Earned Revenue (Completed)', rupees(rev)], ['Total Expenses', rupees(exp)],
         ['Net Profit', rupees(rev - exp)], ['Collected Payments', rupees(paid)], ['Outstanding Payments', rupees(due)],
       ].map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div></div>`).join('');
+
+      const expCatMap = new Map();
+      exps.forEach(e => { const c = normExpCat(e.category); expCatMap.set(c, (expCatMap.get(c) || 0) + Number(e.amountPaise || 0)); });
+      const expCats = [...expCatMap.entries()].sort((a,b) => b[1] - a[1]);
+      const maxExpCat = Math.max(1, ...expCats.map(([, v]) => v));
+      document.getElementById('repExpCatTotal').textContent = `${exps.length} entries · ${rupees(exp)}`;
+      document.getElementById('repExpCats').innerHTML = expCats.length === 0
+        ? '<p class="card-desc">No expenses in this period.</p>'
+        : expCats.map(([c, v]) => `
+          <div class="rank-row">
+            <div class="rank-top"><span>${esc(c)}</span><strong>${rupees(v)}</strong></div>
+            <div class="rank-track"><div class="rank-fill" style="width:${Math.round((v/maxExpCat)*100)}%"></div></div>
+          </div>`).join('');
 
       const itemMap = new Map();
       completed.forEach(o => parseItems(o.itemsJson).forEach(i => {

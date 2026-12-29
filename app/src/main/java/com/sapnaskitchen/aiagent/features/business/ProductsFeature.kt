@@ -1,5 +1,7 @@
 package com.sapnaskitchen.aiagent.features.business
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +81,7 @@ class ProductsViewModel @Inject constructor(private val repo: BusinessRepository
 fun ProductsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: ProductsViewModel = hiltViewModel()) {
     val list by vm.products.collectAsStateWithLifecycle()
     val missing by vm.itemsWithoutCost.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
     var confirmFill by remember { mutableStateOf(false) }
     BizScaffold(
         title = "Menu items",
@@ -96,6 +100,24 @@ fun ProductsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: ProductsViewM
                 Notice("$missing order item(s) saved before costing existed have no cost, so their profit is overstated. " +
                     "You can apply today's product cost to them (newer orders are not affected).", Tone.Warning,
                     action = { TextButton(onClick = { confirmFill = true }) { Text("Apply", fontWeight = FontWeight.Bold) } })
+            }
+            item {
+                val menuUrl = "https://sapnas-kitchen-ai-backend.onrender.com/menu"
+                val qrPngUrl = "https://sapnas-kitchen-ai-backend.onrender.com/api/public/menu-qr.png?url=${Uri.encode(menuUrl)}"
+                Panel(title = "Share Menu & QR with Customers (No Profit Shown)") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton("Share Menu Link", {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Order fresh home-style food from Sapna's Kitchen: $menuUrl")
+                            }
+                            ctx.startActivity(Intent.createChooser(send, "Share Sapna's Kitchen Menu"))
+                        }, Modifier.weight(1f))
+                        ActionButton("Open Menu QR", {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(qrPngUrl)))
+                        }, Modifier.weight(1f), primary = false)
+                    }
+                }
             }
             item {
                 Notice("Changing a price or cost only affects new orders. Every saved order keeps the price and cost it was saved with.", Tone.Info)

@@ -129,6 +129,27 @@ test('2-way sync consistency: Menu, Expenses, Customers, Orders, and Financial t
     const totalExp = appResync.expenses.reduce((s, e) => s + e.amountPaise, 0);
     assert.equal(totalRev, 84000);
     assert.equal(totalExp, 470000);
+
+    // 5. Quick 1-click order status update & Delete Sync tombstone check
+    const patchRes = await fetch(`${baseUrl}/api/business/orders/${snap1.orders[0].id}/status`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ status: 'READY' }),
+    });
+    assert.equal(patchRes.status, 200);
+
+    const delOrderRes = await fetch(`${baseUrl}/api/business/orders/${snap1.orders[0].id}`, { method: 'DELETE', headers: auth });
+    assert.equal(delOrderRes.status, 200);
+
+    const afterDelSync = await fetch(`${baseUrl}/api/business/sync`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        orders: [{ orderNumber: 'SK-261228-101', customerName: 'Parth', customerPhone: '+919876543210', status: 'PREPARING', updatedAt: t0 }],
+      }),
+    }).then((r) => r.json());
+    assert.equal(afterDelSync.orders.length, 0, 'Deleted order must not be resurrected by older phone sync');
+    assert.ok(afterDelSync.deleted.orders.includes('SK-261228-101'));
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await db.close();

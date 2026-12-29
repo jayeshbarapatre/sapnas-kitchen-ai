@@ -217,6 +217,44 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
                 }
             }
             item {
+                val nm = remember { androidx.core.app.NotificationManagerCompat.from(ctx) }
+                val notifOk = remember { nm.areNotificationsEnabled() }
+                val exactAlarmOk = remember {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        (ctx.getSystemService(android.content.Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() ?: true
+                    } else true
+                }
+                val batteryOk = remember {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                        (ctx.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true
+                    } else true
+                }
+                Panel(title = "Reminder & Alarm Reliability") {
+                    Text(
+                        "Notifications: ${if (notifOk) "Allowed" else "Blocked"} · Exact Alarms: ${if (exactAlarmOk) "Allowed" else "Needs Permission"} · Battery: ${if (batteryOk) "Unrestricted" else "Restricted"}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (notifOk && exactAlarmOk && batteryOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!exactAlarmOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                            ActionButton("Allow Exact Alarms", {
+                                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = android.net.Uri.parse("package:${ctx.packageName}")
+                                })
+                            }, Modifier.weight(1f), primary = false)
+                        }
+                        if (!batteryOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                            ActionButton("Unrestricted Battery", {
+                                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            }, Modifier.weight(1f), primary = false)
+                        }
+                    }
+                    Text("Ensures 3-hour advance delivery reminders and customer QR order alerts fire even when the app is closed.", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item {
                 Panel(title = "Monthly order target") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Field(target, { v -> target = v.filter(Char::isDigit).take(5) }, "Orders per month", Modifier.weight(1f), KeyboardType.Number)

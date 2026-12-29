@@ -42,6 +42,20 @@ object AdvanceReminderLogic {
     const val EXTRA_ORDER_ID = "advance_reminder_order_id"
     val PRESET_MINUTES = listOf(60, 120, 180, 240, 360, 720, 1440)
 
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Advance Order Delivery Reminders",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Alerts before scheduled advance order delivery times"
+            }
+            mgr.createNotificationChannel(channel)
+        }
+    }
+
     private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
 

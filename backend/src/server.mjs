@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSetupDiagnostics, loadDotEnv, readConfig } from './config.mjs';
+import QRCode from 'qrcode';
+import { buildSetupDiagnostics, loadDotEnv, normalizeIndianPhone, readConfig } from './config.mjs';
 import { openDatabase } from './db.mjs';
 import { bearerEquals, verifyMetaSignature, verifyPaymentHmac } from './integrations.mjs';
 import { createWorkflowEngine } from './workflows.mjs';
@@ -41,6 +42,21 @@ export async function createAppServer(envOverride = null) {
   const db = await openDatabase({ databaseUrl: cfg.databaseUrl, dbPath: cfg.dbPath });
   const engine = createWorkflowEngine(db, cfg);
 
+  async function recordSyncDelete(entityType, entityKey, ts = Date.now()) {
+    if (!entityKey) return;
+    const key = String(entityKey).trim();
+    const existing = await db.get('SELECT * FROM sync_deletes WHERE "entityType" = ? AND "entityKey" = ?', [entityType, key]);
+    if (existing) {
+      await db.run('UPDATE sync_deletes SET "deletedAt" = ? WHERE "entityType" = ? AND "entityKey" = ?', [ts, entityType, key]);
+    } else {
+      await db.insert('sync_deletes', { entityType, entityKey: key, deletedAt: ts }, { hasId: false });
+    }
+  }
+  async function clearSyncDelete(entityType, entityKey) {
+    if (!entityKey) return;
+    await db.run('DELETE FROM sync_deletes WHERE "entityType" = ? AND "entityKey" = ?', [entityType, String(entityKey).trim()]);
+  }
+
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -76,6 +92,110 @@ export async function createAppServer(envOverride = null) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(html);
         return;
+      }
+
+      // 1a-2. Public Customer Menu & Order Page (NO login required, NO cost/profit exposed)
+      if (method === 'GET' && pathname === '/menu') {
+        const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'customer-menu.html');
+        const html = fs.readFileSync(htmlPath, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(html);
+        return;
+      }
+
+      // 1a-3. Public Menu JSON (strictly excludes costPaise / profit)
+      if (method === 'GET' && pathname === '/api/public/menu') {
+        const rows = await db.all(
+          'SELECT id, name, description, category, unit, "pricePaise", "isAvailable" FROM menu_items WHERE "isArchived" = 0 AND "isAvailable" = 1 ORDER BY category ASC, name ASC',
+        );
+        return sendJson(res, 200, { menu: rows });
+      }
+
+      // 1a-4. Menu QR Code SVG / PNG Generator
+      if (method === 'GET' && (pathname === '/api/public/menu-qr.svg' || pathname === '/api/public/menu-qr.png')) {
+        const target = (url.searchParams.get('url') || `http://${req.headers.host || 'localhost'}/menu`).trim();
+        if (pathname.endsWith('.svg')) {
+          const svg = await QRCode.toString(target, { type: 'svg', margin: 2, width: 320 });
+          res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(svg);
+          return;
+        }
+        const png = await QRCode.toBuffer(target, { type: 'png', margin: 2, width: 512 });
+        res.writeHead(200, {
+          'Content-Type': 'image/png',
+          'Content-Disposition': 'attachment; filename="sapnas-kitchen-menu-qr.png"',
+          'Cache-Control': 'no-store',
+        });
+        res.end(png);
+        return;
+      }
+
+      // 1a-5. Public Customer Order Submission (from scanned Menu QR)
+      if (method === 'POST' && pathname === '/api/public/order') {
+        const raw = await readRawBody(req);
+        const body = JSON.parse(raw.toString('utf8') || '{}');
+        const customerName = String(body.customerName || '').trim();
+        const phone = normalizeIndianPhone(body.customerPhone) || String(body.customerPhone || '').replace(/\s+/g, '').trim();
+        const area = String(body.area || '').trim();
+        const deliveryAddress = String(body.deliveryAddress || '').trim();
+        const gpsLink = String(body.gpsLink || '').trim();
+        const rawNotes = String(body.notes || '').trim();
+        const reqItems = Array.isArray(body.items) ? body.items : [];
+        if (!customerName || phone.length < 10 || !area || reqItems.length === 0) {
+          return sendJson(res, 400, { error: 'Name, valid mobile number, location/area, and at least one dish are required' });
+        }
+        const verifiedItems = [];
+        for (const ri of reqItems) {
+          const menuId = Number(ri.menuItemId);
+          const qty = Math.max(1, Math.min(50, Math.round(Number(ri.quantity || 1))));
+          const row = await db.get(
+            'SELECT id, name, unit, "pricePaise" FROM menu_items WHERE id = ? AND "isArchived" = 0 AND "isAvailable" = 1 LIMIT 1',
+            [menuId],
+          );
+          if (!row) continue;
+          verifiedItems.push({ menuItemId: row.id, name: row.name, unit: row.unit || 'plate', quantity: qty, unitPricePaise: Number(row.pricePaise) });
+        }
+        if (verifiedItems.length === 0) {
+          return sendJson(res, 400, { error: 'Selected items are currently unavailable' });
+        }
+        const now = Date.now();
+        const subtotalPaise = verifiedItems.reduce((s, i) => s + i.unitPricePaise * i.quantity, 0);
+        const totalPaise = subtotalPaise;
+        const requestedDeliveryAt = body.requestedDeliveryAt ? Number(body.requestedDeliveryAt) : null;
+        const fullNotes = [rawNotes, gpsLink ? `GPS: ${gpsLink}` : '', 'Via Menu QR'].filter(Boolean).join(' | ');
+
+        const cust = await db.get('SELECT * FROM customers WHERE phone = ? LIMIT 1', [phone]);
+        if (!cust) {
+          await db.insert('customers', { name: customerName, phone, area, address: deliveryAddress, notes: '', createdAt: now, updatedAt: now });
+        } else {
+          await db.run('UPDATE customers SET name=?, area=?, address=?, "updatedAt"=? WHERE id=?',
+            [customerName, area || cust.area, deliveryAddress || cust.address, now, Number(cust.id)]);
+        }
+
+        const d = new Date(now);
+        const prefix = `SK-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-`;
+        const orderNumber = prefix + String(Math.floor(100 + Math.random() * 900)) + String(now).slice(-2);
+        const ins = await db.insert('orders', {
+          orderNumber, customerPhone: phone, customerName, deliveryAddress,
+          itemsJson: JSON.stringify(verifiedItems), subtotalPaise, deliveryFeePaise: 0, totalPaise, discountPaise: 0,
+          paymentMethod: 'UPI', area, notes: fullNotes, status: 'PENDING', paymentStatus: 'UNPAID', paidAmountPaise: 0,
+          orderAt: now, requestedDeliveryAt, reminderMinutesBefore: 180, createdAt: now, updatedAt: now,
+        });
+        await db.insert('owner_notifications', {
+          eventKey: `qr-order:${orderNumber}`,
+          category: 'ORDERS',
+          eventType: 'NEW_QR_ORDER',
+          priority: 'HIGH',
+          title: `New QR Order ${orderNumber}`,
+          body: `${customerName} (${phone}) · ${area} · ₹${(totalPaise / 100).toFixed(0)}`,
+          orderId: ins.id,
+          orderNumber,
+          customerPhone: phone,
+          amountPaise: totalPaise,
+          createdAt: now,
+          updatedAt: now,
+        });
+        return sendJson(res, 201, { ok: true, id: ins.id, orderNumber, totalPaise, items: verifiedItems });
       }
 
       // 1b. Public Privacy Policy page (required by Meta App Review / Publish)
@@ -221,6 +341,7 @@ export async function createAppServer(envOverride = null) {
             }
 
             if (!existing) {
+              await clearSyncDelete('menu', name.toLowerCase());
               const ins = await db.insert(
                 'menu_items',
                 {
@@ -310,7 +431,9 @@ export async function createAppServer(envOverride = null) {
           const id = Number(pathname.split('/')[3]);
           const existing = await db.get('SELECT * FROM menu_items WHERE id = ?', [id]);
           if (!existing) return sendJson(res, 404, { error: 'Dish not found' });
-          await db.run('UPDATE menu_items SET "isArchived" = 1, "isAvailable" = 0, "updatedAt" = ? WHERE id = ?', [Date.now(), id]);
+          const delTs = Date.now();
+          await db.run('UPDATE menu_items SET "isArchived" = 1, "isAvailable" = 0, "updatedAt" = ? WHERE id = ?', [delTs, id]);
+          await recordSyncDelete('menu', String(existing.name || '').trim().toLowerCase(), delTs);
           await db.insert('menu_audit_logs', {
             menuItemId: id,
             itemName: existing.name,
@@ -362,6 +485,12 @@ export async function createAppServer(envOverride = null) {
           const raw = await readRawBody(req, 4 * 1024 * 1024);
           const body = JSON.parse(raw.toString('utf8') || '{}');
           const now = Date.now();
+          const delRows = await db.all('SELECT "entityType", "entityKey", "deletedAt" FROM sync_deletes');
+          const delMap = new Map(delRows.map((d) => [`${d.entityType}|${d.entityKey}`, Number(d.deletedAt || 0)]));
+          const isTombstoned = (type, key, updatedAt) => {
+            const dAt = delMap.get(`${type}|${key}`);
+            return dAt != null && dAt >= Number(updatedAt || 0);
+          };
 
           // 1. Upsert menu items from Android app (matched by case-insensitive name)
           for (const item of (Array.isArray(body.menu) ? body.menu : [])) {
@@ -375,6 +504,7 @@ export async function createAppServer(envOverride = null) {
             const isArchived = item.isArchived ? 1 : 0;
             const costPaise = item.costPaise == null ? null : Math.round(Number(item.costPaise));
             const updatedAt = Number(item.updatedAt || now);
+            if (isTombstoned('menu', name.toLowerCase(), updatedAt)) continue;
             const existing = await db.get('SELECT * FROM menu_items WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
             if (!existing) {
               await db.insert('menu_items', {
@@ -399,6 +529,7 @@ export async function createAppServer(envOverride = null) {
             const address = String(c.address || '').trim();
             const notes = String(c.notes || '').trim();
             const updatedAt = Number(c.updatedAt || now);
+            if (isTombstoned('customers', phone, updatedAt)) continue;
             const existing = await db.get('SELECT * FROM customers WHERE phone = ? LIMIT 1', [phone]);
             if (!existing) {
               await db.insert('customers', { name, phone, area, address, notes, createdAt: Number(c.createdAt || now), updatedAt });
@@ -414,8 +545,9 @@ export async function createAppServer(envOverride = null) {
             const customerName = String(o.customerName || '').trim();
             const customerPhone = String(o.customerPhone || '').trim();
             if (!orderNumber || !customerName) continue;
-            const existing = await db.get('SELECT * FROM orders WHERE "orderNumber" = ? LIMIT 1', [orderNumber]);
             const updatedAt = Number(o.updatedAt || now);
+            if (isTombstoned('orders', orderNumber, updatedAt)) continue;
+            const existing = await db.get('SELECT * FROM orders WHERE "orderNumber" = ? LIMIT 1', [orderNumber]);
             const itemsJson = typeof o.itemsJson === 'string' ? o.itemsJson : JSON.stringify(o.items || []);
             if (!existing) {
               await db.insert('orders', {
@@ -460,6 +592,8 @@ export async function createAppServer(envOverride = null) {
             const spentAt = Number(e.spentAt || 0);
             const description = String(e.description || '').trim();
             if (amountPaise <= 0 || !spentAt || !description) continue;
+            const expKey = `${spentAt}|${amountPaise}|${description.toLowerCase()}`;
+            if (isTombstoned('expenses', expKey, e.updatedAt || now)) continue;
             const existing = await db.get(
               'SELECT id FROM expenses WHERE "spentAt" = ? AND "amountPaise" = ? AND LOWER(description) = LOWER(?) LIMIT 1',
               [spentAt, amountPaise, description],
@@ -477,7 +611,13 @@ export async function createAppServer(envOverride = null) {
           const customers = await db.all('SELECT * FROM customers ORDER BY "updatedAt" DESC');
           const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
           const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
-          return sendJson(res, 200, { ok: true, menu, customers, orders, expenses });
+          const deleted = {
+            menu: delRows.filter((d) => d.entityType === 'menu').map((d) => d.entityKey),
+            customers: delRows.filter((d) => d.entityType === 'customers').map((d) => d.entityKey),
+            orders: delRows.filter((d) => d.entityType === 'orders').map((d) => d.entityKey),
+            expenses: delRows.filter((d) => d.entityType === 'expenses').map((d) => d.entityKey),
+          };
+          return sendJson(res, 200, { ok: true, menu, customers, orders, expenses, deleted });
         }
 
         if (method === 'POST' && pathname === '/api/business/customers') {
@@ -503,7 +643,9 @@ export async function createAppServer(envOverride = null) {
 
         if (method === 'DELETE' && pathname.startsWith('/api/business/customers/')) {
           const id = Number(pathname.split('/')[4]);
+          const existing = await db.get('SELECT * FROM customers WHERE id = ?', [id]);
           await db.run('DELETE FROM customers WHERE id = ?', [id]);
+          if (existing?.phone) await recordSyncDelete('customers', existing.phone);
           return sendJson(res, 200, { ok: true, id });
         }
 
@@ -574,9 +716,22 @@ export async function createAppServer(envOverride = null) {
           return sendJson(res, 201, { ok: true, id: ins.id, orderNumber });
         }
 
+        if (method === 'PATCH' && pathname.startsWith('/api/business/orders/') && pathname.endsWith('/status')) {
+          const id = Number(pathname.split('/')[4]);
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const status = String(body.status || '').trim().toUpperCase();
+          const allowed = new Set(['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']);
+          if (!allowed.has(status)) return sendJson(res, 400, { error: 'Invalid order status' });
+          await db.run('UPDATE orders SET status = ?, "updatedAt" = ? WHERE id = ?', [status, Date.now(), id]);
+          return sendJson(res, 200, { ok: true, id, status });
+        }
+
         if (method === 'DELETE' && pathname.startsWith('/api/business/orders/')) {
           const id = Number(pathname.split('/')[4]);
+          const existing = await db.get('SELECT * FROM orders WHERE id = ?', [id]);
           await db.run('DELETE FROM orders WHERE id = ?', [id]);
+          if (existing?.orderNumber) await recordSyncDelete('orders', existing.orderNumber);
           return sendJson(res, 200, { ok: true, id });
         }
 
@@ -603,7 +758,9 @@ export async function createAppServer(envOverride = null) {
 
         if (method === 'DELETE' && pathname.startsWith('/api/business/expenses/')) {
           const id = Number(pathname.split('/')[4]);
+          const existing = await db.get('SELECT * FROM expenses WHERE id = ?', [id]);
           await db.run('DELETE FROM expenses WHERE id = ?', [id]);
+          if (existing) await recordSyncDelete('expenses', `${existing.spentAt}|${existing.amountPaise}|${String(existing.description || '').toLowerCase()}`);
           return sendJson(res, 200, { ok: true, id });
         }
 

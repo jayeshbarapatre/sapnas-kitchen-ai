@@ -187,6 +187,13 @@ const PG_SCHEMA_SQL = `
     "createdAt" BIGINT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS sync_deletes (
+    "entityType" TEXT NOT NULL,
+    "entityKey" TEXT NOT NULL,
+    "deletedAt" BIGINT NOT NULL,
+    PRIMARY KEY ("entityType", "entityKey")
+  );
+
   CREATE TABLE IF NOT EXISTS customers (
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL,
@@ -396,6 +403,13 @@ const SQLITE_SCHEMA_SQL = `
     token TEXT PRIMARY KEY,
     platform TEXT NOT NULL DEFAULT 'android',
     "updatedAt" INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sync_deletes (
+    "entityType" TEXT NOT NULL,
+    "entityKey" TEXT NOT NULL,
+    "deletedAt" INTEGER NOT NULL,
+    PRIMARY KEY ("entityType", "entityKey")
   );
 
   CREATE TABLE IF NOT EXISTS customers (

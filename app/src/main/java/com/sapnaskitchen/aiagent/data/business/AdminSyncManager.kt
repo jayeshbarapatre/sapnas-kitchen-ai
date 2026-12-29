@@ -1,7 +1,19 @@
 package com.sapnaskitchen.aiagent.data.business
 
+import android.Manifest
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
+import com.sapnaskitchen.aiagent.R
+import com.sapnaskitchen.aiagent.app.MainActivity
 import com.sapnaskitchen.aiagent.core.time.Clock
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.sapnaskitchen.aiagent.database.SkDatabase
 import com.sapnaskitchen.aiagent.database.dao.BusinessDao
 import com.sapnaskitchen.aiagent.database.entity.CustomerEntity
@@ -41,6 +53,7 @@ import javax.inject.Singleton
 
 @Singleton
 class AdminSyncManager @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val db: SkDatabase,
     private val dao: BusinessDao,
     private val repo: BusinessRepository,
@@ -66,7 +79,7 @@ class AdminSyncManager @Inject constructor(
                 if (enabled && token.isNotBlank()) {
                     runCatching { syncNow() }
                 }
-                delay(60_000L)
+                delay(25_000L)
             }
         }
     }
@@ -185,9 +198,39 @@ class AdminSyncManager @Inject constructor(
             val custArr = root["customers"]?.jsonArray ?: JsonArray(emptyList())
             val orderArr = root["orders"]?.jsonArray ?: JsonArray(emptyList())
             val expArr = root["expenses"]?.jsonArray ?: JsonArray(emptyList())
+            val delObj = root["deleted"]?.jsonObject
 
+            val hadSyncedBefore = !repo.getSetting(SettingKeys.ADMIN_LAST_SYNC_AT).isNullOrBlank()
+            val newOrderAlerts = mutableListOf<Triple<Long, String, String>>()
             val now = clock.now()
             db.withTransaction {
+                // 0. Apply Admin deletes locally so deleted items don't resurrect
+                if (delObj != null) {
+                    val delMenuKeys = delObj["menu"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.lowercase() }?.toSet().orEmpty()
+                    if (delMenuKeys.isNotEmpty()) {
+                        dao.products().filter { !it.isArchived && it.name.trim().lowercase() in delMenuKeys }.forEach {
+                            dao.updateProduct(it.copy(isArchived = true, isAvailable = false, updatedAt = now))
+                        }
+                    }
+                    val delCustPhones = delObj["customers"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet().orEmpty()
+                    if (delCustPhones.isNotEmpty()) {
+                        dao.customersOnce().filter { it.phone in delCustPhones }.forEach { dao.deleteCustomer(it.id) }
+                    }
+                    val delOrderNums = delObj["orders"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet().orEmpty()
+                    if (delOrderNums.isNotEmpty()) {
+                        dao.ordersOnce().filter { it.orderNumber in delOrderNums }.forEach {
+                            reminderScheduler.cancel(it.id)
+                            dao.deleteItems(it.id)
+                            dao.deleteOrder(it.id)
+                        }
+                    }
+                    val delExpKeys = delObj["expenses"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet().orEmpty()
+                    if (delExpKeys.isNotEmpty()) {
+                        dao.expensesOnce().filter { "${it.spentAt}|${it.amountPaise}|${it.description.trim().lowercase()}" in delExpKeys }.forEach {
+                            dao.deleteExpense(it.id)
+                        }
+                    }
+                }
                 // 1. Menu items
                 val localMenu = dao.products().associateBy { it.name.trim().lowercase() }.toMutableMap()
                 for (el in menuArr) {
@@ -283,7 +326,7 @@ class AdminSyncManager @Inject constructor(
 
                     val existing = localOrders[orderNumber]
                     val orderId = if (existing == null) {
-                        dao.insertOrder(
+                        val newId = dao.insertOrder(
                             OrderEntity(
                                 orderNumber = orderNumber, customerId = cust?.id, customerName = custName, customerPhone = phone,
                                 deliveryAddress = obj.str("deliveryAddress"), status = status, source = "MANUAL",
@@ -294,6 +337,10 @@ class AdminSyncManager @Inject constructor(
                                 orderAt = orderAt, requestedDeliveryAt = reqDelAt, reminderMinutesBefore = remMins,
                             ),
                         )
+                        val areaText = obj.str("area").ifBlank { obj.str("deliveryAddress") }.ifBlank { "No location" }
+                        val rupeesText = "₹${total / 100}"
+                        newOrderAlerts += Triple(newId, "New Order $orderNumber", "$custName ($phone) · $areaText · $rupeesText")
+                        newId
                     } else {
                         dao.updateOrder(
                             existing.copy(
@@ -359,9 +406,41 @@ class AdminSyncManager @Inject constructor(
 
             repo.putSetting(SettingKeys.ADMIN_LAST_SYNC_AT, now.toString())
             reminderScheduler.rescheduleAll()
+            if (hadSyncedBefore && newOrderAlerts.isNotEmpty()) {
+                newOrderAlerts.forEach { (id, title, body) -> notifyNewOrder(id, title, body) }
+            }
             "Synced ${menuArr.size} items, ${custArr.size} customers, ${orderArr.size} orders, ${expArr.size} expenses"
         }
     }
+
+    private fun notifyNewOrder(orderId: Long, title: String, body: String) {
+        AdvanceReminderLogic.ensureChannel(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AdvanceOrderReminderLogic_ORDER_ID, orderId)
+        }
+        val pi = PendingIntent.getActivity(
+            context, (orderId % 100000).toInt() + 50000, tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notif = NotificationCompat.Builder(context, AdvanceReminderLogic.CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        NotificationManagerCompat.from(context).notify((orderId % 100000).toInt() + 50000, notif)
+    }
+
+    private val AdvanceOrderReminderLogic_ORDER_ID = AdvanceReminderLogic.EXTRA_ORDER_ID
 
     private fun JsonObject.str(k: String): String = this[k]?.jsonPrimitive?.contentOrNull.orEmpty()
     private fun JsonObject.lng(k: String): Long? = this[k]?.jsonPrimitive?.longOrNull

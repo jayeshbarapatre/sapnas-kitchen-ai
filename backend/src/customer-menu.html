@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sapna's Kitchen — Menu &amp; Order</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8f9fa; --card: #ffffff; --fg: #0a0a0a; --muted: #6b7280; --border: #eaecef;
+      --primary: #f26b3a; --primary-soft: #fff1eb; --ok: #16a34a; --ok-soft: #f0fdf4;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.45;
+      padding-bottom: 92px; -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font-family: inherit; }
+    .hidden { display: none !important; }
+    .header {
+      position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 12px 16px;
+    }
+    .header-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px; background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 15px; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { margin: 0; font-size: 11.5px; color: var(--muted); }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 14px 16px; }
+    .search {
+      width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px;
+      padding: 0 14px; font-size: 14px; background: var(--card); outline: none; margin-bottom: 10px;
+    }
+    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242,107,58,0.16); }
+    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .cat-pill {
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+    }
+    .cat-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .menu-list { display: flex; flex-direction: column; gap: 10px; }
+    .item-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .item-name { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+    .item-desc { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+    .item-price { font-size: 15px; font-weight: 700; color: var(--fg); }
+    .item-unit { font-size: 11.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .add-btn {
+      border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary);
+      font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 9px; cursor: pointer; min-width: 84px;
+    }
+    .qty-box {
+      display: inline-flex; align-items: center; border: 1px solid var(--primary);
+      background: var(--primary); color: #fff; border-radius: 9px; overflow: hidden;
+    }
+    .qty-box button {
+      border: 0; background: transparent; color: #fff; font-size: 16px; font-weight: 700;
+      width: 30px; height: 34px; cursor: pointer;
+    }
+    .qty-box span { min-width: 24px; text-align: center; font-weight: 700; font-size: 13.5px; }
+    .cart-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 1px solid var(--border);
+    }
+    .cart-inner {
+      max-width: 720px; margin: 0 auto; background: var(--primary); color: #fff;
+      border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; box-shadow: 0 8px 20px -4px rgba(242,107,58,0.45);
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; padding: 16px; } }
+    .modal {
+      background: var(--card); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      border-radius: 18px 18px 0 0; padding: 18px;
+    }
+    @media (min-width: 640px) { .modal { border-radius: 16px; } }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .modal-head h2 { margin: 0; font-size: 17px; }
+    .close-btn { border: 0; background: var(--bg); width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .input {
+      width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 9px;
+      padding: 0 12px; font-size: 14px; outline: none; background: var(--card);
+    }
+    .input:focus { border-color: var(--primary); }
+    .loc-btn {
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12.5px;
+      font-weight: 600; padding: 8px 12px; border-radius: 8px; cursor: pointer; align-self: flex-start;
+    }
+    .submit-btn {
+      width: 100%; height: 44px; border: 0; border-radius: 10px; background: var(--primary); color: #fff;
+      font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px;
+    }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .summary-line { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+    .err { color: #dc2626; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
+    .success-card {
+      background: var(--card); border: 1px solid #bbf7d0; border-radius: var(--radius);
+      padding: 24px 18px; text-align: center; margin-top: 16px;
+    }
+    .success-badge {
+      display: inline-block; background: var(--ok-soft); color: var(--ok); font-weight: 700;
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">SK</div>
+        <div>
+          <h1>Sapna's Kitchen</h1>
+          <p>Fresh Home-Style Food · Order Directly</p>
+        </div>
+      </div>
+      <span id="itemCountBadge" style="font-size:12px;font-weight:600;color:var(--muted);">Loading...</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="orderSuccess" class="success-card hidden">
+      <div class="success-badge">✓ Order Sent to Kitchen</div>
+      <h2 id="okOrderNum" style="margin:4px 0 6px;"></h2>
+      <p id="okSummary" style="color:var(--muted);margin:0 0 14px;"></p>
+      <button class="add-btn" onclick="resetAfterSuccess()">Order More</button>
+    </div>
+
+    <div id="menuSection">
+      <input id="q" class="search" placeholder="Search dishes (e.g. Chicken, Mutton, Thali)..." oninput="renderMenu()" />
+      <div id="cats" class="cats"></div>
+      <div id="menuList" class="menu-list"></div>
+    </div>
+  </main>
+
+  <div id="cartBar" class="cart-bar hidden">
+    <div class="cart-inner" onclick="openCheckout()">
+      <div>
+        <div id="cartMeta" style="font-weight:700;font-size:14.5px;"></div>
+        <div style="font-size:11.5px;opacity:0.9;">Tap to enter name, mobile &amp; location</div>
+      </div>
+      <strong style="font-size:15px;">Place Order →</strong>
+    </div>
+  </div>
+
+  <div id="checkoutModal" class="modal-backdrop" onclick="if(event.target===this)closeCheckout()">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Complete Your Order</h2>
+        <button class="close-btn" onclick="closeCheckout()">×</button>
+      </div>
+      <div id="cartSummary" style="margin-bottom:12px;"></div>
+      <div class="field"><label>Your Name *</label><input id="cName" class="input" placeholder="e.g. Rahul Patel" /></div>
+      <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" /></div>
+      <div class="field"><label>Area / Location *</label><input id="cArea" class="input" placeholder="e.g. Maninagar East" /></div>
+      <div class="field"><label>Full Delivery Address</label><input id="cAddr" class="input" placeholder="House / Flat no., landmark" /></div>
+      <div class="field">
+        <button type="button" class="loc-btn" onclick="useGps()">📍 Attach Current GPS Location</button>
+        <span id="gpsLabel" style="font-size:11.5px;color:var(--ok);margin-top:4px;"></span>
+      </div>
+      <div class="field"><label>Schedule Delivery (Optional — leave blank for ASAP)</label><input id="cDelAt" class="input" type="datetime-local" /></div>
+      <div class="field"><label>Cooking / Spice Notes</label><input id="cNotes" class="input" placeholder="e.g. Medium spicy, less oil" /></div>
+      <p id="formErr" class="err"></p>
+      <button id="submitBtn" class="submit-btn" onclick="submitOrder()">Confirm &amp; Send Order</button>
+    </div>
+  </div>
+
+  <script>
+    let MENU = [];
+    let CART = new Map();
+    let ACTIVE_CAT = 'All';
+    let GPS_LINK = '';
+
+    const rupees = p => '₹' + (Number(p || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    async function loadMenu() {
+      const res = await fetch('/api/public/menu');
+      const data = await res.json();
+      MENU = data.menu || [];
+      document.getElementById('itemCountBadge').textContent = `${MENU.length} dishes`;
+      renderCats(); renderMenu();
+    }
+
+    function renderCats() {
+      const cats = ['All', ...new Set(MENU.map(m => m.category || 'Specials'))];
+      document.getElementById('cats').innerHTML = cats.map(c =>
+        `<button class="cat-pill ${ACTIVE_CAT === c ? 'active' : ''}" onclick="ACTIVE_CAT='${esc(c)}';renderCats();renderMenu()">${esc(c)}</button>`
+      ).join('');
+    }
+
+    function renderMenu() {
+      const q = (document.getElementById('q').value || '').trim().toLowerCase();
+      const items = MENU.filter(m =>
+        (ACTIVE_CAT === 'All' || (m.category || 'Specials') === ACTIVE_CAT) &&
+        (!q || m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q))
+      );
+      document.getElementById('menuList').innerHTML = items.length === 0
+        ? '<p style="color:var(--muted);text-align:center;padding:24px 0;">No dishes match your search.</p>'
+        : items.map(m => {
+            const qty = CART.get(m.id) || 0;
+            return `<div class="item-card">
+              <div>
+                <h3 class="item-name">${esc(m.name)}</h3>
+                ${m.description ? `<p class="item-desc">${esc(m.description)}</p>` : ''}
+                <div><span class="item-price">${rupees(m.pricePaise)}</span><span class="item-unit">/ ${esc(m.unit || 'plate')}</span></div>
+              </div>
+              <div>
+                ${qty === 0
+                  ? `<button class="add-btn" onclick="chg(${m.id}, 1)">+ Add</button>`
+                  : `<div class="qty-box"><button onclick="chg(${m.id}, -1)">−</button><span>${qty}</span><button onclick="chg(${m.id}, 1)">+</button></div>`}
+              </div>
+            </div>`;
+          }).join('');
+    }
+
+    function chg(id, d) {
+      const next = (CART.get(id) || 0) + d;
+      if (next <= 0) CART.delete(id); else CART.set(id, Math.min(50, next));
+      renderMenu(); updateCartBar();
+    }
+
+    function cartTotals() {
+      let count = 0, totalPaise = 0, lines = [];
+      for (const [id, qty] of CART.entries()) {
+        const m = MENU.find(x => x.id === id); if (!m) continue;
+        count += qty; totalPaise += m.pricePaise * qty;
+        lines.push({ menuItemId: m.id, name: m.name, unit: m.unit || 'plate', quantity: qty, unitPricePaise: m.pricePaise });
+      }
+      return { count, totalPaise, lines };
+    }
+
+    function updateCartBar() {
+      const { count, totalPaise } = cartTotals();
+      const bar = document.getElementById('cartBar');
+      bar.classList.toggle('hidden', count === 0);
+      if (count > 0) document.getElementById('cartMeta').textContent = `${count} item${count > 1 ? 's' : ''} · ${rupees(totalPaise)}`;
+    }
+
+    function openCheckout() {
+      const { lines, totalPaise } = cartTotals();
+      if (!lines.length) return;
+      document.getElementById('cartSummary').innerHTML = lines.map(l =>
+        `<div class="summary-line"><span>${l.quantity}× ${esc(l.name)} (${esc(l.unit)})</span><strong>${rupees(l.unitPricePaise * l.quantity)}</strong></div>`
+      ).join('') + `<div style="display:flex;justify-content:space-between;padding-top:8px;font-size:15px;"><strong>Total</strong><strong>${rupees(totalPaise)}</strong></div>`;
+      document.getElementById('formErr').textContent = '';
+      document.getElementById('checkoutModal').classList.add('open');
+    }
+    function closeCheckout() { document.getElementById('checkoutModal').classList.remove('open'); }
+
+    function useGps() {
+      if (!navigator.geolocation) { document.getElementById('formErr').textContent = 'GPS not supported in this browser'; return; }
+      document.getElementById('gpsLabel').textContent = 'Detecting location...';
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
+        GPS_LINK = `https://maps.google.com/?q=${lat},${lng}`;
+        document.getElementById('gpsLabel').textContent = `✓ GPS attached (${lat}, ${lng})`;
+        if (!document.getElementById('cArea').value.trim()) document.getElementById('cArea').value = `GPS (${lat}, ${lng})`;
+      }, () => { document.getElementById('gpsLabel').textContent = ''; document.getElementById('formErr').textContent = 'Could not access GPS — please enter your area manually.'; });
+    }
+
+    async function submitOrder() {
+      const name = document.getElementById('cName').value.trim();
+      const phone = document.getElementById('cPhone').value.trim();
+      const area = document.getElementById('cArea').value.trim();
+      const address = document.getElementById('cAddr').value.trim();
+      const notes = document.getElementById('cNotes').value.trim();
+      const delVal = document.getElementById('cDelAt').value;
+      const { lines } = cartTotals();
+      if (!name || !phone || !area) {
+        document.getElementById('formErr').textContent = 'Please enter your Name, Mobile Number, and Area / Location.';
+        return;
+      }
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true; btn.textContent = 'Sending order...';
+      document.getElementById('formErr').textContent = '';
+      try {
+        const res = await fetch('/api/public/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: name, customerPhone: phone, area, deliveryAddress: address,
+            gpsLink: GPS_LINK, notes,
+            requestedDeliveryAt: delVal ? new Date(delVal).getTime() : null,
+            items: lines.map(l => ({ menuItemId: l.menuItemId, quantity: l.quantity })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not place order');
+        closeCheckout();
+        CART.clear(); updateCartBar();
+        document.getElementById('menuSection').classList.add('hidden');
+        document.getElementById('orderSuccess').classList.remove('hidden');
+        document.getElementById('okOrderNum').textContent = `Order ${data.orderNumber}`;
+        document.getElementById('okSummary').textContent = `Thank you, ${name}! Total: ${rupees(data.totalPaise)}. Sapna's Kitchen has received your order.`;
+      } catch (e) {
+        document.getElementById('formErr').textContent = e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Confirm & Send Order';
+      }
+    }
+
+    function resetAfterSuccess() {
+      document.getElementById('orderSuccess').classList.add('hidden');
+      document.getElementById('menuSection').classList.remove('hidden');
+      renderMenu();
+    }
+
+    loadMenu();
+  </script>
+</body>
+</html>
