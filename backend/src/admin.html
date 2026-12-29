@@ -10,77 +10,68 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
   <style>
-    /* Carbon Black & Electric Indigo + shadcn/ui design tokens */
-    :root {
-      --background: #090A0F;
+    /* Curated Luxury Restaurant Themes + Preset Overrides */
+    :root, [data-theme="dark"] {
+      --background: #0D0B0A;
       --foreground: #F8FAFC;
-      --card: #12141D;
-      --card-soft: #171A26;
+      --card: #161312;
+      --card-soft: #1E1917;
       --card-foreground: #F8FAFC;
-      --muted: #171A26;
-      --muted-foreground: #94A3B8;
-      --border: #202433;
-      --input: #202433;
-      --primary: #6366F1;
+      --muted: #26211F;
+      --muted-foreground: #A8A29E;
+      --border: #26211F;
+      --input: #26211F;
+      --primary: #F26B3A;
       --primary-foreground: #FFFFFF;
-      --primary-soft: rgba(99, 102, 241, 0.15);
-      --secondary: #38BDF8;
-      --secondary-foreground: #090A0F;
+      --primary-soft: rgba(242, 107, 58, 0.16);
+      --secondary: #FBBF24;
+      --secondary-foreground: #0D0B0A;
       --success: #10B981;
       --success-soft: rgba(16, 185, 129, 0.15);
       --warning: #F59E0B;
       --warning-soft: rgba(245, 158, 11, 0.15);
       --destructive: #EF4444;
       --destructive-soft: rgba(239, 68, 68, 0.15);
-      --sidebar-bg: #12141D;
+      --sidebar-bg: #161312;
       --sidebar-fg: #F8FAFC;
-      --sidebar-muted: #94A3B8;
-      --topbar-bg: rgba(9, 10, 15, 0.92);
-      --row-hover: #171A26;
+      --sidebar-muted: #A8A29E;
+      --topbar-bg: rgba(13, 11, 10, 0.92);
+      --row-hover: #1E1917;
       --radius: 0.875rem;
       --header-h: 64px;
       --shadow-xs: none;
       --shadow-sm: none;
     }
+    [data-preset="gold"] {
+      --background: #0B0D10; --card: #15181E; --card-soft: #1C2028; --muted: #22262F;
+      --muted-foreground: #94A3B8; --border: #22262F; --input: #22262F;
+      --primary: #D4AF37; --primary-foreground: #0B0D10; --primary-soft: rgba(212, 175, 55, 0.15);
+      --secondary: #F3E5AB; --sidebar-bg: #15181E; --topbar-bg: rgba(11,13,16,0.92); --row-hover: #1C2028;
+    }
+    [data-preset="emerald"] {
+      --background: #090E0C; --card: #111A16; --card-soft: #16221D; --muted: #1E2D26;
+      --muted-foreground: #94A3B8; --border: #1E2D26; --input: #1E2D26;
+      --primary: #10B981; --primary-foreground: #090E0C; --primary-soft: rgba(16, 185, 129, 0.16);
+      --secondary: #A7F3D0; --sidebar-bg: #111A16; --topbar-bg: rgba(9,14,12,0.92); --row-hover: #16221D;
+    }
+    [data-preset="ruby"] {
+      --background: #0E0A0C; --card: #191216; --card-soft: #22181D; --muted: #2A1E24;
+      --muted-foreground: #A1A1AA; --border: #2A1E24; --input: #2A1E24;
+      --primary: #E11D48; --primary-foreground: #FFFFFF; --primary-soft: rgba(225, 29, 72, 0.16);
+      --secondary: #FDA4AF; --sidebar-bg: #191216; --topbar-bg: rgba(14,10,12,0.92); --row-hover: #22181D;
+    }
     [data-theme="light"] {
       --background: #f8fafc;
-      --foreground: #090A0F;
+      --foreground: #0B0D10;
       --card: #ffffff;
       --card-soft: #f1f5f9;
-      --card-foreground: #090A0F;
+      --card-foreground: #0B0D10;
       --muted: #f1f5f9;
       --muted-foreground: #64748b;
       --border: #e2e8f0;
       --input: #e2e8f0;
-      --primary: #6366F1;
-      --primary-foreground: #FFFFFF;
-      --primary-soft: rgba(99, 102, 241, 0.12);
-      --secondary: #38BDF8;
       --topbar-bg: rgba(255,255,255,0.92);
       --row-hover: #f8fafc;
-    }
-    [data-theme="dark"] {
-      --background: #090A0F;
-      --foreground: #F8FAFC;
-      --card: #12141D;
-      --card-soft: #171A26;
-      --card-foreground: #F8FAFC;
-      --muted: #171A26;
-      --muted-foreground: #94A3B8;
-      --border: #202433;
-      --input: #202433;
-      --primary: #6366F1;
-      --primary-foreground: #FFFFFF;
-      --primary-soft: rgba(99, 102, 241, 0.15);
-      --secondary: #38BDF8;
-      --success: #10B981;
-      --success-soft: rgba(16, 185, 129, 0.15);
-      --warning: #F59E0B;
-      --warning-soft: rgba(245, 158, 11, 0.15);
-      --destructive: #EF4444;
-      --destructive-soft: rgba(239, 68, 68, 0.15);
-      --topbar-bg: rgba(9, 10, 15, 0.92);
-      --row-hover: #171A26;
     }
     * { box-sizing: border-box; }
     body {
@@ -144,8 +135,8 @@
     .btn:hover { background: var(--muted); }
     .btn:active { transform: scale(0.98); }
     .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary); }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #FFFFFF; font-weight: 600; }
-    .btn-primary:hover { background: #4F46E5; border-color: #4F46E5; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+    .btn-primary:hover { filter: brightness(0.92); }
     .btn-destructive { background: var(--destructive-soft); border-color: rgba(239,68,68,0.35); color: #ef4444; }
     .btn-destructive:hover { background: rgba(239,68,68,0.22); }
     .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
@@ -171,9 +162,9 @@
       cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
       padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: all 0.15s ease;
     }
-    .kpi-card.hero { background: #171A26; border: 1px solid rgba(99, 102, 241, 0.45); color: var(--foreground); box-shadow: 0 0 24px -6px rgba(99, 102, 241, 0.25); }
+    .kpi-card.hero { background: var(--card-soft); border: 1px solid var(--primary); color: var(--foreground); }
     .kpi-card.hero .kpi-label, .kpi-card.hero .kpi-sub { color: var(--muted-foreground); }
-    .kpi-card.hero .kpi-icon { background: rgba(99, 102, 241, 0.18); color: #6366F1; }
+    .kpi-card.hero .kpi-icon { background: var(--primary-soft); color: var(--primary); }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; }
     .kpi-label { font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
     .kpi-icon {
@@ -311,8 +302,8 @@
     .bar-col { min-width: 38px; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
     .bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 140px; }
     .bar { width: 13px; border-radius: 5px 5px 0 0; min-height: 3px; transition: height 0.25s ease; }
-    .bar.rev { background: #38BDF8; }
-    .bar.exp { background: #6366F1; }
+    .bar.rev { background: var(--primary); }
+    .bar.exp { background: var(--secondary); }
     .bar-lbl { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; }
     .rank-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .rank-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
@@ -573,6 +564,7 @@
             </button>
             <span id="notifBadge" class="notif-badge hidden">0</span>
           </div>
+          <div id="themePresetWrap" style="min-width:155px;" title="Choose Color Theme"></div>
           <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
           <button id="alertsBtn" class="btn btn-sm" onclick="enableBrowserAlerts()" title="Enable desktop order ring alerts">🔔 Alerts</button>
           <button class="btn btn-sm" onclick="openQrModal()">Menu QR</button>
@@ -1094,6 +1086,13 @@
   <script>
     const TOKEN_KEY = 'sk_admin_token';
     const THEME_KEY = 'sk_admin_theme';
+    const PRESET_KEY = 'sk_theme_preset';
+    const THEME_PRESETS = [
+      ['signature', '🔥 Sapna Signature'],
+      ['gold', '✨ Champagne Gold'],
+      ['emerald', '🌿 Midnight Emerald'],
+      ['ruby', '💎 Royal Ruby'],
+    ];
     let SNAP = { menu: [], customers: [], orders: [], expenses: [] };
 
     function applyTheme(t) {
@@ -1102,11 +1101,27 @@
       const btn = document.getElementById('themeToggleBtn');
       if (btn) btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
     }
+    function applyPreset(p) {
+      const val = THEME_PRESETS.some(([k]) => k === p) ? p : 'signature';
+      document.documentElement.setAttribute('data-preset', val);
+      localStorage.setItem(PRESET_KEY, val);
+    }
+    function renderPresetPicker() {
+      const cur = localStorage.getItem(PRESET_KEY) || 'signature';
+      if (typeof renderShSelect === 'function') {
+        renderShSelect('themePresetWrap', THEME_PRESETS, cur, v => {
+          applyPreset(v);
+          renderPresetPicker();
+          toast('Theme updated!');
+        });
+      }
+    }
     function toggleTheme() {
       const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     }
     applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+    applyPreset(localStorage.getItem(PRESET_KEY) || 'signature');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
     let REP_PERIOD = 'THIS_MONTH';
@@ -1452,7 +1467,7 @@
     function getRange() { return getRangeFor(DASH_PERIOD, 'dashFrom', 'dashTo'); }
 
     function renderAll() {
-      renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
+      renderPresetPicker(); renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
     }
     function renderDashFilters() {
       renderShSelect('dashPeriodSelectWrap', PERIODS, DASH_PERIOD, setPeriod);
@@ -1507,7 +1522,7 @@
       ].map(([l, v, sub, cls, ico, target]) => `
         <div class="kpi-card ${cls==='hero'?'hero':''}" onclick="openKpiTarget('${target}')" title="View ${l} details">
           <div class="kpi-top"><span class="kpi-label">${l}</span><span class="kpi-icon ${cls==='hero'?'':cls}">${ico}</span></div>
-          <div class="kpi-val" style="color:${cls==='hero'?'#38BDF8':cls==='green'?'var(--success)':cls==='red'?'var(--destructive)':'var(--foreground)'}">${v}</div>
+          <div class="kpi-val" style="color:${cls==='hero'?'var(--primary)':cls==='green'?'var(--success)':cls==='red'?'var(--destructive)':'var(--foreground)'}">${v}</div>
           <div class="kpi-sub">${sub}</div>
         </div>`).join('');
 

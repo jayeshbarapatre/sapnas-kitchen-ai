@@ -24,29 +24,36 @@ import androidx.compose.ui.unit.sp
 import com.sapnaskitchen.aiagent.R
 import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
+enum class AppColorPreset(val label: String) {
+    SIGNATURE("Sapna Signature"),
+    GOLD("Champagne Gold"),
+    EMERALD("Midnight Emerald"),
+    RUBY("Royal Ruby"),
+}
+
 // =====================================================================================================================
-// Design tokens: Sapna's Kitchen ("Carbon Black & Electric Indigo"). Every colour in the app comes from here.
+// Design tokens: Sapna's Kitchen — 4 Curated Restaurant & Luxury Palettes. Every colour in the app comes from here.
 // =====================================================================================================================
 
 /** Raw brand palette. Components never use these directly; they read the scheme / [SkBrand] below. */
 object Palette {
-    val Gold = Color(0xFF6366F1)        // Electric Indigo Primary Accent
-    val GoldDeep = Color(0xFF4F46E5)
-    val GoldSoft = Color(0x266366F1)
-    val WarmSand = Color(0xFF38BDF8)    // Sky Cyan Secondary / Revenue Chart Accent
-    val WarmSandSoft = Color(0x2638BDF8)
-    val Cream = Color(0xFFF8FAFC)       // Crisp Ivory
+    val Gold = Color(0xFFF26B3A)        // Default: Sapna Signature Flame Coral
+    val GoldDeep = Color(0xFFD95224)
+    val GoldSoft = Color(0x26F26B3A)
+    val WarmSand = Color(0xFFFBBF24)    // Warm Saffron Secondary
+    val WarmSandSoft = Color(0x26FBBF24)
+    val Cream = Color(0xFFF8FAFC)
     val CreamDeep = Color(0xFFE2E8F0)
     val White = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF090A0F)
+    val Ink = Color(0xFF0D0B0A)
     val InkSoft = Color(0xFF64748B)
     val Line = Color(0xFFE2E8F0)
-    val Night = Color(0xFF090A0F)       // Carbon Black Main Background
-    val NightSurface = Color(0xFF12141D) // Cards & Sidebar
-    val NightRaised = Color(0xFF171A26) // Hero Revenue Card & Row Hover
-    val NightLine = Color(0xFF202433)   // Borders & Inputs
-    val NightInk = Color(0xFFF8FAFC)    // Crisp Ivory Text
-    val NightInkSoft = Color(0xFF94A3B8) // Cool Slate Muted Text
+    val Night = Color(0xFF0D0B0A)       // Warm Obsidian Background
+    val NightSurface = Color(0xFF161312) // Cards & Nav
+    val NightRaised = Color(0xFF1E1917) // Row Hover
+    val NightLine = Color(0xFF26211F)   // Borders & Inputs
+    val NightInk = Color(0xFFF8FAFC)
+    val NightInkSoft = Color(0xFFA8A29E)
     val Success = Color(0xFF10B981)
     val Warning = Color(0xFFF59E0B)
     val Error = Color(0xFFEF4444)
@@ -284,19 +291,61 @@ object Radius {
 /** Tabular figures for money and counts. */
 val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum", fontFamily = SpaceGrotesk)
 
+private data class PresetColors(
+    val primary: Color, val onPrimary: Color, val secondary: Color,
+    val bg: Color, val card: Color, val border: Color,
+)
+
 @Composable
-fun SkTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+fun SkTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    colorPreset: AppColorPreset = AppColorPreset.SIGNATURE,
+    content: @Composable () -> Unit,
+) {
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val (pPrimary, pOnPrimary, pSecondary, pBg, pCard, pBorder) = when (colorPreset) {
+        AppColorPreset.SIGNATURE -> PresetColors(Color(0xFFF26B3A), Color.White, Color(0xFFFBBF24), Color(0xFF0D0B0A), Color(0xFF161312), Color(0xFF26211F))
+        AppColorPreset.GOLD -> PresetColors(Color(0xFFD4AF37), Color(0xFF0B0D10), Color(0xFFF3E5AB), Color(0xFF0B0D10), Color(0xFF15181E), Color(0xFF22262F))
+        AppColorPreset.EMERALD -> PresetColors(Color(0xFF10B981), Color(0xFF090E0C), Color(0xFFA7F3D0), Color(0xFF090E0C), Color(0xFF111A16), Color(0xFF1E2D26))
+        AppColorPreset.RUBY -> PresetColors(Color(0xFFE11D48), Color.White, Color(0xFFFDA4AF), Color(0xFF0E0A0C), Color(0xFF191216), Color(0xFF2A1E24))
+    }
+    val scheme = if (dark) {
+        DarkColors.copy(
+            primary = pPrimary, onPrimary = pOnPrimary,
+            secondary = pSecondary,
+            background = pBg, surface = pCard,
+            surfaceVariant = pBorder, outline = pBorder, outlineVariant = pBorder,
+            surfaceContainerLowest = pBg, surfaceContainerLow = pCard, surfaceContainer = pCard,
+            surfaceContainerHighest = pBorder,
+        )
+    } else {
+        LightColors.copy(primary = pPrimary, onPrimary = pOnPrimary, secondary = pSecondary)
+    }
+    val brand = if (dark) {
+        DarkBrand.copy(
+            hero = Brush.linearGradient(listOf(pCard, pBorder)),
+            heroMuted = pSecondary,
+            cardBorder = pBorder,
+            chart = listOf(pPrimary, pSecondary, Palette.Warning, Palette.Success, Palette.NightInkSoft),
+            navBar = pCard,
+            navIndicator = pPrimary.copy(alpha = 0.16f),
+        )
+    } else {
+        LightBrand.copy(
+            chart = listOf(pPrimary, pSecondary, Palette.Warning, Palette.Success, Palette.InkSoft),
+            navIndicator = pPrimary.copy(alpha = 0.14f),
+        )
+    }
     CompositionLocalProvider(
         LocalStatusColors provides if (dark) DarkStatus else LightStatus,
-        LocalBrand provides if (dark) DarkBrand else LightBrand,
+        LocalBrand provides brand,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = scheme,
             typography = SkTypography,
             shapes = SkShapes,
             content = content,
