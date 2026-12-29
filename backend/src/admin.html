@@ -928,6 +928,30 @@
     </div>
   </div>
 
+  <!-- ORDER DETAIL / VIEW MODAL -->
+  <div id="orderViewModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('orderViewModal')">
+    <div class="sh-modal" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+      <div class="sh-modal-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2 id="ovTitle" class="card-title">Order Details</h2>
+            <span id="ovStatusBadge" class="badge"></span>
+          </div>
+          <p id="ovSub" class="card-desc"></p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('orderViewModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body" id="ovBody"></div>
+      <div class="sh-modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
+        <div id="ovQuickWrap" style="display:flex;gap:6px;"></div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn" id="ovEditBtn">Edit Order</button>
+          <button type="button" class="btn btn-primary" onclick="closeModal('orderViewModal')">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- SHARED DELETE CONFIRMATION MODAL -->
   <div id="confirmDeleteModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('confirmDeleteModal')">
     <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="delModalTitle">
@@ -1329,21 +1353,26 @@
         ? '<p class="card-desc">No live orders right now.</p>'
         : `<div class="adv-list">` +
           liveOrders.map(o => {
-            const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name} (${i.unit || 'plate'})`).join(', ');
+            const parsed = parseItems(o.itemsJson);
+            const itemsHtml = parsed.length
+              ? `<ul style="margin:2px 0 0;padding-left:16px;list-style:disc;display:flex;flex-direction:column;gap:2px;">` +
+                parsed.map(i => `<li>${i.quantity}× <strong>${esc(i.name)}</strong> <span class="card-desc">(${esc(i.unit || 'plate')})</span></li>`).join('') + `</ul>`
+              : '<span class="card-desc">No items</span>';
             const delStr = o.requestedDeliveryAt
               ? `Due ${new Date(Number(o.requestedDeliveryAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
               : new Date(Number(o.orderAt || o.createdAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
             const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
-            return `<div class="adv-item">
+            return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
                 <strong style="color:var(--primary);">${rupees(o.totalPaise)}</strong>
               </div>
-              <div class="adv-items">${esc(items || 'No items')}${o.area ? ` <span class="card-desc">· ${esc(o.area)}</span>` : ''}</div>
+              <div class="adv-items">${itemsHtml}${o.area ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(o.area)}</div>` : ''}</div>
               <div class="adv-meta">
                 <span class="badge ${statusBadgeClass(o.status)}">${esc(o.status)} · ${delStr}</span>
-                <div style="display:flex;gap:5px;">
+                <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="viewOrder(${o.id})">View</button>
                   <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="editOrder(${o.id})">Edit</button>
                   <button class="btn btn-sm btn-primary" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
                 </div>
@@ -1358,21 +1387,26 @@
         ? '<p class="card-desc">No upcoming advance deliveries scheduled.</p>'
         : `<div class="adv-list">` +
           upcoming.map(o => {
-            const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name} (${i.unit || 'plate'})`).join(', ');
+            const parsed = parseItems(o.itemsJson);
+            const itemsHtml = parsed.length
+              ? `<ul style="margin:2px 0 0;padding-left:16px;list-style:disc;display:flex;flex-direction:column;gap:2px;">` +
+                parsed.map(i => `<li>${i.quantity}× <strong>${esc(i.name)}</strong> <span class="card-desc">(${esc(i.unit || 'plate')})</span></li>`).join('') + `</ul>`
+              : '<span class="card-desc">No items</span>';
             const del = new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
             const remHrs = Math.round(Number(o.reminderMinutesBefore ?? 180) / 60);
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
             const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
-            return `<div class="adv-item">
+            return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
                 <strong style="color:var(--primary);">${rupees(o.totalPaise)}</strong>
               </div>
-              <div class="adv-items">${esc(items || 'No items')}</div>
+              <div class="adv-items">${itemsHtml}${o.area ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(o.area)}</div>` : ''}</div>
               <div class="adv-meta">
                 <span class="badge badge-bad">📅 ${del}</span>
-                <div style="display:flex;gap:5px;align-items:center;">
-                  <span class="badge badge-neutral">🔔 ${remHrs}h · ${esc(o.status)}</span>
+                <div style="display:flex;gap:5px;align-items:center;" onclick="event.stopPropagation()">
+                  <span class="badge ${statusBadgeClass(o.status)}">🔔 ${remHrs}h · ${esc(o.status)}</span>
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="viewOrder(${o.id})">View</button>
                   <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
                 </div>
               </div>
@@ -1556,7 +1590,7 @@
       });
     }
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') ['menuModal','orderModal','custModal','expModal','confirmDeleteModal','qrModal'].forEach(closeModal);
+      if (e.key === 'Escape') ['menuModal','orderModal','orderViewModal','custModal','expModal','confirmDeleteModal','qrModal'].forEach(closeModal);
     });
 
     // ORDERS
@@ -1623,6 +1657,52 @@
     function openAddOrderModal() {
       resetOrderForm(); renderOrderCustomerPicker(); openModal('orderModal');
       setTimeout(() => document.getElementById('oPhone').focus(), 40);
+    }
+    function viewOrder(id) {
+      const o = SNAP.orders.find(x => Number(x.id) === Number(id)); if (!o) return;
+      const parsed = parseItems(o.itemsJson);
+      document.getElementById('ovTitle').textContent = o.orderNumber || `Order #${o.id}`;
+      const badge = document.getElementById('ovStatusBadge');
+      badge.className = `badge ${statusBadgeClass(o.status)}`;
+      badge.textContent = o.status;
+      const bookStr = new Date(Number(o.orderAt || o.createdAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      const delStr = o.requestedDeliveryAt ? new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Immediate / Today';
+      document.getElementById('ovSub').textContent = `Booked: ${bookStr} · Delivery: ${delStr}`;
+      const due = Math.max(0, Number(o.totalPaise || 0) - Number(o.paidAmountPaise || 0));
+      document.getElementById('ovBody').innerHTML = `
+        <div style="background:var(--card-soft);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
+          <div><div class="card-desc">Customer</div><strong>${esc(o.customerName)}</strong></div>
+          <div><div class="card-desc">Mobile</div><a href="tel:${esc(o.customerPhone)}" style="color:var(--primary);font-weight:600;text-decoration:none;">${esc(o.customerPhone)}</a></div>
+          <div><div class="card-desc">Area</div><strong>${esc(o.area || '—')}</strong></div>
+          <div><div class="card-desc">Payment (${esc(o.paymentMethod || 'UPI')})</div><strong>${esc(o.paymentStatus)} · Due ${rupees(due)}</strong></div>
+          ${o.deliveryAddress ? `<div style="grid-column:1/-1;"><div class="card-desc">Address</div><strong>${esc(o.deliveryAddress)}</strong></div>` : ''}
+          ${o.notes ? `<div style="grid-column:1/-1;"><div class="card-desc">Notes</div><span>${esc(o.notes)}</span></div>` : ''}
+        </div>
+        <div class="table-wrap" style="margin-bottom:10px;">
+          <table>
+            <thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
+            <tbody>
+              ${parsed.map((i, idx) => `<tr>
+                <td>${idx + 1}</td>
+                <td><strong>${esc(i.name)}</strong> <span class="card-desc">(${esc(i.unit || 'plate')})</span></td>
+                <td>${i.quantity}</td>
+                <td>${rupees(i.unitPricePaise)}</td>
+                <td><strong>${rupees(Number(i.unitPricePaise || 0) * Number(i.quantity || 1))}</strong></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:15px;">
+          <span class="card-desc">Paid: ${rupees(o.paidAmountPaise)}</span>
+          <strong>Total: <span style="color:var(--primary);">${rupees(o.totalPaise)}</span></strong>
+        </div>`;
+      const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : (o.status === 'READY' ? 'DELIVERED' : null)));
+      const nextLbl = nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt ? `→ ${nextSt[0] + nextSt.slice(1).toLowerCase()}` : '');
+      document.getElementById('ovQuickWrap').innerHTML = nextSt
+        ? `<button type="button" class="btn btn-sm btn-primary" onclick="quickOrderStatus(${o.id},'${nextSt}').then(()=>closeModal('orderViewModal'))">${nextLbl}</button>`
+        : '';
+      document.getElementById('ovEditBtn').onclick = () => { closeModal('orderViewModal'); editOrder(o.id); };
+      openModal('orderViewModal');
     }
     async function quickOrderStatus(id, status) {
       await api(`/api/business/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
@@ -1707,7 +1787,11 @@
       });
       document.getElementById('ordersCount').textContent = `${list.length} of ${SNAP.orders.length} orders`;
       document.getElementById('ordersTable').innerHTML = list.map(o => {
-        const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name}`).join(', ');
+        const parsed = parseItems(o.itemsJson);
+        const itemsHtml = parsed.length
+          ? `<ul style="margin:0;padding-left:15px;list-style:disc;display:flex;flex-direction:column;gap:2px;">` +
+            parsed.map(i => `<li>${i.quantity}× ${esc(i.name)} <span class="card-desc">(${esc(i.unit||'plate')})</span></li>`).join('') + `</ul>`
+          : '—';
         const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
         const cls = statusBadgeClass(o.status);
@@ -1716,12 +1800,12 @@
           : o.status === 'PREPARING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'READY')">Ready</button>`
           : o.status === 'READY' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'DELIVERED')">Complete</button>` : '';
         return `<tr>
-          <td><strong>${esc(o.orderNumber)}</strong></td>
+          <td><button type="button" class="btn btn-sm btn-ghost" style="padding:2px 4px;font-weight:700;color:var(--primary);" onclick="viewOrder(${o.id})">${esc(o.orderNumber)}</button></td>
           <td>${esc(o.customerName)}<br><span class="card-desc">${esc(o.customerPhone)}</span></td>
-          <td>${esc(items)}</td><td>${book}${del}</td>
+          <td>${itemsHtml}</td><td>${book}${del}</td>
           <td><strong>${rupees(o.totalPaise)}</strong><br><span class="card-desc">Paid ${rupees(o.paidAmountPaise)}</span></td>
           <td><span class="badge ${cls}">${esc(o.status)}</span></td>
-          <td class="row-actions">${nextBtn}<button class="btn btn-sm" onclick="editOrder(${o.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteOrder(${o.id})">Delete</button></td>
+          <td class="row-actions"><button class="btn btn-sm" onclick="viewOrder(${o.id})">View</button>${nextBtn}<button class="btn btn-sm" onclick="editOrder(${o.id})">Edit</button><button class="btn btn-sm btn-destructive" onclick="deleteOrder(${o.id})">Delete</button></td>
         </tr>`;
       }).join('');
     }
