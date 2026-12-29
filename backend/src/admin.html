@@ -315,7 +315,8 @@
       padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
       box-shadow: var(--shadow-sm); z-index: 60; display: none;
     }
-    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    td.row-actions { white-space: nowrap; }
+    td.row-actions .btn + .btn { margin-left: 6px; }
 
     /* shadcn/ui Dialog / Modal */
     .sh-modal-backdrop {
