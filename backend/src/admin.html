@@ -261,9 +261,12 @@
       display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
       font-size: 11px; font-weight: 600; border: 1px solid transparent;
     }
-    .badge-ok { background: var(--success-soft); color: var(--success); border-color: #bbf7d0; }
-    .badge-warn { background: var(--warning-soft); color: var(--warning); border-color: #fde68a; }
-    .badge-bad { background: var(--destructive-soft); color: var(--primary); border-color: #fecaca; }
+    .badge-ok { background: var(--success-soft); color: #22c55e; border-color: rgba(34,197,94,0.35); }
+    .badge-warn { background: var(--warning-soft); color: #f59e0b; border-color: rgba(245,158,11,0.35); }
+    .badge-info { background: rgba(59,130,246,0.16); color: #60a5fa; border-color: rgba(59,130,246,0.35); }
+    .badge-prep { background: rgba(242,107,58,0.16); color: #fb923c; border-color: rgba(242,107,58,0.4); }
+    .badge-ready { background: rgba(168,85,247,0.16); color: #c084fc; border-color: rgba(168,85,247,0.38); }
+    .badge-bad { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.38); }
     .badge-neutral { background: var(--muted); color: var(--muted-foreground); border-color: var(--border); }
 
     /* Charts */
@@ -1592,6 +1595,15 @@
         toast('Order deleted'); await loadSnapshot();
       });
     }
+    function statusBadgeClass(s) {
+      if (s === 'DELIVERED') return 'badge-ok';
+      if (s === 'PENDING') return 'badge-warn';
+      if (s === 'CONFIRMED') return 'badge-info';
+      if (s === 'PREPARING') return 'badge-prep';
+      if (s === 'READY') return 'badge-ready';
+      if (s === 'CANCELLED') return 'badge-bad';
+      return 'badge-neutral';
+    }
     function renderOrders() {
       renderShSelect('orderStatusFilterWrap', [['ALL', 'All Statuses'], ...ORDER_STATUS_OPTS], ORDER_STATUS_FILTER, v => {
         ORDER_STATUS_FILTER = v; renderOrders();
@@ -1610,7 +1622,7 @@
         const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name}`).join(', ');
         const book = new Date(Number(o.orderAt || o.createdAt)).toLocaleDateString('en-IN');
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
-        const cls = o.status === 'DELIVERED' ? 'badge-ok' : (o.status === 'CANCELLED' ? 'badge-bad' : 'badge-neutral');
+        const cls = statusBadgeClass(o.status);
         const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'CONFIRMED')">Confirm</button>`
           : o.status === 'CONFIRMED' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'PREPARING')">Preparing</button>`
           : o.status === 'PREPARING' ? `<button class="btn btn-sm" onclick="quickOrderStatus(${o.id},'READY')">Ready</button>`
