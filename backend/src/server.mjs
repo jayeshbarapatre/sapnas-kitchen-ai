@@ -167,7 +167,11 @@ export async function createAppServer(envOverride = null) {
         const verifiedItems = [];
         for (const ri of reqItems) {
           const menuId = Number(ri.menuItemId);
-          const qty = Math.max(1, Math.min(50, Math.round(Number(ri.quantity || 1))));
+          const rawQty = Number(ri.quantity);
+          if (!Number.isFinite(rawQty) || Math.round(rawQty) < 1) {
+            return sendJson(res, 400, { error: 'Item quantity must be at least 1' });
+          }
+          const qty = Math.min(50, Math.round(rawQty));
           const row = await db.get(
             'SELECT id, name, unit, "pricePaise" FROM menu_items WHERE id = ? AND "isArchived" = 0 AND "isAvailable" = 1 LIMIT 1',
             [menuId],
@@ -556,7 +560,22 @@ export async function createAppServer(envOverride = null) {
           const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
           const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
           const notifications = await db.all('SELECT * FROM owner_notifications ORDER BY "createdAt" DESC LIMIT 50');
-          return sendJson(res, 200, { menu, customers, orders, expenses, notifications });
+          const kvRows = await db.all("SELECT key, value FROM kv_settings WHERE key = 'porter.pickupAddress' OR key LIKE 'porter.status.%'");
+          let porterPickupAddress = "Sapna's Kitchen";
+          const porterStatusMap = {};
+          for (const r of kvRows) {
+            if (r.key === 'porter.pickupAddress' && r.value) porterPickupAddress = r.value;
+            else if (r.key.startsWith('porter.status.')) porterStatusMap[r.key.slice('porter.status.'.length)] = r.value;
+          }
+          return sendJson(res, 200, { menu, customers, orders, expenses, notifications, porterPickupAddress, porterStatusMap });
+        }
+
+        if (method === 'POST' && pathname === '/api/business/porter-config') {
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const pickupAddress = String(body.pickupAddress || '').trim() || "Sapna's Kitchen";
+          await db.upsert('kv_settings', { key: 'porter.pickupAddress', value: pickupAddress }, 'key');
+          return sendJson(res, 200, { ok: true, pickupAddress });
         }
 
         if (method === 'POST' && pathname === '/api/business/sync') {
@@ -800,6 +819,25 @@ export async function createAppServer(envOverride = null) {
             updatedAt: now,
           });
           return sendJson(res, 201, { ok: true, id: ins.id, orderNumber });
+        }
+
+        if (method === 'PATCH' && pathname.startsWith('/api/business/orders/') && pathname.endsWith('/porter-status')) {
+          const id = Number(pathname.split('/')[4]);
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const porterStatus = String(body.porterStatus || '').trim().toUpperCase();
+          const allowedPorter = new Set([
+            'NOT_BOOKED', 'BOOKING_STARTED', 'BOOKING_CONFIRMED',
+            'DRIVER_ASSIGNED', 'PICKED_UP', 'DELIVERED', 'BOOKING_FAILED',
+          ]);
+          if (!allowedPorter.has(porterStatus)) return sendJson(res, 400, { error: 'Invalid Porter booking status' });
+          const existing = await db.get('SELECT "orderNumber" FROM orders WHERE id = ?', [id]);
+          if (!existing) return sendJson(res, 404, { error: 'Order not found' });
+          await db.upsert('kv_settings', {
+            key: `porter.status.${existing.orderNumber}`,
+            value: porterStatus,
+          }, 'key');
+          return sendJson(res, 200, { ok: true, id, orderNumber: existing.orderNumber, porterStatus });
         }
 
         if (method === 'PATCH' && pathname.startsWith('/api/business/orders/') && pathname.endsWith('/status')) {

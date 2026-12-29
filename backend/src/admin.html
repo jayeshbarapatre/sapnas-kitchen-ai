@@ -1851,6 +1851,44 @@
       const delStr = o.requestedDeliveryAt ? new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Immediate / Today';
       document.getElementById('ovSub').textContent = `Booked: ${bookStr} · Delivery: ${delStr}`;
       const due = Math.max(0, Number(o.totalPaise || 0) - Number(o.paidAmountPaise || 0));
+      const pStatus = (SNAP.porterStatusMap && SNAP.porterStatusMap[o.orderNumber]) || 'NOT_BOOKED';
+      const pickupAddr = SNAP.porterPickupAddress || "Sapna's Kitchen";
+      const dropAddr = [o.deliveryAddress, o.area].filter(Boolean).join(', ');
+      const PORTER_STATES = [
+        ['NOT_BOOKED', 'Not Booked', 'badge-neutral'],
+        ['BOOKING_STARTED', 'Booking Started', 'badge-warn'],
+        ['BOOKING_CONFIRMED', 'Booking Confirmed', 'badge-info'],
+        ['DRIVER_ASSIGNED', 'Driver Assigned', 'badge-prep'],
+        ['PICKED_UP', 'Picked Up', 'badge-ready'],
+        ['DELIVERED', 'Delivered', 'badge-ok'],
+        ['BOOKING_FAILED', 'Booking Failed', 'badge-bad'],
+      ];
+      const curP = PORTER_STATES.find(([k]) => k === pStatus) || PORTER_STATES[0];
+      const isAlreadyBooked = ['BOOKING_CONFIRMED', 'DRIVER_ASSIGNED', 'PICKED_UP', 'DELIVERED'].includes(pStatus);
+
+      const porterSectionHtml = `
+        <div style="background:var(--card-soft);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:13.5px;">🚚 Porter Delivery</strong>
+            <span class="badge ${curP[2]}">${curP[1]}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" class="btn btn-sm ${isAlreadyBooked ? '' : 'btn-primary'}" onclick="openPorterForOrder(${o.id})">
+              ${pStatus === 'BOOKING_FAILED' ? '↻ Retry Porter Booking' : (isAlreadyBooked ? '🚚 Open Porter Again' : '🚚 Book Porter Delivery')}
+            </button>
+            <button type="button" class="btn btn-sm" onclick="copyAddrText('${esc(pickupAddr)}')">📋 Copy Pickup</button>
+            ${dropAddr ? `<button type="button" class="btn btn-sm" onclick="copyAddrText('${esc(dropAddr)}')">📋 Copy Drop</button>` : ''}
+            <button type="button" class="btn btn-sm" onclick="copyAddrText('${esc(o.customerName + ' · ' + o.customerPhone)}')">📋 Copy Customer</button>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+            <input id="ovPickupAddr" class="input" style="height:32px;font-size:12px;" value="${esc(pickupAddr)}" placeholder="Pickup address (Sapna's Kitchen...)" />
+            <button type="button" class="btn btn-sm" onclick="savePorterPickup()">Save Pickup</button>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${PORTER_STATES.map(([k, lbl]) => `<button type="button" class="btn btn-sm" style="height:26px;font-size:11px;padding:0 8px;${k===pStatus?'border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:600;':''}" onclick="setPorterBookingStatus(${o.id}, '${k}')">${lbl}</button>`).join('')}
+          </div>
+        </div>`;
+
       document.getElementById('ovBody').innerHTML = `
         <div style="background:var(--card-soft);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
           <div><div class="card-desc">Customer</div><strong>${esc(o.customerName)}</strong></div>
@@ -1877,7 +1915,8 @@
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:15px;">
           <span class="card-desc">Paid: ${rupees(o.paidAmountPaise)}</span>
           <strong>Total: <span style="color:var(--primary);">${rupees(o.totalPaise)}</span></strong>
-        </div>`;
+        </div>
+        ${porterSectionHtml}`;
       const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : (o.status === 'READY' ? 'DELIVERED' : null)));
       const nextLbl = nextSt === 'CONFIRMED' ? 'Accept Order' : (nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt ? `→ ${nextSt[0] + nextSt.slice(1).toLowerCase()}` : ''));
       const porterHtml = o.status === 'READY'
@@ -1898,14 +1937,38 @@
       }
       await loadSnapshot();
     }
-    function openPorterForOrder(id) {
+    async function openPorterForOrder(id) {
       const o = (SNAP.orders || []).find(x => Number(x.id) === Number(id));
       if (!o) return;
+      const pStatus = (SNAP.porterStatusMap && SNAP.porterStatusMap[o.orderNumber]) || 'NOT_BOOKED';
       const dropLoc = [o.deliveryAddress, o.area].filter(Boolean).join(', ');
-      const txt = `Pickup: Sapna's Kitchen\nDrop: ${dropLoc || 'See customer'}\nCustomer: ${o.customerName} (${o.customerPhone})`;
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
-      toast('Pickup: Sapna\'s Kitchen & Drop details copied! Opening Porter...');
+      if (navigator.clipboard?.writeText && dropLoc) navigator.clipboard.writeText(dropLoc).catch(() => {});
+      if (['BOOKING_CONFIRMED', 'DRIVER_ASSIGNED', 'PICKED_UP', 'DELIVERED'].includes(pStatus)) {
+        toast(`Porter already ${pStatus.replace('_', ' ')} — Drop address copied & opening Porter.`);
+      } else {
+        await api(`/api/business/orders/${id}/porter-status`, { method: 'PATCH', body: JSON.stringify({ porterStatus: 'BOOKING_STARTED' }), _silent: true }).catch(() => {});
+        if (!SNAP.porterStatusMap) SNAP.porterStatusMap = {};
+        SNAP.porterStatusMap[o.orderNumber] = 'BOOKING_STARTED';
+        toast('Drop address copied! Booking started — paste in Porter.');
+        if (document.getElementById('orderViewModal')?.classList.contains('open')) viewOrder(id);
+      }
       window.open('https://porter.in', '_blank', 'noopener');
+    }
+    async function setPorterBookingStatus(id, porterStatus) {
+      await api(`/api/business/orders/${id}/porter-status`, { method: 'PATCH', body: JSON.stringify({ porterStatus }) });
+      const o = (SNAP.orders || []).find(x => Number(x.id) === Number(id));
+      if (o) {
+        if (!SNAP.porterStatusMap) SNAP.porterStatusMap = {};
+        SNAP.porterStatusMap[o.orderNumber] = porterStatus;
+      }
+      toast(`Porter status: ${porterStatus.replace('_', ' ')}`);
+      viewOrder(id);
+    }
+    async function savePorterPickup() {
+      const addr = (document.getElementById('ovPickupAddr')?.value || '').trim() || "Sapna's Kitchen";
+      await api('/api/business/porter-config', { method: 'POST', body: JSON.stringify({ pickupAddress: addr }) });
+      SNAP.porterPickupAddress = addr;
+      toast('Pickup address saved!');
     }
     function toggleNotifPanel(e) {
       if (e) e.stopPropagation();

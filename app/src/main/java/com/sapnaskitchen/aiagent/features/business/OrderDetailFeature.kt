@@ -1,5 +1,6 @@
 package com.sapnaskitchen.aiagent.features.business
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,8 @@ import com.sapnaskitchen.aiagent.data.business.BusinessValidationException
 import com.sapnaskitchen.aiagent.data.business.ExpenseView
 import com.sapnaskitchen.aiagent.data.business.OrderView
 import com.sapnaskitchen.aiagent.data.business.PaymentView
+import com.sapnaskitchen.aiagent.data.business.PorterBookingState
+import com.sapnaskitchen.aiagent.data.business.SettingKeys
 import com.sapnaskitchen.aiagent.domain.business.BizPaymentMethod
 import com.sapnaskitchen.aiagent.domain.business.BizStatus
 import com.sapnaskitchen.aiagent.domain.business.Money
@@ -80,6 +83,8 @@ data class OrderDetailState(
     val events: List<OrderEvent>,
     val customerId: Long?,
     val customerOrders: Int,
+    val porterState: PorterBookingState = PorterBookingState.NOT_BOOKED,
+    val porterPickupAddress: String = "Sapna's Kitchen",
 )
 
 @HiltViewModel
@@ -94,14 +99,62 @@ class OrderDetailViewModel @Inject constructor(
     val messages = msg.receiveAsFlow()
     var deleted = mutableStateOf(false)
 
-    val state = combine(repo.live, repo.observePayments(orderId), orders.observeEvents(orderId)) { snap, pays, events ->
+    private val _porterState = kotlinx.coroutines.flow.MutableStateFlow(PorterBookingState.NOT_BOOKED)
+    private val _pickupAddress = kotlinx.coroutines.flow.MutableStateFlow("Sapna's Kitchen")
+
+    init {
+        viewModelScope.launch {
+            _pickupAddress.value = repo.getSetting(SettingKeys.PORTER_PICKUP_ADDRESS)?.ifBlank { null } ?: "Sapna's Kitchen"
+        }
+    }
+
+    val state = combine(
+        repo.live, repo.observePayments(orderId), orders.observeEvents(orderId), _porterState, _pickupAddress,
+    ) { snap, pays, events, pState, pickup ->
         val o = snap?.orders?.firstOrNull { it.id == orderId }
+        if (o != null) {
+            val saved = repo.getSetting(SettingKeys.porterStatusKey(o.orderNumber))
+            val resolved = saved?.let { k -> PorterBookingState.entries.firstOrNull { it.name == k } } ?: pState
+            if (resolved != _porterState.value) _porterState.value = resolved
+        }
         OrderDetailState(
             order = o, payments = pays, expenses = snap?.expenses?.filter { it.orderId == orderId }.orEmpty(),
             events = events.sortedByDescending { it.at }, customerId = o?.customerId,
             customerOrders = snap?.customers?.firstOrNull { it.phone == o?.phone }?.totalOrders ?: 0,
+            porterState = _porterState.value,
+            porterPickupAddress = pickup,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setPorterState(orderNumber: String, newState: PorterBookingState) = run("Porter: ${newState.label}") {
+        _porterState.value = newState
+        repo.putSetting(SettingKeys.porterStatusKey(orderNumber), newState.name)
+    }
+
+    fun savePickupAddress(addr: String) = run("Pickup address saved") {
+        val clean = addr.trim().ifBlank { "Sapna's Kitchen" }
+        _pickupAddress.value = clean
+        repo.putSetting(SettingKeys.PORTER_PICKUP_ADDRESS, clean)
+    }
+
+    fun startPorterBooking(ctx: Context, o: OrderView) {
+        val cur = _porterState.value
+        val alreadyBooked = cur in setOf(
+            PorterBookingState.BOOKING_CONFIRMED,
+            PorterBookingState.DRIVER_ASSIGNED,
+            PorterBookingState.PICKED_UP,
+            PorterBookingState.DELIVERED,
+        )
+        if (!alreadyBooked) {
+            viewModelScope.launch {
+                _porterState.value = PorterBookingState.BOOKING_STARTED
+                repo.putSetting(SettingKeys.porterStatusKey(o.orderNumber), PorterBookingState.BOOKING_STARTED.name)
+            }
+        } else {
+            viewModelScope.launch { msg.send("Porter already ${cur.label} — opening Porter") }
+        }
+        ExternalApps.openPorterWithDetails(ctx, o.customerName, o.phone, o.area, o.address)
+    }
 
     private fun run(success: String? = null, block: suspend () -> Unit) = viewModelScope.launch {
         try { block(); success?.let { msg.send(it) } }
@@ -168,9 +221,15 @@ fun BizOrderDetailScreen(
                     Spacer(Modifier.height(8.dp))
                 }
                 if (o.status == BizStatus.READY) {
+                    val pBtnLabel = when (s.porterState) {
+                        PorterBookingState.BOOKING_FAILED -> "Retry Porter Booking"
+                        PorterBookingState.BOOKING_CONFIRMED, PorterBookingState.DRIVER_ASSIGNED,
+                        PorterBookingState.PICKED_UP, PorterBookingState.DELIVERED -> "Open Porter (${s.porterState.label})"
+                        else -> "Book Porter Delivery"
+                    }
                     ActionButton(
-                        "Book Porter (Copy Drop & Open)",
-                        { ExternalApps.openPorterWithDetails(ctx, o.customerName, o.phone, o.area, o.address) },
+                        pBtnLabel,
+                        { vm.startPorterBooking(ctx, o) },
                         Modifier.fillMaxWidth(),
                         icon = Icons.Filled.LocalShipping,
                     )
@@ -219,6 +278,31 @@ fun BizOrderDetailScreen(
                         else -> "${AdvanceReminderLogic.reminderLabel(o.reminderMinutesBefore)} (${fmtDayDate(trigger.toLocalDate())} · ${fmtTime(trigger)})"
                     }
                     KV("Reminder", remText)
+                }
+            }
+            // ---------------------------------------------------------------- porter delivery
+            if (o.status != BizStatus.CANCELLED) {
+                val pTone = when (s.porterState) {
+                    PorterBookingState.DELIVERED -> Tone.Success
+                    PorterBookingState.BOOKING_FAILED -> Tone.Danger
+                    PorterBookingState.BOOKING_STARTED -> Tone.Warning
+                    PorterBookingState.NOT_BOOKED -> Tone.Neutral
+                    else -> Tone.Info
+                }
+                val dropAddr = listOf(o.address, o.area).filter { it.isNotBlank() }.joinToString(", ")
+                Panel(title = "Porter delivery", trailing = { Pill(s.porterState.label, pTone) }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ActionButton("Copy Pickup", { ExternalApps.copyAddress(ctx, s.porterPickupAddress) }, Modifier.weight(1f), icon = Icons.Filled.ContentCopy, primary = false)
+                        if (dropAddr.isNotBlank()) {
+                            ActionButton("Copy Drop", { ExternalApps.copyAddress(ctx, dropAddr) }, Modifier.weight(1f), icon = Icons.Filled.ContentCopy, primary = false)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    ChipRow {
+                        PorterBookingState.entries.forEach { stItem ->
+                            Chip(stItem.label, s.porterState == stItem, { vm.setPorterState(o.orderNumber, stItem) })
+                        }
+                    }
                 }
             }
             // ---------------------------------------------------------------- items & bill

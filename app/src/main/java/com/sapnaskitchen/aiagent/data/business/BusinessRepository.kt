@@ -273,6 +273,18 @@ object SettingKeys {
     const val ADMIN_API_TOKEN = "admin.apiToken"
     const val ADMIN_AUTO_SYNC = "admin.autoSync"
     const val ADMIN_LAST_SYNC_AT = "admin.lastSyncAt"
+    const val PORTER_PICKUP_ADDRESS = "porter.pickupAddress"
+    fun porterStatusKey(orderNumber: String) = "porter.status.$orderNumber"
+}
+
+enum class PorterBookingState(val label: String) {
+    NOT_BOOKED("Not Booked"),
+    BOOKING_STARTED("Booking Started"),
+    BOOKING_CONFIRMED("Booking Confirmed"),
+    DRIVER_ASSIGNED("Driver Assigned"),
+    PICKED_UP("Picked Up"),
+    DELIVERED("Delivered"),
+    BOOKING_FAILED("Booking Failed"),
 }
 
 @Singleton
