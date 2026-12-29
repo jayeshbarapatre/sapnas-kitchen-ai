@@ -330,17 +330,32 @@
       border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; pointer-events: none;
     }
-    .notif-panel {
-      position: absolute; right: 0; top: 38px; width: 340px; max-width: calc(100vw - 24px);
-      max-height: 420px; overflow-y: auto; background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); z-index: 60; padding: 8px;
+    .notif-drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.52); backdrop-filter: blur(2px);
+      z-index: 70; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .notif-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+    .notif-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 92vw;
+      background: var(--card); border-left: 1px solid var(--border);
+      box-shadow: -12px 0 36px rgba(0,0,0,0.4); z-index: 71;
+      display: flex; flex-direction: column;
+      transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .notif-drawer.open { transform: translateX(0); }
+    .notif-drawer-head {
+      padding: 16px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .notif-drawer-body {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
     .notif-item {
-      padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent;
-      display: flex; flex-direction: column; gap: 3px; transition: background 0.15s;
+      padding: 11px 12px; border-radius: 10px; cursor: pointer; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px; transition: background 0.15s, border-color 0.15s;
     }
     .notif-item:hover { background: var(--muted); }
-    .notif-item.unread { background: var(--primary-soft); border-color: rgba(242,107,58,0.28); }
+    .notif-item.unread { background: var(--primary-soft); border-color: rgba(242,107,58,0.35); }
 
     /* Loader Bar & Spinner */
     @keyframes sh-spin { to { transform: rotate(360deg); } }
@@ -505,13 +520,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
             </button>
             <span id="notifBadge" class="notif-badge hidden">0</span>
-            <div id="notifPanel" class="notif-panel hidden" onclick="event.stopPropagation()">
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px 8px;border-bottom:1px solid var(--border);margin-bottom:6px;">
-                <strong style="font-size:13px;">Notifications</strong>
-                <button class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="markAllNotifsRead()">Mark all read</button>
-              </div>
-              <div id="notifPanelList"></div>
-            </div>
           </div>
           <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
           <button id="alertsBtn" class="btn btn-sm" onclick="enableBrowserAlerts()" title="Enable desktop order ring alerts">🔔 Alerts</button>
@@ -574,19 +582,6 @@
             </div>
 
             <aside class="dash-aside">
-              <div class="card" style="margin-bottom:16px;">
-                <div class="card-header">
-                  <div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                      <h2 class="card-title">Notifications</h2>
-                      <span id="dashNotifCount" class="badge badge-neutral">0</span>
-                    </div>
-                    <p class="card-desc">Click any alert to open its order</p>
-                  </div>
-                  <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark all read</button>
-                </div>
-                <div class="card-body" id="dashNotifications"></div>
-              </div>
               <div class="card advance-card" style="margin-bottom:16px;">
                 <div class="card-header">
                   <div>
@@ -1016,6 +1011,22 @@
       </div>
     </div>
   </div>
+
+  <!-- RIGHT-SIDE NOTIFICATIONS CANVAS DRAWER -->
+  <div id="notifDrawerBackdrop" class="notif-drawer-backdrop" onclick="closeNotifDrawer()"></div>
+  <aside id="notifDrawer" class="notif-drawer" aria-label="Notifications">
+    <div class="notif-drawer-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <strong style="font-size:15px;">Notifications</strong>
+        <span id="drawerNotifCount" class="badge badge-neutral">0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="btn btn-sm" onclick="markAllNotifsRead()">Mark all read</button>
+        <button type="button" class="btn btn-icon" onclick="closeNotifDrawer()" title="Close" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div id="notifPanelList" class="notif-drawer-body"></div>
+  </aside>
 
   <script>
     const TOKEN_KEY = 'sk_admin_token';
@@ -1774,14 +1785,21 @@
     }
     function toggleNotifPanel(e) {
       if (e) e.stopPropagation();
-      document.getElementById('notifPanel').classList.toggle('hidden');
+      const drawer = document.getElementById('notifDrawer');
+      const backdrop = document.getElementById('notifDrawerBackdrop');
+      const isOpen = drawer.classList.contains('open');
+      drawer.classList.toggle('open', !isOpen);
+      backdrop.classList.toggle('open', !isOpen);
     }
-    document.addEventListener('click', () => {
-      const p = document.getElementById('notifPanel');
-      if (p && !p.classList.contains('hidden')) p.classList.add('hidden');
+    function closeNotifDrawer() {
+      document.getElementById('notifDrawer')?.classList.remove('open');
+      document.getElementById('notifDrawerBackdrop')?.classList.remove('open');
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeNotifDrawer();
     });
     async function openNotifOrder(notifId, orderId, orderNumber) {
-      document.getElementById('notifPanel')?.classList.add('hidden');
+      closeNotifDrawer();
       if (notifId) {
         api(`/api/notifications/${notifId}/read`, { method: 'POST', _silent: true }).catch(() => {});
         const n = (SNAP.notifications || []).find(x => x.id === notifId);
@@ -1806,18 +1824,18 @@
         badge.textContent = unread > 99 ? '99+' : String(unread);
         badge.classList.toggle('hidden', unread === 0);
       }
-      const dashCount = document.getElementById('dashNotifCount');
-      if (dashCount) {
-        dashCount.textContent = String(unread || list.length);
-        dashCount.className = `badge ${unread > 0 ? 'badge-bad' : 'badge-neutral'}`;
+      const drawerCount = document.getElementById('drawerNotifCount');
+      if (drawerCount) {
+        drawerCount.textContent = String(unread || list.length);
+        drawerCount.className = `badge ${unread > 0 ? 'badge-bad' : 'badge-neutral'}`;
       }
       const html = list.length === 0
-        ? '<p class="card-desc" style="padding:6px;">No notifications yet.</p>'
-        : list.slice(0, 12).map(n => {
+        ? '<p class="card-desc" style="padding:12px;text-align:center;">No notifications yet.</p>'
+        : list.map(n => {
             const when = new Date(Number(n.createdAt || Date.now())).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
             return `<div class="notif-item ${!Number(n.isRead) ? 'unread' : ''}" onclick="openNotifOrder(${n.id}, ${Number(n.orderId || 0)}, '${esc(n.orderNumber || '')}')">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong style="font-size:12.5px;">${!Number(n.isRead) ? '● ' : ''}${esc(n.title || 'Order Notification')}</strong>
+                <strong style="font-size:13px;">${!Number(n.isRead) ? '● ' : ''}${esc(n.title || 'Order Notification')}</strong>
                 <span class="card-desc" style="font-size:11px;white-space:nowrap;">${when}</span>
               </div>
               <div class="card-desc" style="font-size:12px;">${esc(n.body || '')}</div>
@@ -1825,8 +1843,6 @@
           }).join('');
       const panelList = document.getElementById('notifPanelList');
       if (panelList) panelList.innerHTML = html;
-      const dashList = document.getElementById('dashNotifications');
-      if (dashList) dashList.innerHTML = list.length === 0 ? '<p class="card-desc">No notifications yet.</p>' : `<div style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;">${html}</div>`;
     }
     function resetOrderForm() {
       ['oId','oName','oPhone','oArea','oAddr','oNotes'].forEach(i => document.getElementById(i).value = '');
