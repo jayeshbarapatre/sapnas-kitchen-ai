@@ -111,7 +111,7 @@ class AdminSyncManager @Inject constructor(
                             localCosts[m.id]?.unitCostPaise?.let { put("costPaise", it) }
                             put("isAvailable", m.isAvailable)
                             put("isArchived", m.isArchived)
-                            put("photoUrl", m.photoUrl)
+                            put("photoUrl", m.photoUri)
                             put("updatedAt", m.updatedAt)
                         })
                     }
@@ -253,7 +253,7 @@ class AdminSyncManager @Inject constructor(
                             MenuItemEntity(
                                 name = name, description = desc, category = category, pricePaise = price,
                                 isVeg = false, isAvailable = avail && !archived, prepTimeMinutes = 45,
-                                photoUrl = photoUrl, createdAt = now, updatedAt = now, isArchived = archived, unit = unit,
+                                photoUri = photoUrl, createdAt = now, updatedAt = now, isArchived = archived, unit = unit,
                             ),
                         )
                         insertedId
@@ -262,7 +262,7 @@ class AdminSyncManager @Inject constructor(
                             existing.copy(
                                 name = name, description = desc.ifBlank { existing.description }, category = category,
                                 pricePaise = price, isAvailable = avail && !archived, isArchived = archived,
-                                photoUrl = photoUrl.ifBlank { existing.photoUrl },
+                                photoUri = photoUrl.ifBlank { existing.photoUri },
                                 unit = unit, updatedAt = now,
                             ),
                         )

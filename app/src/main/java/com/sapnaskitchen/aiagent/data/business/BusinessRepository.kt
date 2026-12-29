@@ -382,7 +382,7 @@ class BusinessRepository @Inject constructor(
         portion = c?.portion ?: description, costMode = c?.costMode?.let { m -> CostMode.entries.firstOrNull { it.name == m } } ?: CostMode.TOTAL,
         unitCostPaise = c?.unitCostPaise, rawMaterialPaise = c?.rawMaterialCostPaise ?: 0, packagingPaise = c?.packagingCostPaise ?: 0,
         masalaPaise = c?.masalaCostPaise ?: 0, oilPaise = c?.oilCostPaise ?: 0, gasPaise = c?.gasCostPaise ?: 0,
-        otherPaise = c?.otherCostPaise ?: 0, unit = unit.ifBlank { "plate" }, category = category.ifBlank { "Chicken" }, description = description, photoUrl = photoUrl,
+        otherPaise = c?.otherCostPaise ?: 0, unit = unit.ifBlank { "plate" }, category = category.ifBlank { "Chicken" }, description = description, photoUrl = photoUri,
     )
 
     fun observeCostHistory(productId: Long) = dao.observeCostHistory(productId)
@@ -409,7 +409,7 @@ class BusinessRepository @Inject constructor(
                         name = input.name.trim(), description = input.description.ifBlank { input.portion }.trim(),
                         category = input.category.trim().ifBlank { "Chicken" },
                         pricePaise = input.sellingPricePaise, isVeg = false, isAvailable = input.isAvailable, prepTimeMinutes = 45,
-                        photoUrl = input.photoUrl.trim(),
+                        photoUri = input.photoUrl.trim(),
                         createdAt = now, updatedAt = now, unit = input.unit.trim().ifBlank { "plate" },
                     ),
                 )
@@ -419,7 +419,7 @@ class BusinessRepository @Inject constructor(
                         name = input.name.trim(), description = input.description.ifBlank { input.portion }.trim().ifBlank { old.description },
                         category = input.category.trim().ifBlank { old.category },
                         pricePaise = input.sellingPricePaise, isAvailable = input.isAvailable && !old.isArchived, updatedAt = now,
-                        unit = input.unit.trim().ifBlank { old.unit }, photoUrl = input.photoUrl.trim(),
+                        unit = input.unit.trim().ifBlank { old.unit }, photoUri = input.photoUrl.trim(),
                     ),
                 )
                 old.id
