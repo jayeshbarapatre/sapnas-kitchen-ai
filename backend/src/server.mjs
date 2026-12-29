@@ -204,18 +204,51 @@ export async function createAppServer(envOverride = null) {
           createdAt: now,
           updatedAt: now,
         });
-        const itemsWa = verifiedItems.map((i) => `• ${i.quantity}x ${i.name} (${i.unit}) - ₹${Math.round((i.unitPricePaise * i.quantity) / 100)}`).join('\n');
-        const waText = [
-          `🍗 *New Order — Sapna's Kitchen*`,
-          `Order #: ${orderNumber}`,
-          `Name: ${customerName}`,
-          `Mobile: ${phone}`,
-          `Location: ${area}${deliveryAddress ? `, ${deliveryAddress}` : ''}`,
-          gpsLink ? `GPS: ${gpsLink}` : '',
-          `Items:\n${itemsWa}`,
-          `Total: ₹${Math.round(totalPaise / 100)}`,
-          rawNotes ? `Notes: ${rawNotes}` : '',
-        ].filter(Boolean).join('\n');
+        const numEmoji = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+        const fmtInr = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
+        const itemsWa = verifiedItems.map((i, idx) => {
+          const badge = numEmoji[idx] || `${idx + 1}.`;
+          const qtyLabel = i.quantity > 1 ? `${i.quantity} × ${i.unit}` : i.unit;
+          return `${badge} *${i.name}*\n   Quantity: ${qtyLabel}\n   Price: ${fmtInr(i.unitPricePaise * i.quantity)}`;
+        }).join('\n\n');
+        const fullAddr = [deliveryAddress, area].filter(Boolean).join(', ');
+        const waLines = [
+          `🍗 *SAPNA'S KITCHEN*`,
+          `━━━━━━━━━━━━━━━━━━`,
+          ``,
+          `🧾 *NEW ORDER RECEIVED!*`,
+          ``,
+          `*Order ID:* ${orderNumber}`,
+          ``,
+          `👤 *CUSTOMER DETAILS*`,
+          `• Name: ${customerName}`,
+          `• Mobile: ${phone}`,
+          ``,
+          `📍 *DELIVERY ADDRESS*`,
+          fullAddr || area,
+        ];
+        if (gpsLink) {
+          waLines.push('', `📌 *Google Maps Location:*`, gpsLink);
+        }
+        if (rawNotes) {
+          waLines.push('', `📝 *Notes:* ${rawNotes}`);
+        }
+        waLines.push(
+          ``,
+          `━━━━━━━━━━━━━━━━━━`,
+          `🍗 *ORDER SUMMARY*`,
+          ``,
+          itemsWa,
+          ``,
+          `━━━━━━━━━━━━━━━━━━`,
+          `💰 *TOTAL AMOUNT: ${fmtInr(totalPaise)}*`,
+          `━━━━━━━━━━━━━━━━━━`,
+          ``,
+          `🙏 Thank you for ordering from *Sapna's Kitchen!*`,
+          ``,
+          `❤️ Fresh Food | Homemade Masala | Homemade Taste`,
+        );
+        const waText = waLines.join('\n');
         await sendWhatsAppText(cfg, cfg.businessWhatsAppNumber || '+918866021829', waText).catch(() => {});
         const whatsappUrl = `https://wa.me/918866021829?text=${encodeURIComponent(waText)}`;
         return sendJson(res, 201, { ok: true, id: ins.id, orderNumber, totalPaise, items: verifiedItems, whatsappUrl });
