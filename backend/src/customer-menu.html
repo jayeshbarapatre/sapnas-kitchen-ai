@@ -207,9 +207,10 @@
   <main class="wrap">
     <div id="orderSuccess" class="success-card hidden">
       <img src="/logo.svg" alt="Sapna's Kitchen" style="width:56px;height:56px;border-radius:14px;margin-bottom:8px;" />
-      <div><span class="success-badge">✓ Order Sent to Kitchen</span></div>
+      <div><span id="okStatusBadge" class="success-badge">✓ Order Sent to Kitchen</span></div>
       <h2 id="okOrderNum" style="margin:4px 0 4px;"></h2>
       <p id="okThankYou" style="color:var(--fg);font-weight:600;margin:0 0 8px;"></p>
+      <div id="okLiveAlert" class="hidden" style="background:rgba(34,197,94,0.16);border:1px solid rgba(34,197,94,0.45);color:#86efac;border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;font-weight:600;"></div>
       <div id="okDetails" class="ok-details"></div>
       <div>
         <a id="okWaBtn" class="wa-btn hidden" target="_blank" rel="noopener">📲 Send Order on WhatsApp</a>
@@ -536,6 +537,7 @@
           <div><span style="color:var(--muted);">Total</span><strong style="color:var(--primary);">${rupees(data.totalPaise)}</strong></div>`;
         const waBtn = document.getElementById('okWaBtn');
         if (data.whatsappUrl) { waBtn.href = data.whatsappUrl; waBtn.classList.remove('hidden'); }
+        startOrderStatusPolling(data.orderNumber, name);
       } catch (e) {
         document.getElementById('formErr').textContent = e.message;
       } finally {
@@ -543,7 +545,67 @@
       }
     }
 
+    let ORDER_POLL_TIMER = null;
+    let LAST_LIVE_STATUS = 'PENDING';
+    function playAcceptChime() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        [587.33, 880].forEach((freq, i) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.14, ctx.currentTime + i * 0.14);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.35);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.14); osc.stop(ctx.currentTime + i * 0.14 + 0.36);
+        });
+      } catch {}
+    }
+    function applyLiveStatusUi(st, customerName) {
+      const badge = document.getElementById('okStatusBadge');
+      const alertBox = document.getElementById('okLiveAlert');
+      const map = {
+        PENDING: { b: '⏳ Waiting for Kitchen Acceptance', msg: '' },
+        CONFIRMED: { b: '✅ Order Accepted by Sapna\'s Kitchen!', msg: `🎉 Great news, ${customerName}! Sapna's Kitchen has accepted your order now and is preparing your fresh food.` },
+        PREPARING: { b: '👨‍🍳 Preparing Your Fresh Food', msg: `🔥 Your food is now being freshly cooked in Sapna's Kitchen!` },
+        READY: { b: '📦 Order Ready for Delivery!', msg: `✅ Your order is packed and ready!` },
+        DELIVERED: { b: '🎉 Order Delivered', msg: `❤️ Thank you for ordering from Sapna's Kitchen!` },
+        CANCELLED: { b: '❌ Order Cancelled', msg: `Your order was cancelled. Please contact Sapna's Kitchen for help.` },
+      };
+      const info = map[st] || map.PENDING;
+      if (badge) badge.textContent = info.b;
+      if (alertBox) {
+        if (info.msg) { alertBox.textContent = info.msg; alertBox.classList.remove('hidden'); }
+        else { alertBox.classList.add('hidden'); }
+      }
+    }
+    function startOrderStatusPolling(orderNumber, customerName) {
+      if (ORDER_POLL_TIMER) clearInterval(ORDER_POLL_TIMER);
+      LAST_LIVE_STATUS = 'PENDING';
+      applyLiveStatusUi('PENDING', customerName);
+      ORDER_POLL_TIMER = setInterval(async () => {
+        try {
+          const r = await fetch(`/api/public/order-status?orderNumber=${encodeURIComponent(orderNumber)}`);
+          if (!r.ok) return;
+          const d = await r.json();
+          const st = String(d.status || 'PENDING').toUpperCase();
+          if (st !== LAST_LIVE_STATUS) {
+            LAST_LIVE_STATUS = st;
+            applyLiveStatusUi(st, customerName);
+            if (st === 'CONFIRMED' || st === 'READY') playAcceptChime();
+            if (st === 'DELIVERED' || st === 'CANCELLED') {
+              clearInterval(ORDER_POLL_TIMER);
+              ORDER_POLL_TIMER = null;
+            }
+          }
+        } catch {}
+      }, 4000);
+    }
+
     function resetAfterSuccess() {
+      if (ORDER_POLL_TIMER) { clearInterval(ORDER_POLL_TIMER); ORDER_POLL_TIMER = null; }
       document.getElementById('orderSuccess').classList.add('hidden');
       document.getElementById('menuSection').classList.remove('hidden');
       renderMenu();

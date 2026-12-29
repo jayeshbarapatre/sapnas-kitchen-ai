@@ -139,6 +139,15 @@ export async function createAppServer(envOverride = null) {
         return;
       }
 
+      // 1a-4b. Public Live Order Status (for customer confirmation screen polling — no PII exposed)
+      if (method === 'GET' && pathname === '/api/public/order-status') {
+        const orderNumber = String(url.searchParams.get('orderNumber') || '').trim();
+        if (!orderNumber) return sendJson(res, 400, { error: 'orderNumber is required' });
+        const row = await db.get('SELECT "orderNumber", status, "updatedAt" FROM orders WHERE "orderNumber" = ?', [orderNumber]);
+        if (!row) return sendJson(res, 404, { error: 'Order not found' });
+        return sendJson(res, 200, { ok: true, orderNumber: row.orderNumber, status: row.status, updatedAt: row.updatedAt });
+      }
+
       // 1a-5. Public Customer Order Submission (from scanned Menu QR)
       if (method === 'POST' && pathname === '/api/public/order') {
         const raw = await readRawBody(req);
