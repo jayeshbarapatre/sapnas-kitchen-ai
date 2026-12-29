@@ -113,17 +113,19 @@
 
     /* shadcn/ui Button */
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      border-radius: 8px; font-size: 13px; font-weight: 500; padding: 8px 14px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px;
+      border-radius: 8px; font-size: 13px; font-weight: 500; padding: 0 14px;
       border: 1px solid var(--border); background: var(--card); color: var(--foreground);
-      cursor: pointer; transition: all 0.15s ease; box-shadow: var(--shadow-xs); white-space: nowrap;
+      cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease; box-shadow: var(--shadow-xs); white-space: nowrap;
     }
     .btn:hover { background: var(--muted); }
+    .btn:active { transform: scale(0.98); }
+    .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--primary); }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-    .btn-primary:hover { background: #b91c1c; }
-    .btn-destructive { background: var(--destructive-soft); border-color: #fecaca; color: var(--primary); }
-    .btn-destructive:hover { background: #fee2e2; }
-    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    .btn-primary:hover { background: #dc5b2c; }
+    .btn-destructive { background: var(--destructive-soft); border-color: rgba(239,68,68,0.35); color: #ef4444; }
+    .btn-destructive:hover { background: rgba(239,68,68,0.22); }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
     .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
     .btn-ghost:hover { background: var(--muted); }
 
@@ -207,7 +209,8 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
       padding: 4px; box-shadow: var(--shadow-sm); max-height: 240px; overflow-y: auto; display: none;
     }
-    .sh-select.open .sh-select-menu { display: block; }
+    @keyframes sh-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .sh-select.open .sh-select-menu { display: block; animation: sh-pop-in 0.12s ease-out; }
     .sh-select-item {
       width: 100%; border: 0; background: transparent; color: var(--foreground);
       padding: 7px 10px; border-radius: 6px; font-size: 13px; text-align: left; cursor: pointer;
@@ -237,10 +240,18 @@
       content: ''; width: 7px; height: 7px; border-radius: 999px; background: var(--primary);
     }
 
-    /* shadcn/ui Date Picker Wrapper */
+    /* shadcn/ui Date & Time Picker Wrapper */
+    :root[data-theme="dark"] input[type="date"], :root[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark; }
+    :root[data-theme="light"] input[type="date"], :root[data-theme="light"] input[type="datetime-local"] { color-scheme: light; }
     .sh-date-wrap { position: relative; display: flex; align-items: center; }
     .sh-date-wrap svg { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; }
-    .sh-date-wrap .input { padding-left: 32px; }
+    .sh-date-wrap .input { padding-left: 32px; font-variant-numeric: tabular-nums; }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      opacity: 0.65; cursor: pointer; padding: 3px; border-radius: 4px; transition: opacity 0.15s;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 
     /* shadcn/ui Filter Bar */
     .sh-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -316,11 +327,27 @@
 
     .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
     .login-card { max-width: 400px; width: 100%; }
-    .toast {
-      position: fixed; bottom: 20px; right: 20px; background: #18181b; color: #fff;
-      padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
-      box-shadow: var(--shadow-sm); z-index: 60; display: none;
+    /* shadcn/ui Sonner Toaster & Tooltip */
+    .sh-toast-stack {
+      position: fixed; bottom: 20px; right: 20px; z-index: 110;
+      display: flex; flex-direction: column; gap: 8px; max-width: 360px; pointer-events: none;
     }
+    @keyframes sh-toast-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .sh-toast {
+      pointer-events: auto; display: flex; align-items: center; gap: 10px;
+      background: var(--card); color: var(--foreground); border: 1px solid var(--border);
+      padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28); animation: sh-toast-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sh-toast svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--success); }
+    .sh-tooltip {
+      position: fixed; z-index: 120; pointer-events: none;
+      background: var(--foreground); color: var(--background);
+      font-size: 11.5px; font-weight: 500; padding: 5px 9px; border-radius: 6px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.28); white-space: nowrap;
+      opacity: 0; transform: translateY(2px); transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .sh-tooltip.show { opacity: 1; transform: translateY(0); }
     td.row-actions { white-space: nowrap; }
     td.row-actions .btn + .btn { margin-left: 5px; }
     .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
@@ -386,11 +413,13 @@
     }
 
     /* shadcn/ui Dialog / Modal */
+    @keyframes sh-dialog-in { from { opacity: 0; transform: scale(0.96) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
     .sh-modal-backdrop {
-      position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.58); backdrop-filter: blur(3px);
+      position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.58); backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .sh-modal-backdrop.open { display: flex; }
+    .sh-modal-backdrop.open .sh-modal { animation: sh-dialog-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
     .sh-modal {
       background: var(--card); color: var(--foreground); border: 1px solid var(--border);
       border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0,0,0,0.35);
@@ -755,7 +784,8 @@
 
   <div id="topLoader" class="sh-top-loader"></div>
   <div id="pageLoader" class="sh-page-loader"><div class="sh-loader-box"><span class="sh-spinner"></span><span id="pageLoaderText">Loading...</span></div></div>
-  <div id="toast" class="toast"></div>
+  <div id="toastStack" class="sh-toast-stack" aria-live="polite"></div>
+  <div id="shTooltip" class="sh-tooltip" role="tooltip"></div>
 
   <!-- MENU ADD / EDIT MODAL -->
   <div id="menuModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeMenuModal()">
@@ -1161,9 +1191,56 @@
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
     function parseItems(json) { try { return JSON.parse(json || '[]'); } catch { return []; } }
     function toast(msg) {
-      const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block';
-      clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2600);
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const el = document.createElement('div');
+      el.className = 'sh-toast';
+      el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>${esc(msg)}</span>`;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; el.style.transition = 'all 0.15s ease';
+        setTimeout(() => el.remove(), 160);
+      }, 2800);
     }
+
+    // Global shadcn/ui Tooltip for any element with [title] or [data-tip]
+    (function initShTooltip() {
+      const tip = document.getElementById('shTooltip');
+      if (!tip) return;
+      let activeEl = null;
+      const showTip = (el) => {
+        const rawTitle = el.getAttribute('title');
+        if (rawTitle) { el.setAttribute('data-tip', rawTitle); el.removeAttribute('title'); }
+        const text = el.getAttribute('data-tip');
+        if (!text) return;
+        activeEl = el;
+        tip.textContent = text;
+        tip.classList.add('show');
+        const r = el.getBoundingClientRect();
+        const tw = tip.offsetWidth, th = tip.offsetHeight;
+        let left = r.left + r.width / 2 - tw / 2;
+        left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
+        let top = r.top - th - 8;
+        if (top < 8) top = r.bottom + 8;
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
+      };
+      const hideTip = () => { activeEl = null; tip.classList.remove('show'); };
+      document.addEventListener('mouseover', e => {
+        const el = e.target.closest('[title],[data-tip]');
+        if (el) showTip(el); else if (activeEl) hideTip();
+      });
+      document.addEventListener('mouseout', e => {
+        if (activeEl && !activeEl.contains(e.relatedTarget)) hideTip();
+      });
+      document.addEventListener('mousedown', hideTip);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          hideTip();
+          document.querySelectorAll('.sh-modal-backdrop.open').forEach(m => m.classList.remove('open'));
+        }
+      });
+    })();
     let LOAD_COUNT = 0;
     function setLoading(on, overlayText) {
       LOAD_COUNT = Math.max(0, LOAD_COUNT + (on ? 1 : -1));
