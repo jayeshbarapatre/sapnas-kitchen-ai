@@ -148,6 +148,16 @@
       border: 1px solid var(--border); background: var(--card-soft); color: var(--fg); font-size: 12.5px;
       font-weight: 600; padding: 8px 12px; border-radius: 8px; cursor: pointer; align-self: flex-start;
     }
+    .loc-suggest {
+      background: var(--card-soft); border: 1px solid var(--border); border-radius: 10px;
+      margin-top: 4px; max-height: 200px; overflow-y: auto;
+    }
+    .loc-opt {
+      width: 100%; text-align: left; border: 0; border-bottom: 1px dashed var(--border);
+      background: transparent; color: var(--fg); padding: 9px 12px; cursor: pointer; display: block;
+    }
+    .loc-opt:last-child { border-bottom: 0; }
+    .loc-opt:hover { background: rgba(242,107,58,0.14); }
     .submit-btn {
       width: 100%; height: 46px; border: 0; border-radius: 11px; background: #16a34a; color: #fff;
       font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px;
@@ -249,8 +259,13 @@
         <div class="chk-title">Delivery &amp; Contact Details</div>
         <div class="field"><label>Your Name *</label><input id="cName" class="input" placeholder="e.g. Rahul Patel" /></div>
         <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" /></div>
-        <div class="field"><label>Area / Location *</label><input id="cArea" class="input" placeholder="e.g. Maninagar East" /></div>
-        <div class="field"><label>Full Delivery Address</label><input id="cAddr" class="input" placeholder="House / Flat no., landmark" /></div>
+        <div class="field">
+          <label>Search Society / Landmark / Area (Auto-Fill)</label>
+          <input id="cLocSearch" class="input" placeholder="Type e.g. Anam 2, Bopal, Maninagar..." oninput="searchPlaces(this.value)" />
+          <div id="locSuggestBox" class="loc-suggest hidden"></div>
+        </div>
+        <div class="field"><label>Area / Location *</label><input id="cArea" class="input" placeholder="e.g. Bopal, Maninagar East" oninput="searchPlaces(this.value)" /></div>
+        <div class="field"><label>Full Delivery Address</label><input id="cAddr" class="input" placeholder="House / Flat no., society, landmark" /></div>
         <div class="field">
           <button type="button" class="loc-btn" onclick="useGps()">📍 Attach Current GPS Location</button>
           <span id="gpsLabel" style="font-size:11.5px;color:var(--ok);margin-top:4px;"></span>
@@ -408,6 +423,54 @@
       document.getElementById('checkoutModal').classList.add('open');
     }
     function closeCheckout() { document.getElementById('checkoutModal').classList.remove('open'); }
+
+    let LOC_TIMER = null;
+    let LOC_RESULTS = [];
+    function searchPlaces(q) {
+      clearTimeout(LOC_TIMER);
+      const box = document.getElementById('locSuggestBox');
+      const query = String(q || '').trim();
+      if (query.length < 2) { box.classList.add('hidden'); return; }
+      LOC_TIMER = setTimeout(async () => {
+        try {
+          box.innerHTML = '<div style="padding:9px 12px;font-size:12px;color:var(--muted);">Searching locations...</div>';
+          box.classList.remove('hidden');
+          const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&viewbox=72.35,23.25,72.85,22.80&limit=6&q=${encodeURIComponent(query + ', Ahmedabad')}`;
+          let res = await fetch(url).then(r => r.json());
+          if (!Array.isArray(res) || res.length === 0) {
+            const url2 = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=6&q=${encodeURIComponent(query)}`;
+            res = await fetch(url2).then(r => r.json());
+          }
+          LOC_RESULTS = Array.isArray(res) ? res : [];
+          if (LOC_RESULTS.length === 0) {
+            box.innerHTML = '<div style="padding:9px 12px;font-size:12px;color:var(--muted);">No exact match — you can type your address below.</div>';
+            return;
+          }
+          box.innerHTML = LOC_RESULTS.map((p, idx) => {
+            const main = p.name || p.display_name.split(',')[0];
+            return `<button type="button" class="loc-opt" onclick="pickPlace(${idx})">
+              <strong style="font-size:13px;">📍 ${esc(main)}</strong>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(p.display_name)}</div>
+            </button>`;
+          }).join('');
+        } catch {
+          box.classList.add('hidden');
+        }
+      }, 320);
+    }
+    function pickPlace(idx) {
+      const p = LOC_RESULTS[idx]; if (!p) return;
+      const a = p.address || {};
+      const area = a.suburb || a.neighbourhood || a.city_district || a.town || a.city || p.display_name.split(',')[1]?.trim() || p.name || '';
+      document.getElementById('cLocSearch').value = p.name || area;
+      document.getElementById('cArea').value = area || p.name || '';
+      document.getElementById('cAddr').value = p.display_name || '';
+      if (p.lat && p.lon) {
+        GPS_LINK = `https://maps.google.com/?q=${Number(p.lat).toFixed(6)},${Number(p.lon).toFixed(6)}`;
+        document.getElementById('gpsLabel').textContent = `✓ Map location attached`;
+      }
+      document.getElementById('locSuggestBox').classList.add('hidden');
+    }
 
     function useGps() {
       if (!navigator.geolocation) { document.getElementById('formErr').textContent = 'GPS not supported in this browser'; return; }
