@@ -464,7 +464,7 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
 }
 
 private fun nextLabel(s: BizStatus): String? = when (s) {
-    BizStatus.RECEIVED -> "Confirm"
+    BizStatus.RECEIVED -> "Accept"
     BizStatus.CONFIRMED -> "Preparing"
     BizStatus.PREPARING -> "Ready"
     BizStatus.READY -> "Complete"
@@ -486,6 +486,10 @@ private fun UpcomingOrderRow(o: OrderView, onClick: () -> Unit) {
                     Text(o.customerName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                     Text(o.phone, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val upLoc = listOf(o.area, o.address).filter { it.isNotBlank() }.joinToString(", ")
+                if (upLoc.isNotBlank()) {
+                    Text("📍 $upLoc", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 Text(
                     o.items.joinToString(", ") {
@@ -537,6 +541,19 @@ fun OrderRow(
                         },
                     )
                 }
+                val custDetails = listOfNotNull(
+                    o.phone.takeIf { it.isNotBlank() },
+                    listOf(o.area, o.address).filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                if (custDetails.isNotBlank()) {
+                    Text(
+                        custDetails,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     listOfNotNull(
                         o.orderNumber,
@@ -545,9 +562,12 @@ fun OrderRow(
                     ).joinToString(" · "),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+                if (o.notes.isNotBlank()) {
+                    Text("📝 ${o.notes}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
             androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text(rupees(o.totalPaise), style = Biz.num, fontSize = 14.sp, fontWeight = FontWeight.Bold)

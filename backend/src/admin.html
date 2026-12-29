@@ -1429,14 +1429,15 @@
               ? `Due ${new Date(Number(o.requestedDeliveryAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
               : new Date(Number(o.orderAt || o.createdAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
-            const nextLbl = nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`);
+            const nextLbl = nextSt === 'CONFIRMED' ? 'Accept Order' : (nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`));
             const nextIco = nextSt === 'PREPARING' ? ICO_COOK : ICO_NEXT;
+            const fullLoc = [o.area, o.deliveryAddress].filter(Boolean).join(' · ');
             return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
                 <strong style="color:var(--primary);">${rupees(o.totalPaise)}</strong>
               </div>
-              <div class="adv-items">${itemsHtml}${o.area ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(o.area)}</div>` : ''}</div>
+              <div class="adv-items">${itemsHtml}${fullLoc ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(fullLoc)}</div>` : ''}${o.notes ? `<div class="card-desc" style="margin-top:2px;color:var(--primary);">📝 ${esc(o.notes)}</div>` : ''}</div>
               <div class="adv-meta">
                 <span class="badge ${statusBadgeClass(o.status)}">${esc(o.status)} · ${delStr}</span>
                 <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
@@ -1463,14 +1464,15 @@
             const del = new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
             const remHrs = Math.round(Number(o.reminderMinutesBefore ?? 180) / 60);
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
-            const nextLbl = nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`);
+            const nextLbl = nextSt === 'CONFIRMED' ? 'Accept Order' : (nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`));
             const nextIco = nextSt === 'PREPARING' ? ICO_COOK : ICO_NEXT;
+            const fullLoc = [o.area, o.deliveryAddress].filter(Boolean).join(' · ');
             return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
                 <strong style="color:var(--primary);">${rupees(o.totalPaise)}</strong>
               </div>
-              <div class="adv-items">${itemsHtml}${o.area ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(o.area)}</div>` : ''}</div>
+              <div class="adv-items">${itemsHtml}${fullLoc ? `<div class="card-desc" style="margin-top:4px;">📍 ${esc(fullLoc)}</div>` : ''}${o.notes ? `<div class="card-desc" style="margin-top:2px;color:var(--primary);">📝 ${esc(o.notes)}</div>` : ''}</div>
               <div class="adv-meta">
                 <span class="badge badge-bad">📅 ${del}</span>
                 <div style="display:flex;gap:5px;align-items:center;" onclick="event.stopPropagation()">
