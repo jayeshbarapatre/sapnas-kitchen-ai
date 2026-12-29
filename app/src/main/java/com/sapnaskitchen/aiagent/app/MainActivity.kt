@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         lifecycleScope.launch { appLock.onForeground(System.currentTimeMillis()) }
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { adminSync.syncNow() } }
+        runCatching { com.sapnaskitchen.aiagent.data.business.OrderAlertService.start(this) }
     }
 
     override fun onStop() {

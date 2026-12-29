@@ -1,10 +1,15 @@
 package com.sapnaskitchen.aiagent.data.business
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -416,8 +421,31 @@ class AdminSyncManager @Inject constructor(
         }
     }
 
+    private fun ensureRingChannel(): android.net.Uri {
+        val ringUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            if (mgr != null && mgr.getNotificationChannel(RING_CHANNEL_ID) == null) {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val ch = NotificationChannel(RING_CHANNEL_ID, "New Customer Order Ring", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Rings the phone immediately when a customer submits a new order"
+                    setSound(ringUri, attrs)
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 800)
+                    setBypassDnd(true)
+                }
+                mgr.createNotificationChannel(ch)
+            }
+        }
+        return ringUri
+    }
+
     private fun notifyNewOrder(orderId: Long, title: String, body: String) {
-        AdvanceReminderLogic.ensureChannel(context)
+        val ringUri = ensureRingChannel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -431,18 +459,23 @@ class AdminSyncManager @Inject constructor(
             context, (orderId % 100000).toInt() + 50000, tapIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notif = NotificationCompat.Builder(context, AdvanceReminderLogic.CHANNEL_ID)
+        val notif = NotificationCompat.Builder(context, RING_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setSound(ringUri)
+            .setVibrate(longArrayOf(0, 600, 300, 600, 300, 800))
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
+        notif.flags = notif.flags or Notification.FLAG_INSISTENT
         NotificationManagerCompat.from(context).notify((orderId % 100000).toInt() + 50000, notif)
     }
 
+    private val RING_CHANNEL_ID = "customer_orders_ring_v1"
     private val AdvanceOrderReminderLogic_ORDER_ID = AdvanceReminderLogic.EXTRA_ORDER_ID
 
     private fun JsonObject.str(k: String): String = this[k]?.jsonPrimitive?.contentOrNull.orEmpty()

@@ -280,6 +280,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 scheduler.rescheduleAll()
+                runCatching { OrderAlertService.start(context) }
             } finally {
                 pending.finish()
             }
