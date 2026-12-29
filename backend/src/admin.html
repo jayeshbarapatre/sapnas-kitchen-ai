@@ -318,6 +318,33 @@
     td.row-actions { white-space: nowrap; }
     td.row-actions .btn + .btn { margin-left: 6px; }
 
+    /* Loader Bar & Spinner */
+    @keyframes sh-spin { to { transform: rotate(360deg); } }
+    @keyframes sh-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+    .sh-top-loader {
+      position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 120; overflow: hidden;
+      background: var(--primary-soft); display: none;
+    }
+    .sh-top-loader.active { display: block; }
+    .sh-top-loader::after {
+      content: ''; display: block; width: 35%; height: 100%; background: var(--primary);
+      animation: sh-bar 1.1s ease-in-out infinite;
+    }
+    .sh-page-loader {
+      position: fixed; inset: 0; z-index: 110; background: rgba(10,10,10,0.45); backdrop-filter: blur(3px);
+      display: none; align-items: center; justify-content: center;
+    }
+    .sh-page-loader.active { display: flex; }
+    .sh-loader-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px 24px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-sm);
+      font-size: 13.5px; font-weight: 500;
+    }
+    .sh-spinner {
+      width: 20px; height: 20px; border-radius: 999px; border: 2.5px solid var(--primary-soft);
+      border-top-color: var(--primary); animation: sh-spin 0.7s linear infinite; flex-shrink: 0;
+    }
+
     /* shadcn/ui Dialog / Modal */
     .sh-modal-backdrop {
       position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.58); backdrop-filter: blur(3px);
@@ -639,6 +666,8 @@
     </div>
   </div>
 
+  <div id="topLoader" class="sh-top-loader"></div>
+  <div id="pageLoader" class="sh-page-loader"><div class="sh-loader-box"><span class="sh-spinner"></span><span id="pageLoaderText">Loading...</span></div></div>
   <div id="toast" class="toast"></div>
 
   <!-- MENU ADD / EDIT MODAL -->
@@ -930,16 +959,35 @@
       const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block';
       clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2600);
     }
+    let LOAD_COUNT = 0;
+    function setLoading(on, overlayText) {
+      LOAD_COUNT = Math.max(0, LOAD_COUNT + (on ? 1 : -1));
+      document.getElementById('topLoader')?.classList.toggle('active', LOAD_COUNT > 0);
+      const ov = document.getElementById('pageLoader');
+      if (ov) {
+        if (on && overlayText) {
+          document.getElementById('pageLoaderText').textContent = overlayText;
+          ov.classList.add('active');
+        } else if (LOAD_COUNT === 0) {
+          ov.classList.remove('active');
+        }
+      }
+    }
     function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
     async function api(path, opts = {}) {
-      const res = await fetch(path, {
-        ...opts,
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token(), ...(opts.headers || {}) },
-      });
-      if (res.status === 401) { logout(); throw new Error('Invalid token'); }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
-      return data;
+      setLoading(true, opts._overlay || '');
+      try {
+        const res = await fetch(path, {
+          ...opts,
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token(), ...(opts.headers || {}) },
+        });
+        if (res.status === 401) { logout(); throw new Error('Invalid token'); }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      } finally {
+        setLoading(false);
+      }
     }
 
     function toggleLoginPass() {
@@ -966,6 +1014,7 @@
         document.getElementById('loginErr').textContent = 'Please enter both User ID and Password';
         return;
       }
+      setLoading(true, 'Signing in...');
       try {
         const res = await fetch('/api/admin/login', {
           method: 'POST',
@@ -979,6 +1028,7 @@
         document.getElementById('loginErr').textContent = '';
         showApp();
       } catch (e) { document.getElementById('loginErr').textContent = e.message; }
+      finally { setLoading(false); }
     }
     async function loginWithToken() {
       const val = document.getElementById('tokenInput').value.trim();
@@ -1525,7 +1575,10 @@
     }
 
     resetMenuForm(); resetOrderForm(); resetExpForm(); renderDashFilters();
-    if (token()) { loadSnapshot(false).then(showApp).catch(logout); }
+    if (token()) {
+      setLoading(true, "Loading Sapna's Kitchen...");
+      loadSnapshot(false).then(showApp).catch(logout).finally(() => setLoading(false));
+    }
   </script>
 </body>
 </html>
