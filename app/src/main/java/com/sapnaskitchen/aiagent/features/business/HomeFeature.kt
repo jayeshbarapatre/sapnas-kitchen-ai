@@ -387,6 +387,25 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
             }
 
             item {
+                SectionLabel("Live orders (${s.active.size})", trailing = {
+                    TextButton(onClick = actions.orders, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("All orders", fontSize = 12.sp)
+                    }
+                })
+            }
+            if (s.active.isEmpty()) {
+                item { Panel { EmptyNote("No live orders right now. Tap New order to add one.") } }
+            }
+            items(s.active.size, key = { s.active[it].id }) { i ->
+                val o = s.active[i]
+                OrderRow(
+                    o,
+                    onClick = { actions.openOrder(o.id) },
+                    trailingAction = nextLabel(o.status)?.let { label -> label to { vm.advance(o) } },
+                )
+            }
+
+            item {
                 Panel(
                     title = "Upcoming Advance Orders",
                     trailing = {
@@ -408,25 +427,6 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
                         }
                     }
                 }
-            }
-
-            item {
-                SectionLabel("Active orders (${s.active.size})", trailing = {
-                    TextButton(onClick = actions.orders, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Text("All orders", fontSize = 12.sp)
-                    }
-                })
-            }
-            if (s.active.isEmpty()) {
-                item { Panel { EmptyNote("No pending or active orders. Tap New order to add one.") } }
-            }
-            items(s.active.size, key = { s.active[it].id }) { i ->
-                val o = s.active[i]
-                OrderRow(
-                    o,
-                    onClick = { actions.openOrder(o.id) },
-                    trailingAction = nextLabel(o.status)?.let { label -> label to { vm.advance(o) } },
-                )
             }
             item { Spacer(Modifier.height(72.dp)) }
         }

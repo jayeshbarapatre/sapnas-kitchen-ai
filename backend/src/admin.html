@@ -540,6 +540,19 @@
             </div>
 
             <aside class="dash-aside">
+              <div class="card advance-card" style="margin-bottom:16px;">
+                <div class="card-header">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <h2 class="card-title">Live Orders</h2>
+                      <span id="dashLiveCount" class="badge badge-ok">0</span>
+                    </div>
+                    <p class="card-desc">Running &amp; today's active deliveries</p>
+                  </div>
+                  <button class="btn btn-sm btn-primary" onclick="switchTab('orders');openAddOrderModal()">+ Order</button>
+                </div>
+                <div class="card-body" id="dashLive"></div>
+              </div>
               <div class="card advance-card">
                 <div class="card-header">
                   <div>
@@ -549,7 +562,7 @@
                     </div>
                     <p class="card-desc">Future scheduled deliveries &amp; reminders</p>
                   </div>
-                  <button class="btn btn-sm btn-primary" onclick="switchTab('orders');openAddOrderModal()">+ Schedule</button>
+                  <button class="btn btn-sm" onclick="switchTab('orders');openAddOrderModal()">+ Schedule</button>
                 </div>
                 <div class="card-body" id="dashUpcoming"></div>
               </div>
@@ -1305,7 +1318,40 @@
             <div class="rank-track"><div class="rank-fill" style="width:${Math.round((v.r/maxTop)*100)}%"></div></div>
           </div>`).join('');
 
-      const upcoming = SNAP.orders.filter(o => o.requestedDeliveryAt && o.status !== 'DELIVERED' && o.status !== 'CANCELLED')
+      const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+      const endTodayMs = endOfToday.getTime();
+      const liveOrders = SNAP.orders.filter(o =>
+        o.status !== 'DELIVERED' && o.status !== 'CANCELLED' &&
+        (!o.requestedDeliveryAt || Number(o.requestedDeliveryAt) <= endTodayMs)
+      );
+      document.getElementById('dashLiveCount').textContent = liveOrders.length;
+      document.getElementById('dashLive').innerHTML = liveOrders.length === 0
+        ? '<p class="card-desc">No live orders right now.</p>'
+        : `<div class="adv-list">` +
+          liveOrders.map(o => {
+            const items = parseItems(o.itemsJson).map(i => `${i.quantity}× ${i.name} (${i.unit || 'plate'})`).join(', ');
+            const delStr = o.requestedDeliveryAt
+              ? `Due ${new Date(Number(o.requestedDeliveryAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+              : new Date(Number(o.orderAt || o.createdAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+            const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
+            const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
+            return `<div class="adv-item">
+              <div class="adv-top">
+                <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
+                <strong style="color:var(--primary);">${rupees(o.totalPaise)}</strong>
+              </div>
+              <div class="adv-items">${esc(items || 'No items')}${o.area ? ` <span class="card-desc">· ${esc(o.area)}</span>` : ''}</div>
+              <div class="adv-meta">
+                <span class="badge ${statusBadgeClass(o.status)}">${esc(o.status)} · ${delStr}</span>
+                <div style="display:flex;gap:5px;">
+                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="editOrder(${o.id})">Edit</button>
+                  <button class="btn btn-sm btn-primary" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
+                </div>
+              </div>
+            </div>`;
+          }).join('') + `</div>`;
+
+      const upcoming = SNAP.orders.filter(o => o.requestedDeliveryAt && Number(o.requestedDeliveryAt) > endTodayMs && o.status !== 'DELIVERED' && o.status !== 'CANCELLED')
         .sort((a, b) => Number(a.requestedDeliveryAt) - Number(b.requestedDeliveryAt));
       document.getElementById('dashUpcomingCount').textContent = upcoming.length;
       document.getElementById('dashUpcoming').innerHTML = upcoming.length === 0
