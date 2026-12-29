@@ -520,6 +520,14 @@ export async function createAppServer(envOverride = null) {
           return sendJson(res, 200, { ok: true });
         }
 
+        if (method === 'POST' && pathname.startsWith('/api/notifications/') && pathname.endsWith('/read')) {
+          const id = Number(pathname.split('/')[3]);
+          if (Number.isFinite(id) && id > 0) {
+            await db.run('UPDATE owner_notifications SET "isRead" = 1, "updatedAt" = ? WHERE id = ?', [Date.now(), id]);
+          }
+          return sendJson(res, 200, { ok: true, id });
+        }
+
         if (method === 'POST' && pathname === '/api/device/fcm-token') {
           const raw = await readRawBody(req);
           const body = JSON.parse(raw.toString('utf8') || '{}');
@@ -538,7 +546,8 @@ export async function createAppServer(envOverride = null) {
           const customers = await db.all('SELECT * FROM customers ORDER BY "updatedAt" DESC');
           const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
           const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
-          return sendJson(res, 200, { menu, customers, orders, expenses });
+          const notifications = await db.all('SELECT * FROM owner_notifications ORDER BY "createdAt" DESC LIMIT 50');
+          return sendJson(res, 200, { menu, customers, orders, expenses, notifications });
         }
 
         if (method === 'POST' && pathname === '/api/business/sync') {
@@ -631,6 +640,8 @@ export async function createAppServer(envOverride = null) {
                 updatedAt,
               });
             } else if (updatedAt >= Number(existing.updatedAt || 0)) {
+              const newStatus = String(o.status || 'CONFIRMED');
+              const wasPending = String(existing.status || '').toUpperCase() === 'PENDING';
               await db.run(
                 `UPDATE orders SET "customerPhone"=?, "customerName"=?, "deliveryAddress"=?, "itemsJson"=?, "subtotalPaise"=?, "deliveryFeePaise"=?, "totalPaise"=?, "discountPaise"=?, "paymentMethod"=?, area=?, notes=?, status=?, "paymentStatus"=?, "paidAmountPaise"=?, "orderAt"=?, "requestedDeliveryAt"=?, "reminderMinutesBefore"=?, "updatedAt"=? WHERE id=?`,
                 [
@@ -638,12 +649,17 @@ export async function createAppServer(envOverride = null) {
                   Math.round(Number(o.subtotalPaise || 0)), Math.round(Number(o.deliveryFeePaise || 0)),
                   Math.round(Number(o.totalPaise || 0)), Math.round(Number(o.discountPaise || 0)),
                   String(o.paymentMethod || 'UPI'), String(o.area || ''), String(o.notes || ''),
-                  String(o.status || 'CONFIRMED'), String(o.paymentStatus || 'UNPAID'),
+                  newStatus, String(o.paymentStatus || 'UNPAID'),
                   Math.round(Number(o.paidAmountPaise || 0)), Number(o.orderAt || now),
                   o.requestedDeliveryAt == null ? null : Number(o.requestedDeliveryAt),
                   Number(o.reminderMinutesBefore ?? 180), updatedAt, Number(existing.id),
                 ],
               );
+              if (wasPending && newStatus.toUpperCase() === 'CONFIRMED' && customerPhone) {
+                const amtRs = Math.round(Number(o.totalPaise || existing.totalPaise || 0) / 100).toLocaleString('en-IN');
+                const acceptMsg = `🍗 *SAPNA'S KITCHEN*\n✅ *Order Accepted!*\n\nHi ${customerName}, Sapna's Kitchen has accepted your order *${orderNumber}*!\nWe are preparing your fresh food now.\n\n💰 Total: ₹${amtRs}\n\n❤️ Fresh Food | Homemade Masala | Homemade Taste`;
+                await sendWhatsAppText(cfg, customerPhone, acceptMsg).catch(() => {});
+              }
             }
           }
 
@@ -784,8 +800,16 @@ export async function createAppServer(envOverride = null) {
           const status = String(body.status || '').trim().toUpperCase();
           const allowed = new Set(['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED']);
           if (!allowed.has(status)) return sendJson(res, 400, { error: 'Invalid order status' });
+          const existing = await db.get('SELECT * FROM orders WHERE id = ?', [id]);
           await db.run('UPDATE orders SET status = ?, "updatedAt" = ? WHERE id = ?', [status, Date.now(), id]);
-          return sendJson(res, 200, { ok: true, id, status });
+          let customerNotified = false;
+          if (status === 'CONFIRMED' && existing && String(existing.status || '').toUpperCase() !== 'CONFIRMED' && existing.customerPhone) {
+            const amtRs = Math.round(Number(existing.totalPaise || 0) / 100).toLocaleString('en-IN');
+            const acceptMsg = `🍗 *SAPNA'S KITCHEN*\n✅ *Order Accepted!*\n\nHi ${existing.customerName || 'Customer'}, Sapna's Kitchen has accepted your order *${existing.orderNumber}*!\nWe are preparing your fresh food now.\n\n💰 Total: ₹${amtRs}\n\n❤️ Fresh Food | Homemade Masala | Homemade Taste`;
+            const sent = await sendWhatsAppText(cfg, existing.customerPhone, acceptMsg).catch(() => null);
+            customerNotified = Boolean(sent && sent.ok !== false);
+          }
+          return sendJson(res, 200, { ok: true, id, status, customerNotified });
         }
 
         if (method === 'DELETE' && pathname.startsWith('/api/business/orders/')) {

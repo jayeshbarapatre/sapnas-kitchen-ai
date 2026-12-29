@@ -31,6 +31,8 @@ import com.sapnaskitchen.aiagent.domain.business.CostMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -65,6 +67,19 @@ class AdminSyncManager @Inject constructor(
     private val reminderScheduler: ReminderScheduler,
     private val clock: Clock,
 ) {
+    data class OwnerNotificationView(
+        val id: Long,
+        val title: String,
+        val body: String,
+        val orderNumber: String,
+        val orderId: Long,
+        val isRead: Boolean,
+        val createdAt: Long,
+    )
+
+    private val _notifications = MutableStateFlow<List<OwnerNotificationView>>(emptyList())
+    val notifications = _notifications.asStateFlow()
+
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
@@ -412,12 +427,60 @@ class AdminSyncManager @Inject constructor(
                 }
             }
 
+            val notifArr = root["notifications"]?.jsonArray ?: JsonArray(emptyList())
+            val orderIdByNumber = dao.ordersOnce().associate { it.orderNumber to it.id }
+            _notifications.value = notifArr.mapNotNull { el ->
+                val obj = el.jsonObject
+                val id = obj.lng("id") ?: return@mapNotNull null
+                val ordNum = obj.str("orderNumber")
+                val localOrdId = orderIdByNumber[ordNum] ?: (obj.lng("orderId") ?: 0L)
+                OwnerNotificationView(
+                    id = id,
+                    title = obj.str("title").ifBlank { "Order Notification" },
+                    body = obj.str("body"),
+                    orderNumber = ordNum,
+                    orderId = localOrdId,
+                    isRead = (obj.int("isRead") ?: 0) != 0,
+                    createdAt = obj.lng("createdAt") ?: now,
+                )
+            }
+
             repo.putSetting(SettingKeys.ADMIN_LAST_SYNC_AT, now.toString())
             reminderScheduler.rescheduleAll()
             if (hadSyncedBefore && newOrderAlerts.isNotEmpty()) {
                 newOrderAlerts.forEach { (id, title, body) -> notifyNewOrder(id, title, body) }
             }
             "Synced ${menuArr.size} items, ${custArr.size} customers, ${orderArr.size} orders, ${expArr.size} expenses"
+        }
+    }
+
+    suspend fun markNotificationRead(id: Long) = withContext(Dispatchers.IO) {
+        _notifications.value = _notifications.value.map { if (it.id == id) it.copy(isRead = true) else it }
+        runCatching {
+            val baseUrl = (repo.getSetting(SettingKeys.ADMIN_BACKEND_URL)?.trim()?.ifBlank { DEFAULT_BACKEND_URL } ?: DEFAULT_BACKEND_URL).trimEnd('/')
+            val token = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty().trim()
+            if (token.isBlank()) return@runCatching
+            val req = Request.Builder()
+                .url("$baseUrl/api/notifications/$id/read")
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().close()
+        }
+    }
+
+    suspend fun markAllNotificationsRead() = withContext(Dispatchers.IO) {
+        _notifications.value = _notifications.value.map { it.copy(isRead = true) }
+        runCatching {
+            val baseUrl = (repo.getSetting(SettingKeys.ADMIN_BACKEND_URL)?.trim()?.ifBlank { DEFAULT_BACKEND_URL } ?: DEFAULT_BACKEND_URL).trimEnd('/')
+            val token = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty().trim()
+            if (token.isBlank()) return@runCatching
+            val req = Request.Builder()
+                .url("$baseUrl/api/notifications/read-all")
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().close()
         }
     }
 

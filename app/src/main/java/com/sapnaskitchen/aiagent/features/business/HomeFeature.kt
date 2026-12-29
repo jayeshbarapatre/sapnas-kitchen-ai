@@ -14,8 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.BusinessSnapshot
@@ -102,10 +106,16 @@ data class HomeState(
 )
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(private val repo: BusinessRepository) : ViewModel() {
+class HomeViewModel @Inject constructor(
+    private val repo: BusinessRepository,
+    private val syncManager: AdminSyncManager,
+) : ViewModel() {
     val analyticsFilter = MutableStateFlow(HomeAnalyticsFilter.THIS_MONTH)
     val upcomingFilter = MutableStateFlow(UpcomingFilter.ALL)
     val customRange = MutableStateFlow<Pair<LocalDate, LocalDate>?>(null)
+    val unreadNotifs = syncManager.notifications
+        .combine(MutableStateFlow(Unit)) { list, _ -> list.count { !it.isRead } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val state = combine(repo.live, analyticsFilter, customRange, upcomingFilter) { snap, filter, custom, upFilter ->
         snap?.let { build(it, filter, custom, upFilter) }
@@ -179,7 +189,10 @@ class HomeViewModel @Inject constructor(private val repo: BusinessRepository) : 
             BizStatus.READY -> BizStatus.DELIVERED
             else -> return
         }
-        viewModelScope.launch { repo.setStatus(order.id, next) }
+        viewModelScope.launch {
+            repo.setStatus(order.id, next)
+            syncManager.syncNow()
+        }
     }
 }
 
@@ -197,11 +210,13 @@ data class HomeActions(
     val backup: () -> Unit,
     val products: () -> Unit,
     val settings: () -> Unit,
+    val notifications: () -> Unit = {},
 )
 
 @Composable
 fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val unreadNotifs by vm.unreadNotifs.collectAsStateWithLifecycle()
     var pickRange by remember { mutableStateOf(false) }
     var chartMode by remember { mutableStateOf(DashboardChartMode.REV_VS_EXP) }
 
@@ -209,6 +224,11 @@ fun HomeScreen(actions: HomeActions, vm: HomeViewModel = hiltViewModel()) {
         title = "Sapna's Kitchen",
         subtitle = state?.let { "${fmtDay(it.today)} · Business Dashboard" } ?: "Loading…",
         actions = {
+            IconButton(onClick = actions.notifications) {
+                BadgedBox(badge = { if (unreadNotifs > 0) Badge { Text("$unreadNotifs") } }) {
+                    Icon(Icons.Filled.Notifications, "Notifications")
+                }
+            }
             IconButton(onClick = actions.settings) { Icon(Icons.Filled.Settings, "Settings") }
         },
     ) { pad ->

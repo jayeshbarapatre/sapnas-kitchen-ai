@@ -71,6 +71,7 @@ import com.sapnaskitchen.aiagent.features.business.HomeActions
 import com.sapnaskitchen.aiagent.features.business.HomeScreen
 import com.sapnaskitchen.aiagent.features.business.MoreIcons
 import com.sapnaskitchen.aiagent.features.business.MoreLink
+import com.sapnaskitchen.aiagent.features.business.NotificationsScreen
 import com.sapnaskitchen.aiagent.features.business.OrderEditorScreen
 import com.sapnaskitchen.aiagent.features.business.ProductEditScreen
 import com.sapnaskitchen.aiagent.features.business.ProductsScreen
@@ -211,6 +212,7 @@ fun SkNavHost(
                         backup = { nav.navigate(Route.DataBackup) },
                         products = { nav.navigate(Route.Products) },
                         settings = { nav.navigate(Route.BizSettings) },
+                        notifications = { nav.navigate(Route.Notifications) },
                     ),
                 )
             }
@@ -271,6 +273,12 @@ fun SkNavHost(
             }
             composable<Route.BizSettings> {
                 BizSettingsScreen(onBack = back, onTheme = {})
+            }
+            composable<Route.Notifications> {
+                NotificationsScreen(
+                    onBack = back,
+                    onOpenOrder = { nav.navigate(Route.BizOrderDetail(it)) },
+                )
             }
             composable<Route.BizMore> {
                 BizMoreScreen(

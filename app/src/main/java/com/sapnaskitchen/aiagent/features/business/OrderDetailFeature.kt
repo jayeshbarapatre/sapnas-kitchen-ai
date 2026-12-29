@@ -49,6 +49,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
 import com.sapnaskitchen.aiagent.data.business.BusinessValidationException
@@ -81,6 +82,7 @@ data class OrderDetailState(
 @HiltViewModel
 class OrderDetailViewModel @Inject constructor(
     private val repo: BusinessRepository,
+    private val syncManager: AdminSyncManager,
     orders: OrderRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
@@ -104,7 +106,12 @@ class OrderDetailViewModel @Inject constructor(
         catch (e: Exception) { msg.send("Failed: ${e.message}") }
     }
 
-    fun setStatus(s: BizStatus, reason: String? = null) = run("Status: ${s.label}") { repo.setStatus(orderId, s, reason) }
+    fun setStatus(s: BizStatus, reason: String? = null) = run(
+        if (s == BizStatus.CONFIRMED) "Order accepted & customer notified" else "Status: ${s.label}",
+    ) {
+        repo.setStatus(orderId, s, reason)
+        viewModelScope.launch { syncManager.syncNow() }
+    }
     fun pay(amount: Long, method: BizPaymentMethod, note: String, refund: Boolean) =
         run(if (refund) "Refund recorded" else "Payment recorded") { repo.addPayment(orderId, amount, method, System.currentTimeMillis(), note, refund) }
     fun markPaid(method: BizPaymentMethod) = run("Marked fully paid") { repo.markFullyPaid(orderId, method) }
@@ -153,6 +160,10 @@ fun BizOrderDetailScreen(
         ) {
             // ---------------------------------------------------------------- status
             Panel(title = "Status", trailing = { Pill(o.status.label, o.status.tone()) }) {
+                if (o.status == BizStatus.RECEIVED) {
+                    ActionButton("Accept Order & Notify Customer", { vm.setStatus(BizStatus.CONFIRMED) }, Modifier.fillMaxWidth(), icon = Icons.Filled.DoneAll)
+                    Spacer(Modifier.height(8.dp))
+                }
                 ChipRow {
                     BizStatus.entries.forEach { b ->
                         Chip(b.label, o.status == b, {

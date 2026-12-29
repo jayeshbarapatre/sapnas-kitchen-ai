@@ -20,4 +20,5 @@ sealed interface Route {
     @Serializable data object DataBackup : Route
     @Serializable data object BizSettings : Route
     @Serializable data object BizMore : Route
+    @Serializable data object Notifications : Route
 }
