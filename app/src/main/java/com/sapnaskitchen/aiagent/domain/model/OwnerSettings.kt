@@ -50,7 +50,7 @@ data class OwnerSettings(
     val kitchenStatus: KitchenStatus = KitchenStatus.NEEDS_OWNER_SETUP,
     val aiStatus: AiStatus = AiStatus.PAUSED,
     val porterAutomationEnabled: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val healthChecksEnabled: Boolean = false,
     /** Kitchen capacity: active confirmed orders above this go to owner approval instead of auto-confirming. Null = no limit. */
     val maxActiveOrders: Int? = null,

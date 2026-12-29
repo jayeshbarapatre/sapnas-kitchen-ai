@@ -382,7 +382,7 @@
       <div class="card-header">
         <div>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-            <div class="brand-icon">SK</div>
+            <img src="/logo.svg" alt="Sapna's Kitchen" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;" />
             <div>
               <h2 class="card-title">Sapna's Kitchen Admin</h2>
               <p class="card-desc">Sign in to manage orders, menu &amp; accounts</p>
@@ -424,7 +424,7 @@
   <div id="appShell" class="shell hidden">
     <aside id="sidebar" class="sidebar">
       <div class="brand">
-        <div class="brand-icon">SK</div>
+        <img src="/logo.svg" alt="Sapna's Kitchen" style="width:36px;height:36px;border-radius:10px;object-fit:cover;flex-shrink:0;" />
         <div>
           <div class="brand-title">Sapna's Kitchen</div>
           <div class="brand-sub">Admin &amp; Live App Sync</div>
@@ -861,8 +861,19 @@
       </div>
       <div class="sh-modal-body" style="text-align:center;">
         <div id="qrTargetRadio" class="sh-radio-group" style="justify-content:center;margin-bottom:12px;"></div>
-        <div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;border:1px solid var(--border);">
-          <img id="qrImg" alt="Menu QR Code" style="width:220px;height:220px;display:block;" />
+        <div style="background:#141416;border:1.5px solid rgba(242,107,58,0.65);border-radius:16px;padding:16px 18px;display:inline-flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 12px 28px -8px rgba(242,107,58,0.28);">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <img src="/logo.svg" alt="Sapna's Kitchen" style="width:32px;height:32px;border-radius:8px;" />
+            <div style="text-align:left;">
+              <div style="font-size:15px;font-weight:700;color:#fafafa;line-height:1.15;">Sapna's Kitchen</div>
+              <div style="font-size:11px;color:#f4a974;font-weight:600;">Fresh Home-Style Non-Veg</div>
+            </div>
+          </div>
+          <div style="background:#fff;padding:10px;border-radius:12px;position:relative;display:inline-block;">
+            <img id="qrImg" alt="Menu QR Code" style="width:210px;height:210px;display:block;" />
+            <img src="/logo.svg" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:10px;border:3px solid #fff;background:#141416;" />
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#fff;background:#f26b3a;padding:5px 14px;border-radius:999px;">Scan to View Menu &amp; Order</div>
         </div>
         <p id="qrUrlText" class="card-desc" style="margin:10px 0 0;word-break:break-all;"></p>
       </div>
@@ -871,7 +882,10 @@
           <button type="button" class="btn btn-sm" onclick="copyQrLink()">Copy Link</button>
           <a id="qrPreviewLink" class="btn btn-sm" target="_blank" style="text-decoration:none;">Preview</a>
         </div>
-        <a id="qrDownloadLink" class="btn btn-sm btn-primary" download="sapnas-kitchen-menu-qr.png" style="text-decoration:none;">Download PNG</a>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="downloadBrandedQr()">Download Branded QR</button>
+          <a id="qrDownloadLink" class="hidden" download="sapnas-kitchen-menu-qr.png"></a>
+        </div>
       </div>
     </div>
   </div>
@@ -908,7 +922,7 @@
       const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     }
-    applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+    applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
     let REP_PERIOD = 'THIS_MONTH';
@@ -1100,6 +1114,15 @@
       document.getElementById('sidebar').classList.remove('open');
     }
 
+    function playOrderBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(880, ctx.currentTime);
+        g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.36);
+      } catch {}
+    }
     let KNOWN_ORDER_IDS = null;
     async function loadSnapshot(notify = false, silent = false) {
       const data = await api('/api/business/snapshot', silent ? { _silent: true } : {});
@@ -1108,7 +1131,8 @@
         const fresh = (data.orders || []).filter(o => !KNOWN_ORDER_IDS.has(o.id));
         if (fresh.length > 0) {
           const o = fresh[0];
-          toast(`🔔 New Order ${o.orderNumber} from ${o.customerName} (${o.customerPhone})`);
+          playOrderBeep();
+          toast(`🔔 New Order ${o.orderNumber} from ${o.customerName} (${o.customerPhone}) · ${o.area || ''}`);
         }
       }
       KNOWN_ORDER_IDS = ids;
@@ -1307,6 +1331,29 @@
     function copyQrLink() {
       const url = document.getElementById('qrUrlText').textContent;
       navigator.clipboard?.writeText(url).then(() => toast('Menu link copied!')).catch(() => toast(url));
+    }
+    async function downloadBrandedQr() {
+      const qrSrc = document.getElementById('qrDownloadLink').href;
+      const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+      try {
+        const [qrImg, logoImg] = await Promise.all([loadImg(qrSrc), loadImg('/logo.svg')]);
+        const c = document.createElement('canvas'); c.width = 640; c.height = 820;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, 640, 820);
+        g.strokeStyle = '#f26b3a'; g.lineWidth = 6; g.beginPath(); g.roundRect(24, 24, 592, 772, 32); g.stroke();
+        g.fillStyle = '#141416'; g.fill();
+        g.drawImage(logoImg, 64, 56, 84, 84);
+        g.fillStyle = '#fafafa'; g.font = 'bold 34px "DM Sans", sans-serif'; g.fillText("Sapna's Kitchen", 168, 96);
+        g.fillStyle = '#f4a974'; g.font = '600 20px "DM Sans", sans-serif'; g.fillText('Fresh Home-Style Non-Veg', 168, 130);
+        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(80, 176, 480, 480, 24); g.fill();
+        g.drawImage(qrImg, 100, 196, 440, 440);
+        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(272, 368, 96, 96, 20); g.fill();
+        g.drawImage(logoImg, 280, 376, 80, 80);
+        g.fillStyle = '#f26b3a'; g.beginPath(); g.roundRect(120, 690, 400, 58, 29); g.fill();
+        g.fillStyle = '#ffffff'; g.font = 'bold 24px "DM Sans", sans-serif'; g.textAlign = 'center';
+        g.fillText('Scan to View Menu & Order', 320, 728);
+        const a = document.createElement('a'); a.download = 'sapnas-kitchen-branded-qr.png'; a.href = c.toDataURL('image/png'); a.click();
+      } catch { document.getElementById('qrDownloadLink').click(); }
     }
 
     let PENDING_DELETE = null;

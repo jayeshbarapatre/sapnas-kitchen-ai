@@ -3,42 +3,54 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sapna's Kitchen — Menu &amp; Order</title>
+  <title>Sapna's Kitchen — Fresh Non-Veg &amp; Home-Style Menu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f8f9fa; --card: #ffffff; --fg: #0a0a0a; --muted: #6b7280; --border: #eaecef;
-      --primary: #f26b3a; --primary-soft: #fff1eb; --ok: #16a34a; --ok-soft: #f0fdf4;
-      --radius: 14px;
+      --bg: #0a0a0a; --card: #141416; --card-soft: #1b1b1f; --fg: #fafafa; --muted: #a1a1aa;
+      --border: #27272a; --primary: #f26b3a; --primary-soft: rgba(242,107,58,0.16);
+      --ok: #22c55e; --ok-soft: rgba(34,197,94,0.16); --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.45;
-      padding-bottom: 92px; -webkit-font-smoothing: antialiased;
+      padding-bottom: 96px; -webkit-font-smoothing: antialiased;
     }
     button, input, textarea { font-family: inherit; }
     .hidden { display: none !important; }
     .header {
-      position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.94);
-      backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 12px 16px;
+      position: sticky; top: 0; z-index: 20; background: rgba(10,10,10,0.92);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding: 11px 16px;
     }
-    .header-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .header-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon {
-      width: 38px; height: 38px; border-radius: 10px; background: var(--primary); color: #fff;
-      display: grid; place-items: center; font-weight: 700; font-size: 15px; flex-shrink: 0;
-    }
+    .brand-logo { width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0; object-fit: cover; }
     .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
     .brand p { margin: 0; font-size: 11.5px; color: var(--muted); }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 14px 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 14px 16px; }
+    .hero {
+      position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      height: 164px; margin-bottom: 14px; background: var(--card);
+    }
+    .hero img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.68); }
+    .hero-overlay {
+      position: absolute; inset: 0; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end;
+      background: linear-gradient(180deg, rgba(10,10,10,0.08) 0%, rgba(10,10,10,0.88) 100%);
+    }
+    .hero-tag {
+      align-self: flex-start; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+    }
+    .hero h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+    .hero p { margin: 2px 0 0; font-size: 12px; color: #e4e4e7; }
     .search {
       width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px;
-      padding: 0 14px; font-size: 14px; background: var(--card); outline: none; margin-bottom: 10px;
+      padding: 0 14px; font-size: 14px; background: var(--card); color: var(--fg); outline: none; margin-bottom: 10px;
     }
-    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242,107,58,0.16); }
+    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242,107,58,0.2); }
     .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
     .cat-pill {
       border: 1px solid var(--border); background: var(--card); color: var(--fg);
@@ -49,57 +61,59 @@
     .menu-list { display: flex; flex-direction: column; gap: 10px; }
     .item-card {
       background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px; display: flex; align-items: center; gap: 12px;
     }
+    .item-thumb {
+      width: 82px; height: 82px; border-radius: 11px; object-fit: cover; flex-shrink: 0;
+      background: var(--card-soft); border: 1px solid var(--border);
+    }
+    .item-info { flex: 1; min-width: 0; }
     .item-name { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
-    .item-desc { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+    .item-desc { font-size: 12px; color: var(--muted); margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .item-price { font-size: 15px; font-weight: 700; color: var(--fg); }
     .item-unit { font-size: 11.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
     .add-btn {
       border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary);
-      font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 9px; cursor: pointer; min-width: 84px;
+      font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 9px; cursor: pointer; min-width: 78px;
     }
     .qty-box {
       display: inline-flex; align-items: center; border: 1px solid var(--primary);
       background: var(--primary); color: #fff; border-radius: 9px; overflow: hidden;
     }
-    .qty-box button {
-      border: 0; background: transparent; color: #fff; font-size: 16px; font-weight: 700;
-      width: 30px; height: 34px; cursor: pointer;
-    }
-    .qty-box span { min-width: 24px; text-align: center; font-weight: 700; font-size: 13.5px; }
+    .qty-box button { border: 0; background: transparent; color: #fff; font-size: 16px; font-weight: 700; width: 28px; height: 34px; cursor: pointer; }
+    .qty-box span { min-width: 22px; text-align: center; font-weight: 700; font-size: 13.5px; }
     .cart-bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-      background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 1px solid var(--border);
+      background: rgba(10,10,10,0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
     }
     .cart-inner {
-      max-width: 720px; margin: 0 auto; background: var(--primary); color: #fff;
+      max-width: 760px; margin: 0 auto; background: var(--primary); color: #fff;
       border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
-      cursor: pointer; box-shadow: 0 8px 20px -4px rgba(242,107,58,0.45);
+      cursor: pointer; box-shadow: 0 8px 24px -4px rgba(242,107,58,0.45);
     }
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px);
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.72); backdrop-filter: blur(3px);
       display: none; align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     @media (min-width: 640px) { .modal-backdrop { align-items: center; padding: 16px; } }
     .modal {
-      background: var(--card); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
       border-radius: 18px 18px 0 0; padding: 18px;
     }
     @media (min-width: 640px) { .modal { border-radius: 16px; } }
     .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .modal-head h2 { margin: 0; font-size: 17px; }
-    .close-btn { border: 0; background: var(--bg); width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
+    .close-btn { border: 1px solid var(--border); background: var(--card-soft); color: var(--fg); width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
     .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .input {
       width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 9px;
-      padding: 0 12px; font-size: 14px; outline: none; background: var(--card);
+      padding: 0 12px; font-size: 14px; outline: none; background: var(--card-soft); color: var(--fg);
     }
     .input:focus { border-color: var(--primary); }
     .loc-btn {
-      border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12.5px;
+      border: 1px solid var(--border); background: var(--card-soft); color: var(--fg); font-size: 12.5px;
       font-weight: 600; padding: 8px 12px; border-radius: 8px; cursor: pointer; align-self: flex-start;
     }
     .submit-btn {
@@ -107,26 +121,32 @@
       font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px;
     }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .summary-line { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
-    .err { color: #dc2626; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
+    .summary-line { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+    .err { color: #f87171; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
     .success-card {
-      background: var(--card); border: 1px solid #bbf7d0; border-radius: var(--radius);
-      padding: 24px 18px; text-align: center; margin-top: 16px;
+      background: var(--card); border: 1px solid rgba(34,197,94,0.4); border-radius: var(--radius);
+      padding: 24px 18px; text-align: center; margin-top: 12px;
     }
     .success-badge {
       display: inline-block; background: var(--ok-soft); color: var(--ok); font-weight: 700;
       padding: 6px 14px; border-radius: 999px; font-size: 13px; margin-bottom: 10px;
     }
+    .ok-details {
+      background: var(--card-soft); border: 1px solid var(--border); border-radius: 11px;
+      padding: 12px 14px; text-align: left; margin: 14px 0; font-size: 13px;
+    }
+    .ok-details div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+    .ok-details div:last-child { border-bottom: 0; }
   </style>
 </head>
 <body>
   <header class="header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-icon">SK</div>
+        <img src="/logo.svg" alt="Sapna's Kitchen" class="brand-logo" />
         <div>
           <h1>Sapna's Kitchen</h1>
-          <p>Fresh Home-Style Food · Order Directly</p>
+          <p>Fresh Home-Style Non-Veg · Direct Order</p>
         </div>
       </div>
       <span id="itemCountBadge" style="font-size:12px;font-weight:600;color:var(--muted);">Loading...</span>
@@ -135,14 +155,25 @@
 
   <main class="wrap">
     <div id="orderSuccess" class="success-card hidden">
-      <div class="success-badge">✓ Order Sent to Kitchen</div>
-      <h2 id="okOrderNum" style="margin:4px 0 6px;"></h2>
-      <p id="okSummary" style="color:var(--muted);margin:0 0 14px;"></p>
+      <img src="/logo.svg" alt="Sapna's Kitchen" style="width:56px;height:56px;border-radius:14px;margin-bottom:8px;" />
+      <div><span class="success-badge">✓ Order Sent to Kitchen</span></div>
+      <h2 id="okOrderNum" style="margin:4px 0 4px;"></h2>
+      <p id="okThankYou" style="color:var(--fg);font-weight:600;margin:0 0 8px;"></p>
+      <div id="okDetails" class="ok-details"></div>
       <button class="add-btn" onclick="resetAfterSuccess()">Order More</button>
     </div>
 
     <div id="menuSection">
-      <input id="q" class="search" placeholder="Search dishes (e.g. Chicken, Mutton, Thali)..." oninput="renderMenu()" />
+      <div class="hero">
+        <img src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=1000&q=80" alt="Sapna's Kitchen Non-Veg Feast" onerror="this.style.display='none'" />
+        <div class="hero-overlay">
+          <span class="hero-tag">FRESHLY COOKED ON ORDER</span>
+          <h2>Authentic Home-Style Chicken &amp; Mutton</h2>
+          <p>Pick your dishes below — instant kitchen confirmation</p>
+        </div>
+      </div>
+
+      <input id="q" class="search" placeholder="Search dishes (e.g. Chicken, Mutton, Tikka, Thali)..." oninput="renderMenu()" />
       <div id="cats" class="cats"></div>
       <div id="menuList" class="menu-list"></div>
     </div>
@@ -189,6 +220,21 @@
     const rupees = p => '₹' + (Number(p || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
+    function dishImage(name, cat) {
+      const n = `${name || ''} ${cat || ''}`.toLowerCase();
+      if (n.includes('mutton')) return 'https://images.unsplash.com/photo-1545247181-516773cae754?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('tikka') || n.includes('tandoori')) return 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('wing')) return 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('leg') || n.includes('drumstick')) return 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('thali')) return 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('egg') && n.includes('rice')) return 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('egg')) return 'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('roti') || n.includes('fulka') || n.includes('chapati')) return 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('rice') || n.includes('biryani')) return 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('dry') || n.includes('kalegi') || n.includes('masala')) return 'https://images.unsplash.com/photo-1610057099431-d73a1c9d2f2f?auto=format&fit=crop&w=400&q=80';
+      return 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80';
+    }
+
     async function loadMenu() {
       const res = await fetch('/api/public/menu');
       const data = await res.json();
@@ -214,8 +260,10 @@
         ? '<p style="color:var(--muted);text-align:center;padding:24px 0;">No dishes match your search.</p>'
         : items.map(m => {
             const qty = CART.get(m.id) || 0;
+            const imgUrl = dishImage(m.name, m.category);
             return `<div class="item-card">
-              <div>
+              <img class="item-thumb" src="${imgUrl}" alt="${esc(m.name)}" loading="lazy" onerror="this.src='/logo.svg'" />
+              <div class="item-info">
                 <h3 class="item-name">${esc(m.name)}</h3>
                 ${m.description ? `<p class="item-desc">${esc(m.description)}</p>` : ''}
                 <div><span class="item-price">${rupees(m.pricePaise)}</span><span class="item-unit">/ ${esc(m.unit || 'plate')}</span></div>
@@ -307,7 +355,14 @@
         document.getElementById('menuSection').classList.add('hidden');
         document.getElementById('orderSuccess').classList.remove('hidden');
         document.getElementById('okOrderNum').textContent = `Order ${data.orderNumber}`;
-        document.getElementById('okSummary').textContent = `Thank you, ${name}! Total: ${rupees(data.totalPaise)}. Sapna's Kitchen has received your order.`;
+        document.getElementById('okThankYou').textContent = `Thank you, ${name}! Sapna's Kitchen has received your order.`;
+        const itemsText = (data.items || []).map(i => `${i.quantity}× ${i.name}`).join(', ');
+        document.getElementById('okDetails').innerHTML = `
+          <div><span style="color:var(--muted);">Customer</span><strong>${esc(name)}</strong></div>
+          <div><span style="color:var(--muted);">Mobile</span><strong>${esc(phone)}</strong></div>
+          <div><span style="color:var(--muted);">Location</span><strong>${esc(area)}${address ? ' · ' + esc(address) : ''}</strong></div>
+          <div><span style="color:var(--muted);">Items</span><strong>${esc(itemsText)}</strong></div>
+          <div><span style="color:var(--muted);">Total</span><strong style="color:var(--primary);">${rupees(data.totalPaise)}</strong></div>`;
       } catch (e) {
         document.getElementById('formErr').textContent = e.message;
       } finally {

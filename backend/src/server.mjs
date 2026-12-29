@@ -94,6 +94,15 @@ export async function createAppServer(envOverride = null) {
         return;
       }
 
+      // 1a-1. Sapna's Kitchen SVG Logo (Lady Chef + Chicken Leg)
+      if (method === 'GET' && pathname === '/logo.svg') {
+        const svgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'logo.svg');
+        const svg = fs.readFileSync(svgPath, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+        res.end(svg);
+        return;
+      }
+
       // 1a-2. Public Customer Menu & Order Page (NO login required, NO cost/profit exposed)
       if (method === 'GET' && pathname === '/menu') {
         const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'customer-menu.html');
