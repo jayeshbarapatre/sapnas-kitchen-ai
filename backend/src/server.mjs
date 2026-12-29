@@ -247,6 +247,7 @@ export async function createAppServer(envOverride = null) {
           `🙏 Thank you for ordering from *Sapna's Kitchen!*`,
           ``,
           `❤️ Fresh Food | Homemade Masala | Homemade Taste`,
+          `📸 Instagram: https://www.instagram.com/sapna_s_kitchen_ahmedabad/`,
         );
         const waText = waLines.join('\n');
         await sendWhatsAppText(cfg, cfg.businessWhatsAppNumber || '+918866021829', waText).catch(() => {});
