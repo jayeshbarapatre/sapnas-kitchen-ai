@@ -144,14 +144,16 @@ export async function createAppServer(envOverride = null) {
         const raw = await readRawBody(req);
         const body = JSON.parse(raw.toString('utf8') || '{}');
         const customerName = String(body.customerName || '').trim();
-        const phone = normalizeIndianPhone(body.customerPhone) || String(body.customerPhone || '').replace(/\s+/g, '').trim();
+        const rawDigits = String(body.customerPhone || '').replace(/\D/g, '');
+        const tenDigits = rawDigits.length === 12 && rawDigits.startsWith('91') ? rawDigits.slice(2) : rawDigits;
+        const phone = tenDigits.length === 10 ? `+91${tenDigits}` : '';
         const area = String(body.area || '').trim();
         const deliveryAddress = String(body.deliveryAddress || '').trim();
         const gpsLink = String(body.gpsLink || '').trim();
         const rawNotes = String(body.notes || '').trim();
         const reqItems = Array.isArray(body.items) ? body.items : [];
-        if (!customerName || phone.length < 10 || !area || reqItems.length === 0) {
-          return sendJson(res, 400, { error: 'Name, valid mobile number, location/area, and at least one dish are required' });
+        if (!customerName || tenDigits.length !== 10 || !area || reqItems.length === 0) {
+          return sendJson(res, 400, { error: 'Name, valid 10-digit mobile number, location/area, and at least one dish are required' });
         }
         const verifiedItems = [];
         for (const ri of reqItems) {

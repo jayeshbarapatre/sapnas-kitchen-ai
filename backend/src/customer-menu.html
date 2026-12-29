@@ -264,7 +264,7 @@
       <div class="chk-card">
         <div class="chk-title">Delivery &amp; Contact Details</div>
         <div class="field"><label>Your Name *</label><input id="cName" class="input" placeholder="e.g. Rahul Patel" /></div>
-        <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" /></div>
+        <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" /></div>
         <div class="field">
           <label>Search Society / Landmark / Area (Auto-Fill)</label>
           <input id="cLocSearch" class="input" placeholder="Type e.g. Anam 2, Bopal, Maninagar..." oninput="searchPlaces(this.value)" />
@@ -497,8 +497,10 @@
       const notes = document.getElementById('cNotes').value.trim();
       const delVal = document.getElementById('cDelAt').value;
       const { lines, totalPaise } = cartTotals();
-      if (!name || !phone || !area) {
-        document.getElementById('formErr').textContent = 'Please enter your Name, Mobile Number, and Area / Location.';
+      if (!name || !/^\d{10}$/.test(phone) || !area) {
+        document.getElementById('formErr').textContent = !/^\d{10}$/.test(phone)
+          ? 'Please enter a valid 10-digit mobile number.'
+          : 'Please enter your Name, Mobile Number, and Area / Location.';
         return;
       }
       const btn = document.getElementById('submitBtn');
