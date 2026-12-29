@@ -138,7 +138,7 @@ fun ExpensesScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onAdd: () -> Unit
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(e.description, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOfNotNull("#${e.id}", fmtDate(e.spentAt), e.displayCategory, e.paymentMethod.label, e.orderNumber?.let { "Order $it" }).joinToString(" · "),
+                                Text(listOfNotNull("#${e.id}", fmtWhen(e.spentAt), e.displayCategory, e.paymentMethod.label, e.orderNumber?.let { "Order $it" }).joinToString(" · "),
                                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             Text(rupees(e.amountPaise), style = Biz.num, fontSize = 14.sp, fontWeight = FontWeight.Bold)

@@ -915,7 +915,7 @@
             <div id="eCatSelectWrap"></div>
           </div>
           <div class="field"><label>Amount (₹) *</label><input id="eAmt" class="input" type="number" step="0.01" placeholder="1200" /></div>
-          <div class="field"><label>Date *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="date" /></div></div>
+          <div class="field"><label>Date &amp; Time *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="datetime-local" /></div></div>
           <div class="field" style="grid-column:1/-1;"><label>Payment Method</label>
             <input type="hidden" id="eMethod" value="CASH" />
             <div id="eMethodRadio" class="sh-radio-group"></div>
@@ -2043,7 +2043,7 @@
     }
     function resetExpForm() {
       ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
-      setExpCat('Chicken'); document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
+      setExpCat('Chicken'); document.getElementById('eDate').value = toLocalInput(Date.now());
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, 'CASH');
       document.getElementById('expFormTitle').textContent = 'Add Expense';
     }
@@ -2051,18 +2051,19 @@
       const e = SNAP.expenses.find(x => Number(x.id) === Number(id)); if (!e) return;
       document.getElementById('eId').value = e.id; document.getElementById('eDesc').value = e.description;
       setExpCat(e.category || 'Chicken'); document.getElementById('eAmt').value = (e.amountPaise/100).toFixed(2);
-      document.getElementById('eDate').value = new Date(Number(e.spentAt)).toISOString().slice(0,10);
+      document.getElementById('eDate').value = toLocalInput(Number(e.spentAt || Date.now()));
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, e.paymentMethod || 'CASH');
       document.getElementById('eNotes').value = e.notes || '';
       document.getElementById('expFormTitle').textContent = `Edit Expense #${e.id}`;
       openModal('expModal');
     }
     async function saveExpense() {
-      const dStr = document.getElementById('eDate').value || new Date().toISOString().slice(0,10);
+      const dStr = document.getElementById('eDate').value;
+      const spentAt = dStr ? new Date(dStr).getTime() : Date.now();
       const body = {
         id: Number(document.getElementById('eId').value) || undefined,
         description: document.getElementById('eDesc').value.trim(), category: document.getElementById('eCat').value.trim() || 'Other Expenses',
-        amountPaise: Math.round(Number(document.getElementById('eAmt').value)*100), spentAt: new Date(dStr+'T12:00:00').getTime(),
+        amountPaise: Math.round(Number(document.getElementById('eAmt').value)*100), spentAt,
         paymentMethod: document.getElementById('eMethod').value, notes: document.getElementById('eNotes').value.trim(),
       };
       await api('/api/business/expenses', { method: 'POST', body: JSON.stringify(body) });
@@ -2088,7 +2089,7 @@
       document.getElementById('expTotal').textContent = `${list.length} of ${SNAP.expenses.length} · ${rupees(total)}`;
       document.getElementById('expTable').innerHTML = list.map(e => `
         <tr>
-          <td>#${e.id}</td><td>${new Date(Number(e.spentAt)).toLocaleDateString('en-IN')}</td>
+          <td>#${e.id}</td><td>${new Date(Number(e.spentAt)).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
           <td><strong>${esc(e.description)}</strong><br><span class="card-desc">${esc(e.notes)}</span></td>
           <td><span class="badge badge-neutral">${esc(normExpCat(e.category))}</span></td><td>${esc(e.paymentMethod||'CASH')}</td>
           <td><strong>${rupees(e.amountPaise)}</strong></td>
