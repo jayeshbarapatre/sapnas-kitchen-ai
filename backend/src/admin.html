@@ -710,6 +710,7 @@
               <img id="mPhotoPreview" src="/logo.svg" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--border);background:var(--muted);" />
               <input id="mPhotoUrl" class="input" style="flex:1;min-width:180px;" placeholder="https://... or upload photo" oninput="document.getElementById('mPhotoPreview').src=this.value.trim()||'/logo.svg'" />
               <label class="btn btn-sm" style="cursor:pointer;">Upload Photo<input type="file" accept="image/*" class="hidden" onchange="onMenuPhotoPick(this)" /></label>
+              <button type="button" class="btn btn-sm" onclick="document.getElementById('mPhotoUrl').value='';document.getElementById('mPhotoPreview').src='/logo.svg';">Clear</button>
             </div>
           </div>
           <div class="field" style="grid-column:1/-1;"><label>Availability</label>

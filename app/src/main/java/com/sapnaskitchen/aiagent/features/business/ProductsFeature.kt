@@ -8,7 +8,13 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.ByteArrayOutputStream
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -131,6 +137,16 @@ fun ProductsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: ProductsViewM
             items(l, key = { it.id }) { p ->
                 Panel(onClick = { onEdit(p.id) }, contentPadding = 10.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val thumbBmp = remember(p.photoUrl) { decodeDataUriBitmap(p.photoUrl) }
+                        if (thumbBmp != null) {
+                            Image(
+                                bitmap = thumbBmp.asImageBitmap(),
+                                contentDescription = p.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+                            )
+                            Spacer(Modifier.padding(start = 10.dp))
+                        }
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -308,6 +324,20 @@ fun ProductEditScreen(onBack: () -> Unit, vm: ProductEditViewModel = hiltViewMod
                         }
                     }
                 }
+                val previewBmp = remember(form.photoUrl) { decodeDataUriBitmap(form.photoUrl) }
+                if (previewBmp != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Image(
+                            bitmap = previewBmp.asImageBitmap(),
+                            contentDescription = form.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)),
+                        )
+                        ActionButton("Change Photo", { pickPhoto.launch("image/*") }, Modifier.weight(1f), primary = false)
+                        TextButton(onClick = { vm.update { it.copy(photoUrl = "") } }) { Text("Remove") }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Field(
                         if (form.photoUrl.startsWith("data:")) "(Photo attached)" else form.photoUrl,
@@ -315,7 +345,12 @@ fun ProductEditScreen(onBack: () -> Unit, vm: ProductEditViewModel = hiltViewMod
                         "Dish image URL (optional)",
                         Modifier.weight(1f),
                     )
-                    ActionButton("Pick Photo", { pickPhoto.launch("image/*") }, primary = false)
+                    if (previewBmp == null) {
+                        ActionButton("Pick Photo", { pickPhoto.launch("image/*") }, primary = false)
+                        if (form.photoUrl.isNotBlank()) {
+                            TextButton(onClick = { vm.update { it.copy(photoUrl = "") } }) { Text("Clear") }
+                        }
+                    }
                 }
             }
             Panel(title = "Cost per unit") {
@@ -378,4 +413,14 @@ fun ProductEditScreen(onBack: () -> Unit, vm: ProductEditViewModel = hiltViewMod
     }
     if (confirmRemove) Confirm("Remove product?", "If this product was used in any order it will be archived (hidden from new orders, " +
         "history kept). Otherwise it is deleted.", "Remove", vm::remove, { confirmRemove = false }, danger = true)
+}
+
+private fun decodeDataUriBitmap(url: String): Bitmap? {
+    if (!url.startsWith("data:image/")) return null
+    val comma = url.indexOf(',')
+    if (comma <= 0) return null
+    return runCatching {
+        val bytes = Base64.decode(url.substring(comma + 1), Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull()
 }
