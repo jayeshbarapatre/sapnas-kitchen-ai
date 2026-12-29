@@ -766,8 +766,8 @@
           </div>
         </div>
         <div class="form-grid" style="margin-top:12px;">
-          <div class="field"><label>Discount (₹)</label><input id="oDisc" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
-          <div class="field"><label>Delivery Charge (₹)</label><input id="oDelFee" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
+          <input type="hidden" id="oDisc" value="0" />
+          <input type="hidden" id="oDelFee" value="0" />
           <div class="field"><label>Order Status</label>
             <input type="hidden" id="oStatus" value="CONFIRMED" />
             <div id="oStatusSelectWrap"></div>
@@ -1335,8 +1335,8 @@
       const availOpts = SNAP.menu.filter(m => m.isAvailable)
         .map(m => [String(m.id), `${m.name} (${m.unit||'plate'}) — ${rupees(m.pricePaise)}`]);
       const pickEl = document.getElementById('oMenuPick');
-      const curPick = availOpts.some(([id]) => id === pickEl.value) ? pickEl.value : (availOpts[0]?.[0] || '');
-      const opts = availOpts.length ? availOpts : [['', 'No available items']];
+      const curPick = availOpts.some(([id]) => id === pickEl.value) ? pickEl.value : '';
+      const opts = [['', 'Search & select dish...'], ...availOpts];
       const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick, { searchable: true, placeholder: 'Search dish or price...' }); };
       setPick(curPick);
     }
@@ -1480,10 +1480,13 @@
     function addOrderLine() {
       const id = Number(document.getElementById('oMenuPick').value);
       const qty = Math.max(1, Number(document.getElementById('oQtyPick').value || 1));
-      const m = SNAP.menu.find(x => Number(x.id) === id); if (!m) return;
+      const m = SNAP.menu.find(x => Number(x.id) === id); if (!m) { toast('Please select a dish first'); return; }
       const idx = ORDER_LINES.findIndex(l => l.menuItemId === id);
       if (idx >= 0) ORDER_LINES[idx].quantity += qty;
       else ORDER_LINES.push({ menuItemId: id, name: m.name, unit: m.unit || 'plate', quantity: qty, unitPricePaise: Number(m.pricePaise) });
+      document.getElementById('oMenuPick').value = '';
+      document.getElementById('oQtyPick').value = '1';
+      renderMenu();
       renderOrderLines();
     }
     function renderOrderLines() {
@@ -1549,6 +1552,8 @@
       setOrderSelects('CONFIRMED', 'UNPAID', 'UPI', '180');
       document.getElementById('oOrderAt').value = toLocalInput(Date.now()); document.getElementById('oDeliveryAt').value = '';
       ORDER_LINES = []; renderOrderLines();
+      document.getElementById('oMenuPick').value = '';
+      renderMenu();
       document.getElementById('orderFormTitle').textContent = 'Create Order / Advance Booking';
     }
     function editOrder(id) {

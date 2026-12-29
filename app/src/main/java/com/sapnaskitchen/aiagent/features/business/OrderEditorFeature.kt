@@ -290,7 +290,15 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
             // ------------------------------------------------------------------ products
             Panel(title = "Products") {
                 if (products.isEmpty()) EmptyNote("No products yet. Add them in More → Products.")
-                products.forEach { p ->
+                var dishQuery by remember { mutableStateOf("") }
+                Field(dishQuery, { dishQuery = it }, "Search dish by name or price...")
+                Spacer(Modifier.height(4.dp))
+                val qTrim = dishQuery.trim().lowercase()
+                val shownProducts = products.filter { p ->
+                    qTrim.isBlank() || p.name.lowercase().contains(qTrim) ||
+                        p.category.lowercase().contains(qTrim) || (p.sellingPricePaise / 100).toString().contains(qTrim)
+                }
+                shownProducts.forEach { p ->
                     val qty = d.lines.firstOrNull { it.productId == p.id }?.quantity ?: 0
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -334,13 +342,7 @@ fun OrderEditorScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: OrderEdit
             }
             // ------------------------------------------------------------------ charges & totals
             Panel(title = "Bill") {
-                Row(horizontalArrangement = Arrangement.spacedBy(Biz.gap)) {
-                    MoneyField(s.discountText, vm::setDiscount, "Discount", Modifier.weight(1f))
-                    MoneyField(s.deliveryText, vm::setDelivery, "Delivery charge", Modifier.weight(1f))
-                }
                 KV("Item subtotal", rupees(d.subtotalPaise))
-                if (d.discountPaise > 0) KV("Discount", "−" + rupees(d.discountPaise))
-                if (d.deliveryFeePaise > 0) KV("Delivery charge", rupees(d.deliveryFeePaise))
                 HDivider()
                 KV("Total payable", rupees(d.totalPaise), strong = true)
             }
