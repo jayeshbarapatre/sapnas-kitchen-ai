@@ -297,6 +297,33 @@
       box-shadow: var(--shadow-sm); z-index: 60; display: none;
     }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* shadcn/ui Dialog / Modal */
+    .sh-modal-backdrop {
+      position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.58); backdrop-filter: blur(3px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .sh-modal-backdrop.open { display: flex; }
+    .sh-modal {
+      background: var(--card); color: var(--foreground); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto;
+    }
+    .sh-modal.sm { max-width: 420px; }
+    .sh-modal-head {
+      padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .sh-modal-close {
+      width: 30px; height: 30px; border-radius: 6px; border: 1px solid transparent; background: transparent;
+      color: var(--muted-foreground); font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+    }
+    .sh-modal-close:hover { background: var(--muted); color: var(--foreground); }
+    .sh-modal-body { padding: 16px 20px; }
+    .sh-modal-foot {
+      padding: 12px 20px 16px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -383,7 +410,7 @@
         </div>
         <div class="topbar-actions">
           <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
-          <button class="btn btn-sm" onclick="switchTab('menu')">+ Menu Item</button>
+          <button class="btn btn-sm" onclick="switchTab('menu');openAddMenuModal()">+ Menu Item</button>
           <button class="btn btn-sm btn-primary" onclick="switchTab('orders')">+ New Order</button>
           <button class="btn btn-sm" onclick="loadSnapshot(true)">↻ Sync</button>
         </div>
@@ -441,33 +468,15 @@
         <section id="tab-menu" class="hidden">
           <div class="card">
             <div class="card-header">
-              <h2 id="menuFormTitle" class="card-title">Add Menu Item</h2>
-              <button class="btn btn-sm hidden" id="menuCancelBtn" onclick="resetMenuForm()">Cancel</button>
-            </div>
-            <div class="card-body">
-              <input type="hidden" id="mId" />
-              <div class="form-grid">
-                <div class="field"><label>Item Name *</label><input id="mName" class="input" placeholder="e.g. Chicken Curry" /></div>
-                <div class="field"><label>Category</label><input id="mCat" class="input" value="Chicken" /></div>
-                <div class="field"><label>Unit</label><input id="mUnit" class="input" value="plate" placeholder="plate, 1 kg, 500 gm" /></div>
-                <div class="field"><label>Selling Price (₹) *</label><input id="mPrice" class="input" type="number" step="0.01" placeholder="420" /></div>
-                <div class="field"><label>Cost Price (₹)</label><input id="mCost" class="input" type="number" step="0.01" placeholder="220" /></div>
-                <div class="field"><label>Description</label><input id="mDesc" class="input" placeholder="Optional" /></div>
-                <div class="field"><label>Availability</label>
-                  <input type="hidden" id="mAvail" value="1" />
-                  <div id="mAvailRadio" class="sh-radio-group"></div>
-                </div>
+              <div>
+                <h2 class="card-title">Menu Catalogue</h2>
+                <p class="card-desc">Add, update, or delete dishes — synced live with your Android app</p>
               </div>
-              <div style="margin-top:12px;"><button class="btn btn-primary" onclick="saveMenuItem()">Save Menu Item</button></div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Menu Catalogue</h2>
               <div class="sh-filter-bar">
                 <div class="sh-search-wrap" style="min-width:170px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="menuSearch" class="input" placeholder="Filter dishes..." oninput="renderMenu()" /></div>
                 <div id="menuCatFilterWrap" style="min-width:150px;"></div>
                 <span id="menuCount" class="badge badge-neutral"></span>
+                <button class="btn btn-sm btn-primary" onclick="openAddMenuModal()">+ Add Menu Item</button>
               </div>
             </div>
             <div class="card-body">
@@ -659,6 +668,56 @@
   </div>
 
   <div id="toast" class="toast"></div>
+
+  <!-- MENU ADD / EDIT MODAL -->
+  <div id="menuModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeMenuModal()">
+    <div class="sh-modal" role="dialog" aria-modal="true" aria-labelledby="menuFormTitle">
+      <div class="sh-modal-head">
+        <div>
+          <h2 id="menuFormTitle" class="card-title">Add Menu Item</h2>
+          <p class="card-desc">Changes sync automatically with your Android app</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeMenuModal()" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <input type="hidden" id="mId" />
+        <div class="form-grid">
+          <div class="field"><label>Item Name *</label><input id="mName" class="input" placeholder="e.g. Chicken Curry" /></div>
+          <div class="field"><label>Category</label><input id="mCat" class="input" value="Chicken" /></div>
+          <div class="field"><label>Unit</label><input id="mUnit" class="input" value="plate" placeholder="plate, 1 kg, 500 gm" /></div>
+          <div class="field"><label>Selling Price (₹) *</label><input id="mPrice" class="input" type="number" step="0.01" placeholder="420" /></div>
+          <div class="field"><label>Cost Price (₹)</label><input id="mCost" class="input" type="number" step="0.01" placeholder="220" /></div>
+          <div class="field"><label>Description</label><input id="mDesc" class="input" placeholder="Optional" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>Availability</label>
+            <input type="hidden" id="mAvail" value="1" />
+            <div id="mAvailRadio" class="sh-radio-group"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sh-modal-foot">
+        <button type="button" class="btn" onclick="closeMenuModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveMenuItem()">Save Menu Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU DELETE CONFIRMATION MODAL -->
+  <div id="menuDeleteModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeDeleteMenuModal()">
+    <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="delMenuTitle">
+      <div class="sh-modal-head">
+        <h2 id="delMenuTitle" class="card-title">Delete Menu Item</h2>
+        <button type="button" class="sh-modal-close" onclick="closeDeleteMenuModal()" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <input type="hidden" id="delMenuId" />
+        <p style="margin:0;color:var(--muted-foreground);">Are you sure you want to delete <strong id="delMenuName" style="color:var(--foreground);"></strong>? This removes it from the active menu.</p>
+      </div>
+      <div class="sh-modal-foot">
+        <button type="button" class="btn" onclick="closeDeleteMenuModal()">Cancel</button>
+        <button type="button" class="btn btn-destructive" onclick="confirmDeleteMenu()">Delete Item</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const TOKEN_KEY = 'sk_admin_token';
@@ -959,6 +1018,14 @@
       const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick); };
       setPick(curPick);
     }
+    function openAddMenuModal() {
+      resetMenuForm();
+      document.getElementById('menuModal').classList.add('open');
+      setTimeout(() => document.getElementById('mName').focus(), 40);
+    }
+    function closeMenuModal() {
+      document.getElementById('menuModal').classList.remove('open');
+    }
     function editMenu(id) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
       document.getElementById('mId').value = m.id; document.getElementById('mName').value = m.name;
@@ -968,15 +1035,13 @@
       document.getElementById('mDesc').value = m.description || '';
       renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, m.isAvailable ? '1' : '0');
       document.getElementById('menuFormTitle').textContent = `Edit Menu Item #${m.id}`;
-      document.getElementById('menuCancelBtn').classList.remove('hidden');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.getElementById('menuModal').classList.add('open');
     }
     function resetMenuForm() {
       ['mId','mName','mPrice','mCost','mDesc'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('mCat').value = 'Chicken'; document.getElementById('mUnit').value = 'plate';
       renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, '1');
       document.getElementById('menuFormTitle').textContent = 'Add Menu Item';
-      document.getElementById('menuCancelBtn').classList.add('hidden');
     }
     async function saveMenuItem() {
       const body = {
@@ -990,18 +1055,31 @@
         isAvailable: document.getElementById('mAvail').value === '1',
       };
       await api('/api/menu', { method: 'POST', body: JSON.stringify(body) });
-      resetMenuForm(); toast('Menu item saved'); await loadSnapshot();
+      closeMenuModal(); resetMenuForm(); toast('Menu item saved'); await loadSnapshot();
     }
     async function toggleMenu(id, avail) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
       await api('/api/menu', { method: 'POST', body: JSON.stringify({ ...m, isAvailable: Boolean(avail) }) });
       toast('Availability updated'); await loadSnapshot();
     }
-    async function deleteMenu(id) {
-      if (!confirm('Delete/archive this menu item?')) return;
-      await api('/api/menu/' + id, { method: 'DELETE' });
-      toast('Item removed'); await loadSnapshot();
+    function deleteMenu(id) {
+      const m = SNAP.menu.find(x => Number(x.id) === Number(id));
+      document.getElementById('delMenuId').value = id;
+      document.getElementById('delMenuName').textContent = m ? `${m.name} (${rupees(m.pricePaise)})` : `#${id}`;
+      document.getElementById('menuDeleteModal').classList.add('open');
     }
+    function closeDeleteMenuModal() {
+      document.getElementById('menuDeleteModal').classList.remove('open');
+    }
+    async function confirmDeleteMenu() {
+      const id = Number(document.getElementById('delMenuId').value);
+      if (!id) return;
+      await api('/api/menu/' + id, { method: 'DELETE' });
+      closeDeleteMenuModal(); toast('Item removed'); await loadSnapshot();
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closeMenuModal(); closeDeleteMenuModal(); }
+    });
 
     // ORDERS
     function addOrderLine() {
