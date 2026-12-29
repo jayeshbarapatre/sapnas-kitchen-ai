@@ -704,6 +704,14 @@
           <div class="field"><label>Selling Price (₹) *</label><input id="mPrice" class="input" type="number" step="0.01" placeholder="420" /></div>
           <div class="field"><label>Cost Price (₹)</label><input id="mCost" class="input" type="number" step="0.01" placeholder="220" /></div>
           <div class="field"><label>Description</label><input id="mDesc" class="input" placeholder="Optional" /></div>
+          <div class="field" style="grid-column:1/-1;">
+            <label>Dish Image (URL or Upload Photo)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <img id="mPhotoPreview" src="/logo.svg" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--border);background:var(--muted);" />
+              <input id="mPhotoUrl" class="input" style="flex:1;min-width:180px;" placeholder="https://... or upload photo" oninput="document.getElementById('mPhotoPreview').src=this.value.trim()||'/logo.svg'" />
+              <label class="btn btn-sm" style="cursor:pointer;">Upload Photo<input type="file" accept="image/*" class="hidden" onchange="onMenuPhotoPick(this)" /></label>
+            </div>
+          </div>
           <div class="field" style="grid-column:1/-1;"><label>Availability</label>
             <input type="hidden" id="mAvail" value="1" />
             <div id="mAvailRadio" class="sh-radio-group"></div>
@@ -1287,9 +1295,10 @@
       document.getElementById('menuTable').innerHTML = filtered.map(m => {
         const cost = m.costPaise != null ? rupees(m.costPaise) : '—';
         const margin = m.costPaise != null ? rupees(m.pricePaise - m.costPaise) : '—';
+        const thumb = m.photoUrl ? `<img src="${esc(m.photoUrl)}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />` : '';
         return `<tr>
           <td>#${m.id}</td>
-          <td><strong>${esc(m.name)}</strong><br><span class="card-desc">${esc(m.description)}</span></td>
+          <td><div style="display:flex;align-items:center;gap:10px;">${thumb}<div><strong>${esc(m.name)}</strong><br><span class="card-desc">${esc(m.description)}</span></div></div></td>
           <td><span class="badge badge-neutral">${esc(m.category)} · ${esc(m.unit||'plate')}</span></td>
           <td><strong>${rupees(m.pricePaise)}</strong></td>
           <td>${cost} <span class="card-desc">(${margin})</span></td>
@@ -1376,6 +1385,23 @@
       setTimeout(() => document.getElementById('mName').focus(), 40);
     }
     function closeMenuModal() { closeModal('menuModal'); }
+    function onMenuPhotoPick(inp) {
+      const f = inp.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 360, scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.78);
+          document.getElementById('mPhotoUrl').value = dataUrl;
+          document.getElementById('mPhotoPreview').src = dataUrl;
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    }
     function editMenu(id) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
       document.getElementById('mId').value = m.id; document.getElementById('mName').value = m.name;
@@ -1383,12 +1409,15 @@
       document.getElementById('mPrice').value = (m.pricePaise/100).toFixed(2);
       document.getElementById('mCost').value = m.costPaise != null ? (m.costPaise/100).toFixed(2) : '';
       document.getElementById('mDesc').value = m.description || '';
+      document.getElementById('mPhotoUrl').value = m.photoUrl || '';
+      document.getElementById('mPhotoPreview').src = m.photoUrl || '/logo.svg';
       renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, m.isAvailable ? '1' : '0');
       document.getElementById('menuFormTitle').textContent = `Edit Menu Item #${m.id}`;
       document.getElementById('menuModal').classList.add('open');
     }
     function resetMenuForm() {
-      ['mId','mName','mPrice','mCost','mDesc'].forEach(i => document.getElementById(i).value = '');
+      ['mId','mName','mPrice','mCost','mDesc','mPhotoUrl'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('mPhotoPreview').src = '/logo.svg';
       document.getElementById('mCat').value = 'Chicken'; document.getElementById('mUnit').value = 'plate';
       renderShRadio('mAvailRadio', 'mAvail', AVAIL_OPTS, '1');
       document.getElementById('menuFormTitle').textContent = 'Add Menu Item';
@@ -1402,6 +1431,7 @@
         pricePaise: Math.round(Number(document.getElementById('mPrice').value) * 100),
         costPaise: document.getElementById('mCost').value.trim() ? Math.round(Number(document.getElementById('mCost').value) * 100) : null,
         description: document.getElementById('mDesc').value.trim(),
+        photoUrl: document.getElementById('mPhotoUrl').value.trim(),
         isAvailable: document.getElementById('mAvail').value === '1',
       };
       await api('/api/menu', { method: 'POST', body: JSON.stringify(body) });

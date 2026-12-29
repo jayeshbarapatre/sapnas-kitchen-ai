@@ -1,7 +1,13 @@
 package com.sapnaskitchen.aiagent.features.business
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.ByteArrayOutputStream
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -171,6 +177,7 @@ data class ProductForm(
     val category: String = "Chicken",
     val unit: String = "plate",
     val description: String = "",
+    val photoUrl: String = "",
     val price: String = "",
     val portion: String = "",
     val mode: CostMode = CostMode.TOTAL,
@@ -202,7 +209,7 @@ class ProductEditViewModel @Inject constructor(private val repo: BusinessReposit
         viewModelScope.launch {
             val p = repo.products.first().firstOrNull { it.id == id }
             form.value = if (p == null) ProductForm() else ProductForm(
-                id = p.id, name = p.name, category = p.category, unit = p.unit, description = p.description,
+                id = p.id, name = p.name, category = p.category, unit = p.unit, description = p.description, photoUrl = p.photoUrl,
                 price = paiseInput(p.sellingPricePaise), portion = p.portion, mode = p.costMode,
                 total = p.unitCostPaise?.let(::paiseInput).orEmpty(), raw = paiseInput(p.rawMaterialPaise), packaging = paiseInput(p.packagingPaise),
                 masala = paiseInput(p.masalaPaise), oil = paiseInput(p.oilPaise), gas = paiseInput(p.gasPaise), other = paiseInput(p.otherPaise),
@@ -223,7 +230,7 @@ class ProductEditViewModel @Inject constructor(private val repo: BusinessReposit
                     id = f.id, name = f.name, sellingPricePaise = f.p(f.price), portion = f.portion, costMode = f.mode,
                     estimatedTotalPaise = f.p(f.total), rawMaterialPaise = f.p(f.raw), packagingPaise = f.p(f.packaging),
                     masalaPaise = f.p(f.masala), oilPaise = f.p(f.oil), gasPaise = f.p(f.gas), otherPaise = f.p(f.other),
-                    isAvailable = f.available, note = f.note, unit = f.unit, category = f.category, description = f.description,
+                    isAvailable = f.available, note = f.note, unit = f.unit, category = f.category, description = f.description, photoUrl = f.photoUrl,
                 ),
             )
             done.send(Unit)
@@ -283,6 +290,33 @@ fun ProductEditScreen(onBack: () -> Unit, vm: ProductEditViewModel = hiltViewMod
                 }
                 Spacer(Modifier.height(4.dp))
                 Field(form.description, { v -> vm.update { it.copy(description = v) } }, "Description (optional)", singleLine = false)
+                Spacer(Modifier.height(6.dp))
+                val ctxEdit = LocalContext.current
+                val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            ctxEdit.contentResolver.openInputStream(uri)?.use { stream ->
+                                val bmp = BitmapFactory.decodeStream(stream) ?: return@use
+                                val maxDim = 360f
+                                val scale = (maxDim / maxOf(bmp.width, bmp.height)).coerceAtMost(1f)
+                                val scaled = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true)
+                                val out = ByteArrayOutputStream()
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                                val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                                vm.update { it.copy(photoUrl = "data:image/jpeg;base64,$b64") }
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(
+                        if (form.photoUrl.startsWith("data:")) "(Photo attached)" else form.photoUrl,
+                        { v -> if (!v.startsWith("(Photo")) vm.update { it.copy(photoUrl = v) } },
+                        "Dish image URL (optional)",
+                        Modifier.weight(1f),
+                    )
+                    ActionButton("Pick Photo", { pickPhoto.launch("image/*") }, primary = false)
+                }
             }
             Panel(title = "Cost per unit") {
                 Segmented(CostMode.entries, form.mode, { if (it == CostMode.TOTAL) "Estimated total" else "Sum of components" },

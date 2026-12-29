@@ -17,12 +17,12 @@
     body {
       margin: 0; font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.45;
-      padding-bottom: 96px; -webkit-font-smoothing: antialiased;
+      padding-bottom: 98px; -webkit-font-smoothing: antialiased;
     }
     button, input, textarea { font-family: inherit; }
     .hidden { display: none !important; }
     .header {
-      position: sticky; top: 0; z-index: 20; background: rgba(10,10,10,0.92);
+      position: sticky; top: 0; z-index: 20; background: rgba(10,10,10,0.94);
       backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding: 11px 16px;
     }
     .header-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -33,79 +33,111 @@
     .wrap { max-width: 760px; margin: 0 auto; padding: 14px 16px; }
     .hero {
       position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
-      height: 164px; margin-bottom: 14px; background: var(--card);
+      height: 158px; margin-bottom: 14px; background: var(--card);
     }
-    .hero img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.68); }
+    .hero img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.66); }
     .hero-overlay {
       position: absolute; inset: 0; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end;
-      background: linear-gradient(180deg, rgba(10,10,10,0.08) 0%, rgba(10,10,10,0.88) 100%);
+      background: linear-gradient(180deg, rgba(10,10,10,0.08) 0%, rgba(10,10,10,0.9) 100%);
     }
     .hero-tag {
-      align-self: flex-start; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700;
-      padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+      align-self: flex-start; background: var(--primary); color: #fff; font-size: 10.5px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; letter-spacing: 0.03em;
     }
     .hero h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
     .hero p { margin: 2px 0 0; font-size: 12px; color: #e4e4e7; }
     .search {
-      width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px;
+      width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 12px;
       padding: 0 14px; font-size: 14px; background: var(--card); color: var(--fg); outline: none; margin-bottom: 10px;
     }
     .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242,107,58,0.2); }
-    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
     .cat-pill {
       border: 1px solid var(--border); background: var(--card); color: var(--fg);
       padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
       white-space: nowrap; cursor: pointer;
     }
     .cat-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .menu-list { display: flex; flex-direction: column; gap: 10px; }
-    .item-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 12px; display: flex; align-items: center; gap: 12px;
+
+    /* Swiggy-style 2-column Dish Row */
+    .menu-list { display: flex; flex-direction: column; }
+    .sw-item {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+      padding: 16px 2px; border-bottom: 1px dashed var(--border);
     }
-    .item-thumb {
-      width: 82px; height: 82px; border-radius: 11px; object-fit: cover; flex-shrink: 0;
-      background: var(--card-soft); border: 1px solid var(--border);
+    .sw-item:last-child { border-bottom: 0; }
+    .sw-left { flex: 1; min-width: 0; }
+    .sw-badges { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+    .diet-box {
+      width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center; flex-shrink: 0;
     }
-    .item-info { flex: 1; min-width: 0; }
-    .item-name { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
-    .item-desc { font-size: 12px; color: var(--muted); margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .item-price { font-size: 15px; font-weight: 700; color: var(--fg); }
-    .item-unit { font-size: 11.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .diet-box.nonveg { border: 1.5px solid #ef4444; }
+    .diet-box.nonveg::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #ef4444; }
+    .diet-box.veg { border: 1.5px solid #22c55e; }
+    .diet-box.veg::after { content: ''; width: 7px; height: 7px; border-radius: 999px; background: #22c55e; }
+    .best-tag { font-size: 11px; font-weight: 700; color: var(--primary); }
+    .sw-name { font-size: 15.5px; font-weight: 700; margin: 0 0 3px; letter-spacing: -0.01em; }
+    .sw-price { font-size: 14.5px; font-weight: 700; color: var(--fg); margin-bottom: 5px; }
+    .sw-unit { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .sw-desc { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.4; }
+    .sw-right { width: 118px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+    .sw-thumb {
+      width: 118px; height: 104px; border-radius: 14px; object-fit: cover;
+      background: var(--card-soft); border: 1px solid var(--border); display: block;
+    }
+    .sw-add-wrap { margin-top: -18px; position: relative; z-index: 2; }
     .add-btn {
-      border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary);
-      font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 9px; cursor: pointer; min-width: 78px;
+      border: 1px solid var(--border); background: var(--card); color: #22c55e;
+      font-weight: 700; font-size: 13px; padding: 7px 24px; border-radius: 9px; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45); letter-spacing: 0.03em;
     }
+    .add-btn:hover { background: var(--card-soft); border-color: #22c55e; }
     .qty-box {
-      display: inline-flex; align-items: center; border: 1px solid var(--primary);
-      background: var(--primary); color: #fff; border-radius: 9px; overflow: hidden;
+      display: inline-flex; align-items: center; border: 1px solid #22c55e;
+      background: #141416; color: #22c55e; border-radius: 9px; overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
     }
-    .qty-box button { border: 0; background: transparent; color: #fff; font-size: 16px; font-weight: 700; width: 28px; height: 34px; cursor: pointer; }
-    .qty-box span { min-width: 22px; text-align: center; font-weight: 700; font-size: 13.5px; }
+    .qty-box button { border: 0; background: transparent; color: #22c55e; font-size: 16px; font-weight: 700; width: 30px; height: 33px; cursor: pointer; }
+    .qty-box span { min-width: 24px; text-align: center; font-weight: 700; font-size: 13.5px; color: #fafafa; }
+
     .cart-bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
       background: rgba(10,10,10,0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
     }
     .cart-inner {
-      max-width: 760px; margin: 0 auto; background: var(--primary); color: #fff;
+      max-width: 760px; margin: 0 auto; background: #16a34a; color: #fff;
       border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
-      cursor: pointer; box-shadow: 0 8px 24px -4px rgba(242,107,58,0.45);
+      cursor: pointer; box-shadow: 0 8px 24px -4px rgba(22,163,74,0.4);
     }
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.72); backdrop-filter: blur(3px);
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.78); backdrop-filter: blur(4px);
       display: none; align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     @media (min-width: 640px) { .modal-backdrop { align-items: center; padding: 16px; } }
     .modal {
-      background: var(--card); border: 1px solid var(--border); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
-      border-radius: 18px 18px 0 0; padding: 18px;
+      background: var(--bg); border: 1px solid var(--border); width: 100%; max-width: 540px; max-height: 94vh; overflow-y: auto;
+      border-radius: 20px 20px 0 0; padding: 16px;
     }
-    @media (min-width: 640px) { .modal { border-radius: 16px; } }
+    @media (min-width: 640px) { .modal { border-radius: 18px; } }
     .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .modal-head h2 { margin: 0; font-size: 17px; }
-    .close-btn { border: 1px solid var(--border); background: var(--card-soft); color: var(--fg); width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
-    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .close-btn { border: 1px solid var(--border); background: var(--card); color: var(--fg); width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
+    .chk-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+    .chk-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+    .chk-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+    .chk-line:last-child { border-bottom: 0; }
+    .meal-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .meal-chip {
+      min-width: 126px; background: var(--card-soft); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
+    }
+    .meal-chip img { width: 100%; height: 58px; border-radius: 7px; object-fit: cover; }
+    .meal-chip button {
+      border: 1px solid #22c55e; background: transparent; color: #22c55e; font-size: 11.5px; font-weight: 700;
+      border-radius: 6px; padding: 4px 8px; cursor: pointer;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
     .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .input {
       width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 9px;
@@ -117,11 +149,15 @@
       font-weight: 600; padding: 8px 12px; border-radius: 8px; cursor: pointer; align-self: flex-start;
     }
     .submit-btn {
-      width: 100%; height: 44px; border: 0; border-radius: 10px; background: var(--primary); color: #fff;
+      width: 100%; height: 46px; border: 0; border-radius: 11px; background: #16a34a; color: #fff;
       font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px;
     }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .summary-line { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+    .wa-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: #16a34a; color: #fff; font-weight: 700; font-size: 14px; padding: 11px 18px;
+      border-radius: 10px; text-decoration: none; margin: 6px;
+    }
     .err { color: #f87171; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
     .success-card {
       background: var(--card); border: 1px solid rgba(34,197,94,0.4); border-radius: var(--radius);
@@ -160,7 +196,10 @@
       <h2 id="okOrderNum" style="margin:4px 0 4px;"></h2>
       <p id="okThankYou" style="color:var(--fg);font-weight:600;margin:0 0 8px;"></p>
       <div id="okDetails" class="ok-details"></div>
-      <button class="add-btn" onclick="resetAfterSuccess()">Order More</button>
+      <div>
+        <a id="okWaBtn" class="wa-btn hidden" target="_blank" rel="noopener">📲 Send Order on WhatsApp</a>
+        <button class="add-btn" style="color:var(--primary);border-color:var(--primary);" onclick="resetAfterSuccess()">Order More</button>
+      </div>
     </div>
 
     <div id="menuSection">
@@ -169,11 +208,11 @@
         <div class="hero-overlay">
           <span class="hero-tag">FRESHLY COOKED ON ORDER</span>
           <h2>Authentic Home-Style Chicken &amp; Mutton</h2>
-          <p>Pick your dishes below — instant kitchen confirmation</p>
+          <p>Pick your dishes below — instant kitchen &amp; WhatsApp confirmation</p>
         </div>
       </div>
 
-      <input id="q" class="search" placeholder="Search dishes (e.g. Chicken, Mutton, Tikka, Thali)..." oninput="renderMenu()" />
+      <input id="q" class="search" placeholder="Search for Chicken Curry, Mutton, Tikka, Roti..." oninput="renderMenu()" />
       <div id="cats" class="cats"></div>
       <div id="menuList" class="menu-list"></div>
     </div>
@@ -183,31 +222,50 @@
     <div class="cart-inner" onclick="openCheckout()">
       <div>
         <div id="cartMeta" style="font-weight:700;font-size:14.5px;"></div>
-        <div style="font-size:11.5px;opacity:0.9;">Tap to enter name, mobile &amp; location</div>
+        <div style="font-size:11.5px;opacity:0.92;">Checkout · Add delivery details &amp; send</div>
       </div>
-      <strong style="font-size:15px;">Place Order →</strong>
+      <strong style="font-size:15px;">View Cart →</strong>
     </div>
   </div>
 
   <div id="checkoutModal" class="modal-backdrop" onclick="if(event.target===this)closeCheckout()">
     <div class="modal">
       <div class="modal-head">
-        <h2>Complete Your Order</h2>
+        <h2>Checkout · Sapna's Kitchen</h2>
         <button class="close-btn" onclick="closeCheckout()">×</button>
       </div>
-      <div id="cartSummary" style="margin-bottom:12px;"></div>
-      <div class="field"><label>Your Name *</label><input id="cName" class="input" placeholder="e.g. Rahul Patel" /></div>
-      <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" /></div>
-      <div class="field"><label>Area / Location *</label><input id="cArea" class="input" placeholder="e.g. Maninagar East" /></div>
-      <div class="field"><label>Full Delivery Address</label><input id="cAddr" class="input" placeholder="House / Flat no., landmark" /></div>
-      <div class="field">
-        <button type="button" class="loc-btn" onclick="useGps()">📍 Attach Current GPS Location</button>
-        <span id="gpsLabel" style="font-size:11.5px;color:var(--ok);margin-top:4px;"></span>
+
+      <div class="chk-card">
+        <div class="chk-title">Your Order Items</div>
+        <div id="cartSummary"></div>
       </div>
-      <div class="field"><label>Schedule Delivery (Optional — leave blank for ASAP)</label><input id="cDelAt" class="input" type="datetime-local" /></div>
-      <div class="field"><label>Cooking / Spice Notes</label><input id="cNotes" class="input" placeholder="e.g. Medium spicy, less oil" /></div>
+
+      <div id="mealCard" class="chk-card hidden">
+        <div class="chk-title">Complete Your Meal</div>
+        <div id="mealStrip" class="meal-strip"></div>
+      </div>
+
+      <div class="chk-card">
+        <div class="chk-title">Delivery &amp; Contact Details</div>
+        <div class="field"><label>Your Name *</label><input id="cName" class="input" placeholder="e.g. Rahul Patel" /></div>
+        <div class="field"><label>Mobile Number *</label><input id="cPhone" class="input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" /></div>
+        <div class="field"><label>Area / Location *</label><input id="cArea" class="input" placeholder="e.g. Maninagar East" /></div>
+        <div class="field"><label>Full Delivery Address</label><input id="cAddr" class="input" placeholder="House / Flat no., landmark" /></div>
+        <div class="field">
+          <button type="button" class="loc-btn" onclick="useGps()">📍 Attach Current GPS Location</button>
+          <span id="gpsLabel" style="font-size:11.5px;color:var(--ok);margin-top:4px;"></span>
+        </div>
+        <div class="field"><label>Schedule Delivery (Optional — leave blank for ASAP)</label><input id="cDelAt" class="input" type="datetime-local" /></div>
+        <div class="field"><label>Cooking / Spice Notes</label><input id="cNotes" class="input" placeholder="e.g. Medium spicy, less oil" /></div>
+      </div>
+
+      <div class="chk-card">
+        <div class="chk-title">Bill Details</div>
+        <div id="billBox"></div>
+      </div>
+
       <p id="formErr" class="err"></p>
-      <button id="submitBtn" class="submit-btn" onclick="submitOrder()">Confirm &amp; Send Order</button>
+      <button id="submitBtn" class="submit-btn" onclick="submitOrder()">Place Order</button>
     </div>
   </div>
 
@@ -220,8 +278,14 @@
     const rupees = p => '₹' + (Number(p || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-    function dishImage(name, cat) {
-      const n = `${name || ''} ${cat || ''}`.toLowerCase();
+    function isVegItem(m) {
+      const n = `${m.name || ''} ${m.category || ''}`.toLowerCase();
+      return (n.includes('roti') || n.includes('rotlo') || n.includes('fulka') || n.includes('rice') || n.includes('veg')) && !n.includes('egg') && !n.includes('chicken') && !n.includes('mutton');
+    }
+
+    function dishImage(m) {
+      if (m.photoUrl && String(m.photoUrl).trim()) return String(m.photoUrl).trim();
+      const n = `${m.name || ''} ${m.category || ''}`.toLowerCase();
       if (n.includes('mutton')) return 'https://images.unsplash.com/photo-1545247181-516773cae754?auto=format&fit=crop&w=400&q=80';
       if (n.includes('tikka') || n.includes('tandoori')) return 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=400&q=80';
       if (n.includes('wing')) return 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=400&q=80';
@@ -229,7 +293,7 @@
       if (n.includes('thali')) return 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=400&q=80';
       if (n.includes('egg') && n.includes('rice')) return 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80';
       if (n.includes('egg')) return 'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=400&q=80';
-      if (n.includes('roti') || n.includes('fulka') || n.includes('chapati')) return 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=400&q=80';
+      if (n.includes('roti') || n.includes('rotlo') || n.includes('fulka') || n.includes('chapati')) return 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=400&q=80';
       if (n.includes('rice') || n.includes('biryani')) return 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80';
       if (n.includes('dry') || n.includes('kalegi') || n.includes('masala')) return 'https://images.unsplash.com/photo-1610057099431-d73a1c9d2f2f?auto=format&fit=crop&w=400&q=80';
       return 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80';
@@ -258,29 +322,39 @@
       );
       document.getElementById('menuList').innerHTML = items.length === 0
         ? '<p style="color:var(--muted);text-align:center;padding:24px 0;">No dishes match your search.</p>'
-        : items.map(m => {
+        : items.map((m, idx) => {
             const qty = CART.get(m.id) || 0;
-            const imgUrl = dishImage(m.name, m.category);
-            return `<div class="item-card">
-              <img class="item-thumb" src="${imgUrl}" alt="${esc(m.name)}" loading="lazy" onerror="this.src='/logo.svg'" />
-              <div class="item-info">
-                <h3 class="item-name">${esc(m.name)}</h3>
-                ${m.description ? `<p class="item-desc">${esc(m.description)}</p>` : ''}
-                <div><span class="item-price">${rupees(m.pricePaise)}</span><span class="item-unit">/ ${esc(m.unit || 'plate')}</span></div>
+            const imgUrl = dishImage(m);
+            const veg = isVegItem(m);
+            return `<div class="sw-item">
+              <div class="sw-left">
+                <div class="sw-badges">
+                  <span class="diet-box ${veg ? 'veg' : 'nonveg'}" title="${veg ? 'Veg' : 'Non-Veg'}"></span>
+                  ${idx < 4 ? '<span class="best-tag">★ Bestseller</span>' : ''}
+                </div>
+                <h3 class="sw-name">${esc(m.name)}</h3>
+                <div class="sw-price">${rupees(m.pricePaise)} <span class="sw-unit">/ ${esc(m.unit || 'plate')}</span></div>
+                ${m.description ? `<p class="sw-desc">${esc(m.description)}</p>` : ''}
               </div>
-              <div>
-                ${qty === 0
-                  ? `<button class="add-btn" onclick="chg(${m.id}, 1)">+ Add</button>`
-                  : `<div class="qty-box"><button onclick="chg(${m.id}, -1)">−</button><span>${qty}</span><button onclick="chg(${m.id}, 1)">+</button></div>`}
+              <div class="sw-right">
+                <img class="sw-thumb" src="${esc(imgUrl)}" alt="${esc(m.name)}" loading="lazy" onerror="this.src='/logo.svg'" />
+                <div class="sw-add-wrap">
+                  ${qty === 0
+                    ? `<button class="add-btn" onclick="chg(${m.id}, 1)">ADD</button>`
+                    : `<div class="qty-box"><button onclick="chg(${m.id}, -1)">−</button><span>${qty}</span><button onclick="chg(${m.id}, 1)">+</button></div>`}
+                </div>
               </div>
             </div>`;
           }).join('');
     }
 
-    function chg(id, d) {
+    function chg(id, d, inCheckout = false) {
       const next = (CART.get(id) || 0) + d;
       if (next <= 0) CART.delete(id); else CART.set(id, Math.min(50, next));
       renderMenu(); updateCartBar();
+      if (inCheckout) {
+        if (CART.size === 0) closeCheckout(); else renderCheckoutBody();
+      }
     }
 
     function cartTotals() {
@@ -300,12 +374,36 @@
       if (count > 0) document.getElementById('cartMeta').textContent = `${count} item${count > 1 ? 's' : ''} · ${rupees(totalPaise)}`;
     }
 
-    function openCheckout() {
+    function renderCheckoutBody() {
       const { lines, totalPaise } = cartTotals();
-      if (!lines.length) return;
       document.getElementById('cartSummary').innerHTML = lines.map(l =>
-        `<div class="summary-line"><span>${l.quantity}× ${esc(l.name)} (${esc(l.unit)})</span><strong>${rupees(l.unitPricePaise * l.quantity)}</strong></div>`
-      ).join('') + `<div style="display:flex;justify-content:space-between;padding-top:8px;font-size:15px;"><strong>Total</strong><strong>${rupees(totalPaise)}</strong></div>`;
+        `<div class="chk-line">
+          <div style="flex:1;min-width:0;"><strong>${esc(l.name)}</strong><br><span style="font-size:11.5px;color:var(--muted);">${esc(l.unit)} · ${rupees(l.unitPricePaise)}</span></div>
+          <div class="qty-box" style="box-shadow:none;"><button onclick="chg(${l.menuItemId}, -1, true)">−</button><span>${l.quantity}</span><button onclick="chg(${l.menuItemId}, 1, true)">+</button></div>
+          <strong style="min-width:56px;text-align:right;">${rupees(l.unitPricePaise * l.quantity)}</strong>
+        </div>`
+      ).join('');
+      const addons = MENU.filter(m => !CART.has(m.id)).slice(0, 5);
+      document.getElementById('mealCard').classList.toggle('hidden', addons.length === 0);
+      document.getElementById('mealStrip').innerHTML = addons.map(m =>
+        `<div class="meal-chip">
+          <img src="${esc(dishImage(m))}" alt="${esc(m.name)}" onerror="this.src='/logo.svg'" />
+          <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12px;font-weight:700;">${rupees(m.pricePaise)}</span>
+            <button onclick="chg(${m.id}, 1, true)">+ Add</button>
+          </div>
+        </div>`
+      ).join('');
+      document.getElementById('billBox').innerHTML = `
+        <div class="chk-line"><span>Item Total</span><strong>${rupees(totalPaise)}</strong></div>
+        <div class="chk-line" style="font-size:15px;"><strong>To Pay</strong><strong style="color:#22c55e;">${rupees(totalPaise)}</strong></div>`;
+      document.getElementById('submitBtn').textContent = `Place Order · ${rupees(totalPaise)}`;
+    }
+
+    function openCheckout() {
+      if (CART.size === 0) return;
+      renderCheckoutBody();
       document.getElementById('formErr').textContent = '';
       document.getElementById('checkoutModal').classList.add('open');
     }
@@ -329,7 +427,7 @@
       const address = document.getElementById('cAddr').value.trim();
       const notes = document.getElementById('cNotes').value.trim();
       const delVal = document.getElementById('cDelAt').value;
-      const { lines } = cartTotals();
+      const { lines, totalPaise } = cartTotals();
       if (!name || !phone || !area) {
         document.getElementById('formErr').textContent = 'Please enter your Name, Mobile Number, and Area / Location.';
         return;
@@ -363,10 +461,12 @@
           <div><span style="color:var(--muted);">Location</span><strong>${esc(area)}${address ? ' · ' + esc(address) : ''}</strong></div>
           <div><span style="color:var(--muted);">Items</span><strong>${esc(itemsText)}</strong></div>
           <div><span style="color:var(--muted);">Total</span><strong style="color:var(--primary);">${rupees(data.totalPaise)}</strong></div>`;
+        const waBtn = document.getElementById('okWaBtn');
+        if (data.whatsappUrl) { waBtn.href = data.whatsappUrl; waBtn.classList.remove('hidden'); }
       } catch (e) {
         document.getElementById('formErr').textContent = e.message;
       } finally {
-        btn.disabled = false; btn.textContent = 'Confirm & Send Order';
+        btn.disabled = false; btn.textContent = `Place Order · ${rupees(totalPaise)}`;
       }
     }
 

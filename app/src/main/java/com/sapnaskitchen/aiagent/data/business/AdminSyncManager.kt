@@ -111,6 +111,7 @@ class AdminSyncManager @Inject constructor(
                             localCosts[m.id]?.unitCostPaise?.let { put("costPaise", it) }
                             put("isAvailable", m.isAvailable)
                             put("isArchived", m.isArchived)
+                            put("photoUrl", m.photoUrl)
                             put("updatedAt", m.updatedAt)
                         })
                     }
@@ -243,6 +244,7 @@ class AdminSyncManager @Inject constructor(
                     val desc = obj.str("description")
                     val avail = (obj.int("isAvailable") ?: 1) != 0
                     val archived = (obj.int("isArchived") ?: 0) != 0
+                    val photoUrl = obj.str("photoUrl")
                     val costPaise = obj.lng("costPaise")
 
                     val existing = localMenu[name.lowercase()]
@@ -251,7 +253,7 @@ class AdminSyncManager @Inject constructor(
                             MenuItemEntity(
                                 name = name, description = desc, category = category, pricePaise = price,
                                 isVeg = false, isAvailable = avail && !archived, prepTimeMinutes = 45,
-                                createdAt = now, updatedAt = now, isArchived = archived, unit = unit,
+                                photoUrl = photoUrl, createdAt = now, updatedAt = now, isArchived = archived, unit = unit,
                             ),
                         )
                         insertedId
@@ -260,6 +262,7 @@ class AdminSyncManager @Inject constructor(
                             existing.copy(
                                 name = name, description = desc.ifBlank { existing.description }, category = category,
                                 pricePaise = price, isAvailable = avail && !archived, isArchived = archived,
+                                photoUrl = photoUrl.ifBlank { existing.photoUrl },
                                 unit = unit, updatedAt = now,
                             ),
                         )

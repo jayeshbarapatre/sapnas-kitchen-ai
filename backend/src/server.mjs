@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { buildSetupDiagnostics, loadDotEnv, normalizeIndianPhone, readConfig } from './config.mjs';
 import { openDatabase } from './db.mjs';
-import { bearerEquals, verifyMetaSignature, verifyPaymentHmac } from './integrations.mjs';
+import { bearerEquals, sendWhatsAppText, verifyMetaSignature, verifyPaymentHmac } from './integrations.mjs';
 import { createWorkflowEngine } from './workflows.mjs';
 
 function sendJson(res, status, data) {
@@ -115,7 +115,7 @@ export async function createAppServer(envOverride = null) {
       // 1a-3. Public Menu JSON (strictly excludes costPaise / profit)
       if (method === 'GET' && pathname === '/api/public/menu') {
         const rows = await db.all(
-          'SELECT id, name, description, category, unit, "pricePaise", "isAvailable" FROM menu_items WHERE "isArchived" = 0 AND "isAvailable" = 1 ORDER BY category ASC, name ASC',
+          'SELECT id, name, description, category, unit, "pricePaise", "isAvailable", "photoUrl" FROM menu_items WHERE "isArchived" = 0 AND "isAvailable" = 1 ORDER BY category ASC, name ASC',
         );
         return sendJson(res, 200, { menu: rows });
       }
@@ -204,7 +204,21 @@ export async function createAppServer(envOverride = null) {
           createdAt: now,
           updatedAt: now,
         });
-        return sendJson(res, 201, { ok: true, id: ins.id, orderNumber, totalPaise, items: verifiedItems });
+        const itemsWa = verifiedItems.map((i) => `• ${i.quantity}x ${i.name} (${i.unit}) - ₹${Math.round((i.unitPricePaise * i.quantity) / 100)}`).join('\n');
+        const waText = [
+          `🍗 *New Order — Sapna's Kitchen*`,
+          `Order #: ${orderNumber}`,
+          `Name: ${customerName}`,
+          `Mobile: ${phone}`,
+          `Location: ${area}${deliveryAddress ? `, ${deliveryAddress}` : ''}`,
+          gpsLink ? `GPS: ${gpsLink}` : '',
+          `Items:\n${itemsWa}`,
+          `Total: ₹${Math.round(totalPaise / 100)}`,
+          rawNotes ? `Notes: ${rawNotes}` : '',
+        ].filter(Boolean).join('\n');
+        await sendWhatsAppText(cfg, cfg.businessWhatsAppNumber || '+918866021829', waText).catch(() => {});
+        const whatsappUrl = `https://wa.me/918866021829?text=${encodeURIComponent(waText)}`;
+        return sendJson(res, 201, { ok: true, id: ins.id, orderNumber, totalPaise, items: verifiedItems, whatsappUrl });
       }
 
       // 1b. Public Privacy Policy page (required by Meta App Review / Publish)
@@ -512,19 +526,20 @@ export async function createAppServer(envOverride = null) {
             const isAvailable = item.isAvailable === false || item.isAvailable === 0 ? 0 : 1;
             const isArchived = item.isArchived ? 1 : 0;
             const costPaise = item.costPaise == null ? null : Math.round(Number(item.costPaise));
+            const photoUrl = String(item.photoUrl || '').trim();
             const updatedAt = Number(item.updatedAt || now);
             if (isTombstoned('menu', name.toLowerCase(), updatedAt)) continue;
             const existing = await db.get('SELECT * FROM menu_items WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
             if (!existing) {
               await db.insert('menu_items', {
                 name, description, category, pricePaise, isVeg: 0, isAvailable, prepTimeMinutes: 45,
-                photoUrl: '', variantsJson: '[]', addonsJson: '[]', availableUntil: null, isArchived,
+                photoUrl, variantsJson: '[]', addonsJson: '[]', availableUntil: null, isArchived,
                 unit, costPaise, updatedAt,
               });
             } else if (updatedAt >= Number(existing.updatedAt || 0)) {
               await db.run(
-                'UPDATE menu_items SET description=?, category=?, "pricePaise"=?, "isAvailable"=?, "isArchived"=?, unit=?, "costPaise"=?, "updatedAt"=? WHERE id=?',
-                [description || existing.description, category, pricePaise, isAvailable, isArchived, unit, costPaise ?? existing.costPaise, updatedAt, Number(existing.id)],
+                'UPDATE menu_items SET description=?, category=?, "pricePaise"=?, "isAvailable"=?, "isArchived"=?, unit=?, "costPaise"=?, "photoUrl"=?, "updatedAt"=? WHERE id=?',
+                [description || existing.description, category, pricePaise, isAvailable, isArchived, unit, costPaise ?? existing.costPaise, photoUrl || existing.photoUrl || '', updatedAt, Number(existing.id)],
               );
             }
           }
