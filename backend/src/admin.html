@@ -1025,6 +1025,7 @@
     const ICO_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
     const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
     const ICO_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+    const ICO_COOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>';
 
     function renderShSelect(wrapId, options, currentVal, onChange, opts = {}) {
       const wrap = document.getElementById(wrapId);
@@ -1370,7 +1371,8 @@
               ? `Due ${new Date(Number(o.requestedDeliveryAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
               : new Date(Number(o.orderAt || o.createdAt)).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
-            const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
+            const nextLbl = nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`);
+            const nextIco = nextSt === 'PREPARING' ? ICO_COOK : ICO_NEXT;
             return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
@@ -1380,9 +1382,9 @@
               <div class="adv-meta">
                 <span class="badge ${statusBadgeClass(o.status)}">${esc(o.status)} · ${delStr}</span>
                 <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
-                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="viewOrder(${o.id})">View</button>
-                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="editOrder(${o.id})">Edit</button>
-                  <button class="btn btn-sm btn-primary" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
+                  <button class="btn btn-icon" title="View Order" aria-label="View Order" onclick="viewOrder(${o.id})">${ICO_EYE}</button>
+                  <button class="btn btn-icon" title="Edit Order" aria-label="Edit Order" onclick="editOrder(${o.id})">${ICO_EDIT}</button>
+                  <button class="btn btn-icon btn-primary" title="${nextLbl}" aria-label="${nextLbl}" onclick="quickOrderStatus(${o.id}, '${nextSt}')">${nextIco}</button>
                 </div>
               </div>
             </div>`;
@@ -1403,7 +1405,8 @@
             const del = new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
             const remHrs = Math.round(Number(o.reminderMinutesBefore ?? 180) / 60);
             const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : 'DELIVERED'));
-            const nextLbl = nextSt === 'DELIVERED' ? 'Complete' : (nextSt[0] + nextSt.slice(1).toLowerCase());
+            const nextLbl = nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt === 'PREPARING' ? 'Prepare Food' : `Mark ${nextSt[0] + nextSt.slice(1).toLowerCase()}`);
+            const nextIco = nextSt === 'PREPARING' ? ICO_COOK : ICO_NEXT;
             return `<div class="adv-item" style="cursor:pointer;" onclick="viewOrder(${o.id})">
               <div class="adv-top">
                 <div><strong>${esc(o.customerName)}</strong> <span class="card-desc">· ${esc(o.customerPhone)}</span></div>
@@ -1414,8 +1417,9 @@
                 <span class="badge badge-bad">📅 ${del}</span>
                 <div style="display:flex;gap:5px;align-items:center;" onclick="event.stopPropagation()">
                   <span class="badge ${statusBadgeClass(o.status)}">🔔 ${remHrs}h · ${esc(o.status)}</span>
-                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="viewOrder(${o.id})">View</button>
-                  <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;" onclick="quickOrderStatus(${o.id}, '${nextSt}')">→ ${nextLbl}</button>
+                  <button class="btn btn-icon" title="View Order" aria-label="View Order" onclick="viewOrder(${o.id})">${ICO_EYE}</button>
+                  <button class="btn btn-icon" title="Edit Order" aria-label="Edit Order" onclick="editOrder(${o.id})">${ICO_EDIT}</button>
+                  <button class="btn btn-icon btn-primary" title="${nextLbl}" aria-label="${nextLbl}" onclick="quickOrderStatus(${o.id}, '${nextSt}')">${nextIco}</button>
                 </div>
               </div>
             </div>`;
@@ -1804,7 +1808,7 @@
         const del = o.requestedDeliveryAt ? `<br><span class="badge badge-warn">Del: ${new Date(Number(o.requestedDeliveryAt)).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span>` : '';
         const cls = statusBadgeClass(o.status);
         const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-icon" title="Confirm Order" aria-label="Confirm Order" onclick="quickOrderStatus(${o.id},'CONFIRMED')">${ICO_NEXT}</button>`
-          : o.status === 'CONFIRMED' ? `<button class="btn btn-icon" title="Mark Preparing" aria-label="Mark Preparing" onclick="quickOrderStatus(${o.id},'PREPARING')">${ICO_NEXT}</button>`
+          : o.status === 'CONFIRMED' ? `<button class="btn btn-icon" title="Prepare Food" aria-label="Prepare Food" onclick="quickOrderStatus(${o.id},'PREPARING')">${ICO_COOK}</button>`
           : o.status === 'PREPARING' ? `<button class="btn btn-icon" title="Mark Ready" aria-label="Mark Ready" onclick="quickOrderStatus(${o.id},'READY')">${ICO_NEXT}</button>`
           : o.status === 'READY' ? `<button class="btn btn-icon" title="Mark Completed" aria-label="Mark Completed" onclick="quickOrderStatus(${o.id},'DELIVERED')">${ICO_NEXT}</button>` : '';
         return `<tr>
