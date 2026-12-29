@@ -330,6 +330,7 @@
       width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto;
     }
     .sh-modal.sm { max-width: 420px; }
+    .sh-modal.lg { max-width: 840px; }
     .sh-modal-head {
       padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -431,7 +432,7 @@
         <div class="topbar-actions">
           <button id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()" title="Switch Light / Dark mode">🌙 Dark</button>
           <button class="btn btn-sm" onclick="switchTab('menu');openAddMenuModal()">+ Menu Item</button>
-          <button class="btn btn-sm btn-primary" onclick="switchTab('orders')">+ New Order</button>
+          <button class="btn btn-sm btn-primary" onclick="switchTab('orders');openAddOrderModal()">+ New Order</button>
           <button class="btn btn-sm" onclick="loadSnapshot(true)">↻ Sync</button>
         </div>
       </header>
@@ -485,7 +486,7 @@
                     </div>
                     <p class="card-desc">Future scheduled deliveries &amp; reminders</p>
                   </div>
-                  <button class="btn btn-sm btn-primary" onclick="switchTab('orders')">+ Schedule</button>
+                  <button class="btn btn-sm btn-primary" onclick="switchTab('orders');openAddOrderModal()">+ Schedule</button>
                 </div>
                 <div class="card-body" id="dashUpcoming"></div>
               </div>
@@ -502,7 +503,7 @@
                 <p class="card-desc">Add, update, or delete dishes — synced live with your Android app</p>
               </div>
               <div class="sh-filter-bar">
-                <div class="sh-search-wrap" style="min-width:170px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="menuSearch" class="input" placeholder="Filter dishes..." oninput="renderMenu()" /></div>
+                <div class="sh-search-wrap" style="min-width:190px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="menuSearch" class="input" placeholder="Search item name or price..." oninput="renderMenu()" /></div>
                 <div id="menuCatFilterWrap" style="min-width:150px;"></div>
                 <span id="menuCount" class="badge badge-neutral"></span>
                 <button class="btn btn-sm btn-primary" onclick="openAddMenuModal()">+ Add Menu Item</button>
@@ -523,74 +524,15 @@
         <section id="tab-orders" class="hidden">
           <div class="card">
             <div class="card-header">
-              <h2 id="orderFormTitle" class="card-title">Create Order / Advance Booking</h2>
-              <button class="btn btn-sm hidden" id="orderCancelBtn" onclick="resetOrderForm()">Cancel</button>
-            </div>
-            <div class="card-body">
-              <input type="hidden" id="oId" />
-              <div class="form-grid">
-                <div class="field"><label>Customer Name *</label><input id="oName" class="input" placeholder="e.g. Ravi" /></div>
-                <div class="field"><label>Mobile *</label><input id="oPhone" class="input" placeholder="9876543210" /></div>
-                <div class="field"><label>Area</label><input id="oArea" class="input" placeholder="Maninagar" /></div>
-                <div class="field"><label>Address</label><input id="oAddr" class="input" placeholder="Delivery address" /></div>
+              <div>
+                <h2 class="card-title">All Orders &amp; Advance Bookings</h2>
+                <p class="card-desc">Create, edit, filter, or delete orders — synced with Android app</p>
               </div>
-
-              <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                  <strong>Order Items</strong>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <input type="hidden" id="oMenuPick" value="" />
-                    <div id="oMenuPickWrap" style="min-width:220px;"></div>
-                    <input id="oQtyPick" class="input" type="number" value="1" min="1" style="width:72px;" />
-                    <button class="btn btn-sm btn-primary" onclick="addOrderLine()">+ Add Item</button>
-                  </div>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Unit Price (₹)</th><th>Line Total</th><th></th></tr></thead>
-                    <tbody id="orderLinesBody"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div class="form-grid" style="margin-top:12px;">
-                <div class="field"><label>Discount (₹)</label><input id="oDisc" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
-                <div class="field"><label>Delivery Charge (₹)</label><input id="oDelFee" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
-                <div class="field"><label>Order Status</label>
-                  <input type="hidden" id="oStatus" value="CONFIRMED" />
-                  <div id="oStatusSelectWrap"></div>
-                </div>
-                <div class="field"><label>Payment Status</label>
-                  <input type="hidden" id="oPayStatus" value="UNPAID" />
-                  <div id="oPayStatusRadio" class="sh-radio-group"></div>
-                </div>
-                <div class="field"><label>Paid Amount (₹)</label><input id="oPaid" class="input" type="number" value="0" /></div>
-                <div class="field"><label>Payment Method</label>
-                  <input type="hidden" id="oMethod" value="UPI" />
-                  <div id="oMethodRadio" class="sh-radio-group"></div>
-                </div>
-                <div class="field"><label>Booking Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oOrderAt" class="input" type="datetime-local" /></div></div>
-                <div class="field"><label>Requested Delivery Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oDeliveryAt" class="input" type="datetime-local" /></div></div>
-                <div class="field"><label>Reminder Before Delivery</label>
-                  <input type="hidden" id="oReminder" value="180" />
-                  <div id="oReminderSelectWrap"></div>
-                </div>
-                <div class="field"><label>Notes</label><input id="oNotes" class="input" placeholder="Spice level, instructions..." /></div>
-              </div>
-              <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;">
-                <strong id="orderTotalLabel" style="font-size:17px;">Total: ₹0</strong>
-                <button class="btn btn-primary" onclick="saveOrder()">Save Order</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">All Orders</h2>
               <div class="sh-filter-bar">
-                <div class="sh-search-wrap" style="min-width:170px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="orderSearch" class="input" placeholder="Search order or customer..." oninput="renderOrders()" /></div>
+                <div class="sh-search-wrap" style="min-width:200px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="orderSearch" class="input" placeholder="Search order, name, mobile, price..." oninput="renderOrders()" /></div>
                 <div id="orderStatusFilterWrap" style="min-width:155px;"></div>
                 <span id="ordersCount" class="badge badge-neutral"></span>
+                <button class="btn btn-sm btn-primary" onclick="openAddOrderModal()">+ Create Order</button>
               </div>
             </div>
             <div class="card-body">
@@ -607,23 +549,16 @@
         <!-- 4. CUSTOMERS -->
         <section id="tab-customers" class="hidden">
           <div class="card">
-            <div class="card-header"><h2 id="custFormTitle" class="card-title">Add Customer</h2><button class="btn btn-sm hidden" id="custCancelBtn" onclick="resetCustForm()">Cancel</button></div>
-            <div class="card-body">
-              <input type="hidden" id="cId" />
-              <div class="form-grid">
-                <div class="field"><label>Name *</label><input id="cName" class="input" placeholder="Customer name" /></div>
-                <div class="field"><label>Mobile *</label><input id="cPhone" class="input" placeholder="9876543210" /></div>
-                <div class="field"><label>Area</label><input id="cArea" class="input" placeholder="Maninagar" /></div>
-                <div class="field"><label>Address</label><input id="cAddr" class="input" placeholder="Full address" /></div>
-                <div class="field"><label>Notes</label><input id="cNotes" class="input" placeholder="Preferences" /></div>
-              </div>
-              <div style="margin-top:12px;"><button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button></div>
-            </div>
-          </div>
-          <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Customers</h2>
-              <div class="sh-search-wrap" style="max-width:250px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="custSearch" class="input" placeholder="Search name or mobile..." oninput="renderCustomers()" /></div>
+              <div>
+                <h2 class="card-title">Customers</h2>
+                <p class="card-desc">Search by customer name or mobile number</p>
+              </div>
+              <div class="sh-filter-bar">
+                <div class="sh-search-wrap" style="min-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="custSearch" class="input" placeholder="Search customer name or mobile..." oninput="renderCustomers()" /></div>
+                <span id="custCount" class="badge badge-neutral"></span>
+                <button class="btn btn-sm btn-primary" onclick="openAddCustModal()">+ Add Customer</button>
+              </div>
             </div>
             <div class="card-body">
               <div class="table-wrap">
@@ -639,28 +574,17 @@
         <!-- 5. EXPENSES -->
         <section id="tab-expenses" class="hidden">
           <div class="card">
-            <div class="card-header"><h2 id="expFormTitle" class="card-title">Add Expense</h2><button class="btn btn-sm hidden" id="expCancelBtn" onclick="resetExpForm()">Cancel</button></div>
-            <div class="card-body">
-              <input type="hidden" id="eId" />
-              <div class="form-grid">
-                <div class="field"><label>Expense Name *</label><input id="eDesc" class="input" placeholder="e.g. Chicken 10 kg" /></div>
-                <div class="field"><label>Category *</label>
-                  <input type="hidden" id="eCat" value="Chicken" />
-                  <div id="eCatSelectWrap"></div>
-                </div>
-                <div class="field"><label>Amount (₹) *</label><input id="eAmt" class="input" type="number" step="0.01" placeholder="1200" /></div>
-                <div class="field"><label>Date *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="date" /></div></div>
-                <div class="field"><label>Payment Method</label>
-                  <input type="hidden" id="eMethod" value="CASH" />
-                  <div id="eMethodRadio" class="sh-radio-group"></div>
-                </div>
-                <div class="field"><label>Notes</label><input id="eNotes" class="input" placeholder="Optional note" /></div>
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Expenses</h2>
+                <p class="card-desc">Track Chicken, Mutton, Material, Bag, Plastic Container &amp; Petrol expenses</p>
               </div>
-              <div style="margin-top:12px;"><button class="btn btn-primary" onclick="saveExpense()">Save Expense</button></div>
+              <div class="sh-filter-bar">
+                <div class="sh-search-wrap" style="min-width:200px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="expSearch" class="input" placeholder="Search expense, category, amount..." oninput="renderExpenses()" /></div>
+                <span id="expTotal" class="badge badge-neutral"></span>
+                <button class="btn btn-sm btn-primary" onclick="openAddExpModal()">+ Add Expense</button>
+              </div>
             </div>
-          </div>
-          <div class="card">
-            <div class="card-header"><h2 class="card-title">Expenses</h2><span id="expTotal" class="badge badge-neutral"></span></div>
             <div class="card-body">
               <div class="table-wrap">
                 <table>
@@ -730,20 +654,150 @@
     </div>
   </div>
 
-  <!-- MENU DELETE CONFIRMATION MODAL -->
-  <div id="menuDeleteModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeDeleteMenuModal()">
-    <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="delMenuTitle">
+  <!-- ORDER ADD / EDIT MODAL -->
+  <div id="orderModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('orderModal')">
+    <div class="sh-modal lg" role="dialog" aria-modal="true" aria-labelledby="orderFormTitle">
       <div class="sh-modal-head">
-        <h2 id="delMenuTitle" class="card-title">Delete Menu Item</h2>
-        <button type="button" class="sh-modal-close" onclick="closeDeleteMenuModal()" aria-label="Close">×</button>
+        <div>
+          <h2 id="orderFormTitle" class="card-title">Create Order / Advance Booking</h2>
+          <p class="card-desc">Add items, delivery schedule &amp; reminder</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('orderModal')" aria-label="Close">×</button>
       </div>
       <div class="sh-modal-body">
-        <input type="hidden" id="delMenuId" />
-        <p style="margin:0;color:var(--muted-foreground);">Are you sure you want to delete <strong id="delMenuName" style="color:var(--foreground);"></strong>? This removes it from the active menu.</p>
+        <input type="hidden" id="oId" />
+        <div class="form-grid">
+          <div class="field"><label>Customer Name *</label><input id="oName" class="input" placeholder="e.g. Ravi" /></div>
+          <div class="field"><label>Mobile *</label><input id="oPhone" class="input" placeholder="9876543210" /></div>
+          <div class="field"><label>Area</label><input id="oArea" class="input" placeholder="Maninagar" /></div>
+          <div class="field"><label>Address</label><input id="oAddr" class="input" placeholder="Delivery address" /></div>
+        </div>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <strong>Order Items</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <input type="hidden" id="oMenuPick" value="" />
+              <div id="oMenuPickWrap" style="min-width:220px;"></div>
+              <input id="oQtyPick" class="input" type="number" value="1" min="1" style="width:72px;" />
+              <button type="button" class="btn btn-sm btn-primary" onclick="addOrderLine()">+ Add Item</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Unit Price (₹)</th><th>Line Total</th><th></th></tr></thead>
+              <tbody id="orderLinesBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-top:12px;">
+          <div class="field"><label>Discount (₹)</label><input id="oDisc" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
+          <div class="field"><label>Delivery Charge (₹)</label><input id="oDelFee" class="input" type="number" value="0" onchange="renderOrderLines()" /></div>
+          <div class="field"><label>Order Status</label>
+            <input type="hidden" id="oStatus" value="CONFIRMED" />
+            <div id="oStatusSelectWrap"></div>
+          </div>
+          <div class="field"><label>Payment Status</label>
+            <input type="hidden" id="oPayStatus" value="UNPAID" />
+            <div id="oPayStatusRadio" class="sh-radio-group"></div>
+          </div>
+          <div class="field"><label>Paid Amount (₹)</label><input id="oPaid" class="input" type="number" value="0" /></div>
+          <div class="field"><label>Payment Method</label>
+            <input type="hidden" id="oMethod" value="UPI" />
+            <div id="oMethodRadio" class="sh-radio-group"></div>
+          </div>
+          <div class="field"><label>Booking Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oOrderAt" class="input" type="datetime-local" /></div></div>
+          <div class="field"><label>Requested Delivery Date &amp; Time</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="oDeliveryAt" class="input" type="datetime-local" /></div></div>
+          <div class="field"><label>Reminder Before Delivery</label>
+            <input type="hidden" id="oReminder" value="180" />
+            <div id="oReminderSelectWrap"></div>
+          </div>
+          <div class="field"><label>Notes</label><input id="oNotes" class="input" placeholder="Spice level, instructions..." /></div>
+        </div>
+      </div>
+      <div class="sh-modal-foot" style="justify-content:space-between;">
+        <strong id="orderTotalLabel" style="font-size:16px;">Total: ₹0</strong>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" onclick="closeModal('orderModal')">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="saveOrder()">Save Order</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOMER ADD / EDIT MODAL -->
+  <div id="custModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('custModal')">
+    <div class="sh-modal" role="dialog" aria-modal="true" aria-labelledby="custFormTitle">
+      <div class="sh-modal-head">
+        <div>
+          <h2 id="custFormTitle" class="card-title">Add Customer</h2>
+          <p class="card-desc">Saved customers sync automatically with Android</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('custModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <input type="hidden" id="cId" />
+        <div class="form-grid">
+          <div class="field"><label>Name *</label><input id="cName" class="input" placeholder="Customer name" /></div>
+          <div class="field"><label>Mobile *</label><input id="cPhone" class="input" placeholder="9876543210" /></div>
+          <div class="field"><label>Area</label><input id="cArea" class="input" placeholder="Maninagar" /></div>
+          <div class="field"><label>Address</label><input id="cAddr" class="input" placeholder="Full address" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>Notes</label><input id="cNotes" class="input" placeholder="Preferences" /></div>
+        </div>
       </div>
       <div class="sh-modal-foot">
-        <button type="button" class="btn" onclick="closeDeleteMenuModal()">Cancel</button>
-        <button type="button" class="btn btn-destructive" onclick="confirmDeleteMenu()">Delete Item</button>
+        <button type="button" class="btn" onclick="closeModal('custModal')">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveCustomer()">Save Customer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPENSE ADD / EDIT MODAL -->
+  <div id="expModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('expModal')">
+    <div class="sh-modal" role="dialog" aria-modal="true" aria-labelledby="expFormTitle">
+      <div class="sh-modal-head">
+        <div>
+          <h2 id="expFormTitle" class="card-title">Add Expense</h2>
+          <p class="card-desc">Track business &amp; material expenses</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('expModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <input type="hidden" id="eId" />
+        <div class="form-grid">
+          <div class="field"><label>Expense Name *</label><input id="eDesc" class="input" placeholder="e.g. Chicken 10 kg" /></div>
+          <div class="field"><label>Category *</label>
+            <input type="hidden" id="eCat" value="Chicken" />
+            <div id="eCatSelectWrap"></div>
+          </div>
+          <div class="field"><label>Amount (₹) *</label><input id="eAmt" class="input" type="number" step="0.01" placeholder="1200" /></div>
+          <div class="field"><label>Date *</label><div class="sh-date-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input id="eDate" class="input" type="date" /></div></div>
+          <div class="field" style="grid-column:1/-1;"><label>Payment Method</label>
+            <input type="hidden" id="eMethod" value="CASH" />
+            <div id="eMethodRadio" class="sh-radio-group"></div>
+          </div>
+          <div class="field" style="grid-column:1/-1;"><label>Notes</label><input id="eNotes" class="input" placeholder="Optional note" /></div>
+        </div>
+      </div>
+      <div class="sh-modal-foot">
+        <button type="button" class="btn" onclick="closeModal('expModal')">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveExpense()">Save Expense</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARED DELETE CONFIRMATION MODAL -->
+  <div id="confirmDeleteModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('confirmDeleteModal')">
+    <div class="sh-modal sm" role="dialog" aria-modal="true" aria-labelledby="delModalTitle">
+      <div class="sh-modal-head">
+        <h2 id="delModalTitle" class="card-title">Confirm Delete</h2>
+        <button type="button" class="sh-modal-close" onclick="closeModal('confirmDeleteModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <p id="delModalMsg" style="margin:0;color:var(--muted-foreground);"></p>
+      </div>
+      <div class="sh-modal-foot">
+        <button type="button" class="btn" onclick="closeModal('confirmDeleteModal')">Cancel</button>
+        <button type="button" class="btn btn-destructive" onclick="runConfirmDelete()">Delete</button>
       </div>
     </div>
   </div>
@@ -1028,9 +1082,12 @@
         MENU_CAT_FILTER = v; renderMenu();
       });
       const q = (document.getElementById('menuSearch').value || '').trim().toLowerCase();
+      const qNum = q.replace(/[₹,\s]/g, '');
       const filtered = SNAP.menu.filter(m => {
         const catOk = MENU_CAT_FILTER === 'ALL' || (m.category || 'Other') === MENU_CAT_FILTER;
-        const qOk = !q || (m.name || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
+        const priceStr = String(Math.round(Number(m.pricePaise || 0) / 100));
+        const qOk = !q || (m.name || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q)
+          || (m.description || '').toLowerCase().includes(q) || (qNum && priceStr.includes(qNum));
         return catOk && qOk;
       });
       document.getElementById('menuCount').textContent = `${filtered.length} of ${SNAP.menu.length} items`;
@@ -1059,14 +1116,26 @@
       const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick); };
       setPick(curPick);
     }
+    let PENDING_DELETE = null;
+    function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+    function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+    function openDeleteModal(title, msgHtml, fn) {
+      document.getElementById('delModalTitle').textContent = title;
+      document.getElementById('delModalMsg').innerHTML = msgHtml;
+      PENDING_DELETE = fn;
+      openModal('confirmDeleteModal');
+    }
+    async function runConfirmDelete() {
+      const fn = PENDING_DELETE; PENDING_DELETE = null;
+      closeModal('confirmDeleteModal');
+      if (fn) await fn();
+    }
+
     function openAddMenuModal() {
-      resetMenuForm();
-      document.getElementById('menuModal').classList.add('open');
+      resetMenuForm(); openModal('menuModal');
       setTimeout(() => document.getElementById('mName').focus(), 40);
     }
-    function closeMenuModal() {
-      document.getElementById('menuModal').classList.remove('open');
-    }
+    function closeMenuModal() { closeModal('menuModal'); }
     function editMenu(id) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id)); if (!m) return;
       document.getElementById('mId').value = m.id; document.getElementById('mName').value = m.name;
@@ -1105,21 +1174,14 @@
     }
     function deleteMenu(id) {
       const m = SNAP.menu.find(x => Number(x.id) === Number(id));
-      document.getElementById('delMenuId').value = id;
-      document.getElementById('delMenuName').textContent = m ? `${m.name} (${rupees(m.pricePaise)})` : `#${id}`;
-      document.getElementById('menuDeleteModal').classList.add('open');
-    }
-    function closeDeleteMenuModal() {
-      document.getElementById('menuDeleteModal').classList.remove('open');
-    }
-    async function confirmDeleteMenu() {
-      const id = Number(document.getElementById('delMenuId').value);
-      if (!id) return;
-      await api('/api/menu/' + id, { method: 'DELETE' });
-      closeDeleteMenuModal(); toast('Item removed'); await loadSnapshot();
+      const label = m ? `${esc(m.name)} (${rupees(m.pricePaise)})` : `#${id}`;
+      openDeleteModal('Delete Menu Item', `Are you sure you want to delete <strong style="color:var(--foreground);">${label}</strong>?`, async () => {
+        await api('/api/menu/' + id, { method: 'DELETE' });
+        toast('Item removed'); await loadSnapshot();
+      });
     }
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeMenuModal(); closeDeleteMenuModal(); }
+      if (e.key === 'Escape') ['menuModal','orderModal','custModal','expModal','confirmDeleteModal'].forEach(closeModal);
     });
 
     // ORDERS
@@ -1159,6 +1221,10 @@
       document.getElementById('oReminder').value = remVal;
       renderShSelect('oReminderSelectWrap', REMINDER_OPTS, remVal, v => setOrderSelects(document.getElementById('oStatus').value, document.getElementById('oPayStatus').value, document.getElementById('oMethod').value, v));
     }
+    function openAddOrderModal() {
+      resetOrderForm(); openModal('orderModal');
+      setTimeout(() => document.getElementById('oName').focus(), 40);
+    }
     function resetOrderForm() {
       ['oId','oName','oPhone','oArea','oAddr','oNotes'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('oDisc').value = '0'; document.getElementById('oDelFee').value = '0'; document.getElementById('oPaid').value = '0';
@@ -1166,7 +1232,6 @@
       document.getElementById('oOrderAt').value = toLocalInput(Date.now()); document.getElementById('oDeliveryAt').value = '';
       ORDER_LINES = []; renderOrderLines();
       document.getElementById('orderFormTitle').textContent = 'Create Order / Advance Booking';
-      document.getElementById('orderCancelBtn').classList.add('hidden');
     }
     function editOrder(id) {
       const o = SNAP.orders.find(x => Number(x.id) === Number(id)); if (!o) return;
@@ -1181,8 +1246,7 @@
       document.getElementById('oNotes').value = o.notes || '';
       ORDER_LINES = parseItems(o.itemsJson); renderOrderLines();
       document.getElementById('orderFormTitle').textContent = `Edit Order ${o.orderNumber}`;
-      document.getElementById('orderCancelBtn').classList.remove('hidden');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      openModal('orderModal');
     }
     async function saveOrder() {
       const delVal = document.getElementById('oDeliveryAt').value, ordVal = document.getElementById('oOrderAt').value;
@@ -1202,21 +1266,27 @@
         notes: document.getElementById('oNotes').value.trim(),
       };
       await api('/api/business/orders', { method: 'POST', body: JSON.stringify(body) });
-      resetOrderForm(); toast('Order saved'); await loadSnapshot();
+      closeModal('orderModal'); resetOrderForm(); toast('Order saved'); await loadSnapshot();
     }
-    async function deleteOrder(id) {
-      if (!confirm('Delete this order?')) return;
-      await api('/api/business/orders/' + id, { method: 'DELETE' });
-      toast('Order deleted'); await loadSnapshot();
+    function deleteOrder(id) {
+      const o = SNAP.orders.find(x => Number(x.id) === Number(id));
+      const label = o ? `${esc(o.orderNumber)} (${esc(o.customerName)})` : `#${id}`;
+      openDeleteModal('Delete Order', `Are you sure you want to delete order <strong style="color:var(--foreground);">${label}</strong>?`, async () => {
+        await api('/api/business/orders/' + id, { method: 'DELETE' });
+        toast('Order deleted'); await loadSnapshot();
+      });
     }
     function renderOrders() {
       renderShSelect('orderStatusFilterWrap', [['ALL', 'All Statuses'], ...ORDER_STATUS_OPTS], ORDER_STATUS_FILTER, v => {
         ORDER_STATUS_FILTER = v; renderOrders();
       });
       const q = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
+      const qNum = q.replace(/[₹,\s]/g, '');
       const list = SNAP.orders.filter(o => {
         const stOk = ORDER_STATUS_FILTER === 'ALL' || o.status === ORDER_STATUS_FILTER;
-        const qOk = !q || (o.orderNumber || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerPhone || '').includes(q);
+        const totStr = String(Math.round(Number(o.totalPaise || 0) / 100));
+        const qOk = !q || (o.orderNumber || '').toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q)
+          || (o.customerPhone || '').includes(q) || (qNum && totStr.includes(qNum));
         return stOk && qOk;
       });
       document.getElementById('ordersCount').textContent = `${list.length} of ${SNAP.orders.length} orders`;
@@ -1237,10 +1307,13 @@
     }
 
     // CUSTOMERS
+    function openAddCustModal() {
+      resetCustForm(); openModal('custModal');
+      setTimeout(() => document.getElementById('cName').focus(), 40);
+    }
     function resetCustForm() {
       ['cId','cName','cPhone','cArea','cAddr','cNotes'].forEach(i => document.getElementById(i).value = '');
       document.getElementById('custFormTitle').textContent = 'Add Customer';
-      document.getElementById('custCancelBtn').classList.add('hidden');
     }
     function editCustomer(id) {
       const c = SNAP.customers.find(x => Number(x.id) === Number(id)); if (!c) return;
@@ -1248,7 +1321,7 @@
       document.getElementById('cPhone').value = c.phone; document.getElementById('cArea').value = c.area || '';
       document.getElementById('cAddr').value = c.address || ''; document.getElementById('cNotes').value = c.notes || '';
       document.getElementById('custFormTitle').textContent = `Edit Customer #${c.id}`;
-      document.getElementById('custCancelBtn').classList.remove('hidden');
+      openModal('custModal');
     }
     async function saveCustomer() {
       const body = {
@@ -1258,16 +1331,20 @@
         notes: document.getElementById('cNotes').value.trim(),
       };
       await api('/api/business/customers', { method: 'POST', body: JSON.stringify(body) });
-      resetCustForm(); toast('Customer saved'); await loadSnapshot();
+      closeModal('custModal'); resetCustForm(); toast('Customer saved'); await loadSnapshot();
     }
-    async function deleteCustomer(id) {
-      if (!confirm('Delete this customer?')) return;
-      await api('/api/business/customers/' + id, { method: 'DELETE' });
-      toast('Customer deleted'); await loadSnapshot();
+    function deleteCustomer(id) {
+      const c = SNAP.customers.find(x => Number(x.id) === Number(id));
+      const label = c ? `${esc(c.name)} (${esc(c.phone)})` : `#${id}`;
+      openDeleteModal('Delete Customer', `Are you sure you want to delete customer <strong style="color:var(--foreground);">${label}</strong>?`, async () => {
+        await api('/api/business/customers/' + id, { method: 'DELETE' });
+        toast('Customer deleted'); await loadSnapshot();
+      });
     }
     function renderCustomers() {
-      const q = (document.getElementById('custSearch').value || '').toLowerCase();
-      const list = SNAP.customers.filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q) || (c.area||'').toLowerCase().includes(q));
+      const q = (document.getElementById('custSearch').value || '').trim().toLowerCase();
+      const list = SNAP.customers.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.phone||'').includes(q) || (c.area||'').toLowerCase().includes(q) || (c.address||'').toLowerCase().includes(q));
+      document.getElementById('custCount').textContent = `${list.length} of ${SNAP.customers.length}`;
       document.getElementById('custTable').innerHTML = list.map(c => {
         const ords = SNAP.orders.filter(o => o.customerPhone === c.phone && o.status !== 'CANCELLED');
         const spend = ords.reduce((s, o) => s + Number(o.totalPaise||0), 0);
@@ -1295,12 +1372,15 @@
       document.getElementById('eCat').value = n;
       renderShSelect('eCatSelectWrap', opts, n, setExpCat);
     }
+    function openAddExpModal() {
+      resetExpForm(); openModal('expModal');
+      setTimeout(() => document.getElementById('eDesc').focus(), 40);
+    }
     function resetExpForm() {
       ['eId','eDesc','eAmt','eNotes'].forEach(i => document.getElementById(i).value = '');
       setExpCat('Chicken'); document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, 'CASH');
       document.getElementById('expFormTitle').textContent = 'Add Expense';
-      document.getElementById('expCancelBtn').classList.add('hidden');
     }
     function editExpense(id) {
       const e = SNAP.expenses.find(x => Number(x.id) === Number(id)); if (!e) return;
@@ -1310,7 +1390,7 @@
       renderShRadio('eMethodRadio', 'eMethod', PAY_METHOD_OPTS, e.paymentMethod || 'CASH');
       document.getElementById('eNotes').value = e.notes || '';
       document.getElementById('expFormTitle').textContent = `Edit Expense #${e.id}`;
-      document.getElementById('expCancelBtn').classList.remove('hidden');
+      openModal('expModal');
     }
     async function saveExpense() {
       const dStr = document.getElementById('eDate').value || new Date().toISOString().slice(0,10);
@@ -1321,17 +1401,27 @@
         paymentMethod: document.getElementById('eMethod').value, notes: document.getElementById('eNotes').value.trim(),
       };
       await api('/api/business/expenses', { method: 'POST', body: JSON.stringify(body) });
-      resetExpForm(); toast('Expense saved'); await loadSnapshot();
+      closeModal('expModal'); resetExpForm(); toast('Expense saved'); await loadSnapshot();
     }
-    async function deleteExpense(id) {
-      if (!confirm('Delete this expense?')) return;
-      await api('/api/business/expenses/' + id, { method: 'DELETE' });
-      toast('Expense deleted'); await loadSnapshot();
+    function deleteExpense(id) {
+      const e = SNAP.expenses.find(x => Number(x.id) === Number(id));
+      const label = e ? `${esc(e.description)} (${rupees(e.amountPaise)})` : `#${id}`;
+      openDeleteModal('Delete Expense', `Are you sure you want to delete expense <strong style="color:var(--foreground);">${label}</strong>?`, async () => {
+        await api('/api/business/expenses/' + id, { method: 'DELETE' });
+        toast('Expense deleted'); await loadSnapshot();
+      });
     }
     function renderExpenses() {
-      const total = SNAP.expenses.reduce((s, e) => s + Number(e.amountPaise||0), 0);
-      document.getElementById('expTotal').textContent = `${SNAP.expenses.length} entries · ${rupees(total)}`;
-      document.getElementById('expTable').innerHTML = SNAP.expenses.map(e => `
+      const q = (document.getElementById('expSearch').value || '').trim().toLowerCase();
+      const qNum = q.replace(/[₹,\s]/g, '');
+      const list = SNAP.expenses.filter(e => {
+        const amtStr = String(Math.round(Number(e.amountPaise || 0) / 100));
+        return !q || (e.description || '').toLowerCase().includes(q) || normExpCat(e.category).toLowerCase().includes(q)
+          || (e.notes || '').toLowerCase().includes(q) || (qNum && amtStr.includes(qNum));
+      });
+      const total = list.reduce((s, e) => s + Number(e.amountPaise||0), 0);
+      document.getElementById('expTotal').textContent = `${list.length} of ${SNAP.expenses.length} · ${rupees(total)}`;
+      document.getElementById('expTable').innerHTML = list.map(e => `
         <tr>
           <td>#${e.id}</td><td>${new Date(Number(e.spentAt)).toLocaleDateString('en-IN')}</td>
           <td><strong>${esc(e.description)}</strong><br><span class="card-desc">${esc(e.notes)}</span></td>
