@@ -144,6 +144,21 @@ export async function createAppServer(envOverride = null) {
         return sendJson(res, outcome.ok ? 200 : outcome.status || 400, outcome);
       }
 
+      // 4b. Admin Web Dashboard User ID & Password Login
+      if (method === 'POST' && pathname === '/api/admin/login') {
+        const raw = await readRawBody(req);
+        const body = JSON.parse(raw.toString('utf8') || '{}');
+        const user = String(body.username || '').trim();
+        const pass = String(body.password || '');
+        const userOk = user.toLowerCase() === cfg.adminUsername.toLowerCase();
+        const passOk = pass.length === cfg.adminPassword.length &&
+          crypto.timingSafeEqual(Buffer.from(pass, 'utf8'), Buffer.from(cfg.adminPassword, 'utf8'));
+        if (!userOk || !passOk || !cfg.backendApiToken) {
+          return sendJson(res, 401, { error: 'Invalid User ID or Password' });
+        }
+        return sendJson(res, 200, { ok: true, token: cfg.backendApiToken, username: cfg.adminUsername });
+      }
+
       // 5. All `/api/*` Owner App endpoints require Bearer BACKEND_API_TOKEN
       if (pathname.startsWith('/api/')) {
         if (!bearerEquals(req.headers.authorization, cfg.backendApiToken)) {

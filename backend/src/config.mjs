@@ -66,6 +66,8 @@ export function readConfig(env = process.env) {
     allowUnsignedLocalWebhook: String(env.ALLOW_UNSIGNED_LOCAL_WEBHOOK ?? 'false').toLowerCase() === 'true',
 
     backendApiToken: backendToken,
+    adminUsername: (env.ADMIN_USERNAME || 'sapna').trim(),
+    adminPassword: (env.ADMIN_PASSWORD || 'sapna@123').trim(),
     businessName: (env.BUSINESS_NAME || "Sapna's Kitchen").trim(),
     businessWhatsAppNumber: normalizeIndianPhone(env.BUSINESS_WHATSAPP_NUMBER || '+918866021829') || '+918866021829',
     chefWhatsAppNumber: normalizeIndianPhone(env.CHEF_WHATSAPP_NUMBER || '+917490070723') || '+917490070723',

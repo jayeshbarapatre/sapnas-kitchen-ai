@@ -358,18 +358,37 @@
             <div class="brand-icon">SK</div>
             <div>
               <h2 class="card-title">Sapna's Kitchen Admin</h2>
-              <p class="card-desc">Restaurant Business Management System</p>
+              <p class="card-desc">Sign in to manage orders, menu &amp; accounts</p>
             </div>
           </div>
         </div>
       </div>
       <div class="card-body">
-        <div class="field" style="margin-bottom:12px;">
-          <label>Admin API Token (BACKEND_API_TOKEN)</label>
-          <input id="tokenInput" class="input" type="password" placeholder="Paste your token..." onkeydown="if(event.key==='Enter')login()" />
+        <div id="credLoginBox">
+          <div class="field" style="margin-bottom:10px;">
+            <label>User ID</label>
+            <input id="loginUser" class="input" type="text" autocomplete="username" placeholder="Enter User ID" onkeydown="if(event.key==='Enter')login()" />
+          </div>
+          <div class="field" style="margin-bottom:14px;">
+            <label>Password</label>
+            <div style="position:relative;display:flex;align-items:center;">
+              <input id="loginPass" class="input" type="password" autocomplete="current-password" placeholder="Enter Password" style="padding-right:58px;" onkeydown="if(event.key==='Enter')login()" />
+              <button type="button" class="btn btn-sm btn-ghost" onclick="toggleLoginPass()" id="loginPassToggle" style="position:absolute;right:4px;font-size:11.5px;padding:3px 7px;">Show</button>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="login()">Sign in to Dashboard</button>
         </div>
-        <button class="btn btn-primary" style="width:100%;" onclick="login()">Sign in to Dashboard</button>
+        <div id="tokenLoginBox" class="hidden">
+          <div class="field" style="margin-bottom:12px;">
+            <label>Admin API Token (BACKEND_API_TOKEN)</label>
+            <input id="tokenInput" class="input" type="password" placeholder="Paste your token..." onkeydown="if(event.key==='Enter')loginWithToken()" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="loginWithToken()">Sign in with Token</button>
+        </div>
         <p id="loginErr" style="color:var(--primary);font-size:12px;margin:8px 0 0;"></p>
+        <div style="margin-top:12px;text-align:center;">
+          <button type="button" class="btn btn-sm btn-ghost" id="loginModeSwitch" onclick="toggleLoginMode()" style="font-size:12px;color:var(--muted-foreground);">Or sign in with API Token</button>
+        </div>
       </div>
     </div>
   </div>
@@ -923,7 +942,45 @@
       return data;
     }
 
+    function toggleLoginPass() {
+      const inp = document.getElementById('loginPass');
+      const btn = document.getElementById('loginPassToggle');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+    }
+    function toggleLoginMode() {
+      const cred = document.getElementById('credLoginBox');
+      const tok = document.getElementById('tokenLoginBox');
+      const sw = document.getElementById('loginModeSwitch');
+      const useToken = tok.classList.contains('hidden');
+      cred.classList.toggle('hidden', useToken);
+      tok.classList.toggle('hidden', !useToken);
+      sw.textContent = useToken ? 'Back to User ID & Password' : 'Or sign in with API Token';
+      document.getElementById('loginErr').textContent = '';
+    }
     async function login() {
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      if (!username || !password) {
+        document.getElementById('loginErr').textContent = 'Please enter both User ID and Password';
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Invalid User ID or Password');
+        localStorage.setItem(TOKEN_KEY, data.token);
+        await loadSnapshot(false);
+        document.getElementById('loginErr').textContent = '';
+        showApp();
+      } catch (e) { document.getElementById('loginErr').textContent = e.message; }
+    }
+    async function loginWithToken() {
       const val = document.getElementById('tokenInput').value.trim();
       if (!val) return;
       localStorage.setItem(TOKEN_KEY, val);
