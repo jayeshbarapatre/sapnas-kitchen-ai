@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
@@ -61,6 +62,7 @@ import com.sapnaskitchen.aiagent.domain.business.BizStatus
 import com.sapnaskitchen.aiagent.domain.business.Money
 import com.sapnaskitchen.aiagent.domain.model.OrderEvent
 import com.sapnaskitchen.aiagent.domain.repository.OrderRepository
+import com.sapnaskitchen.aiagent.integrations.ExternalApps
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -162,6 +164,15 @@ fun BizOrderDetailScreen(
             Panel(title = "Status", trailing = { Pill(o.status.label, o.status.tone()) }) {
                 if (o.status == BizStatus.RECEIVED) {
                     ActionButton("Accept Order & Notify Customer", { vm.setStatus(BizStatus.CONFIRMED) }, Modifier.fillMaxWidth(), icon = Icons.Filled.DoneAll)
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (o.status == BizStatus.READY) {
+                    ActionButton(
+                        "Book Porter (Copy Drop & Open)",
+                        { ExternalApps.openPorterWithDetails(ctx, o.customerName, o.phone, o.area, o.address) },
+                        Modifier.fillMaxWidth(),
+                        icon = Icons.Filled.LocalShipping,
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 ChipRow {

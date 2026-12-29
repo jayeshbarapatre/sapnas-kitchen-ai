@@ -18,6 +18,20 @@ object ExternalApps {
     fun isInstalled(context: Context, pkg: String): Boolean =
         context.packageManager.getLaunchIntentForPackage(pkg) != null
 
+    /** Copies Pickup (Sapna's Kitchen) + Customer Drop Details to clipboard and opens the Porter app. */
+    fun openPorterWithDetails(context: Context, customerName: String, phone: String, area: String, address: String): Boolean {
+        val dropLoc = listOf(address, area).map { it.trim() }.filter { it.isNotBlank() }.joinToString(", ")
+        val summary = buildString {
+            appendLine("Pickup: Sapna's Kitchen")
+            if (dropLoc.isNotBlank()) appendLine("Drop: $dropLoc")
+            append("Customer: $customerName ($phone)")
+        }
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Porter Drop Details", summary))
+        android.widget.Toast.makeText(context, "Drop details copied! Paste in Porter", android.widget.Toast.LENGTH_LONG).show()
+        return openPorter(context)
+    }
+
     /** Opens the Porter app, or its Play Store page, or the Porter website as a last resort. */
     fun openPorter(context: Context): Boolean {
         context.packageManager.getLaunchIntentForPackage(PORTER)?.let { return start(context, it) }

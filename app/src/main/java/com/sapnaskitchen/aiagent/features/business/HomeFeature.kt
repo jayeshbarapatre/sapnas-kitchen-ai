@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,7 @@ import com.sapnaskitchen.aiagent.domain.business.FinanceEngine
 import com.sapnaskitchen.aiagent.domain.business.FinanceSummary
 import com.sapnaskitchen.aiagent.domain.business.ProductPerformance
 import com.sapnaskitchen.aiagent.domain.business.TrendPoint
+import com.sapnaskitchen.aiagent.integrations.ExternalApps
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -570,9 +572,18 @@ fun OrderRow(
                 }
             }
             androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                val ctx = LocalContext.current
                 Text(rupees(o.totalPaise), style = Biz.num, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 if (o.balancePaise > 0 && o.status != BizStatus.CANCELLED) {
                     Text("Due ${rupeesShort(o.balancePaise)}", fontSize = 10.sp, color = SkBrand.status.danger)
+                }
+                if (o.status == BizStatus.READY) {
+                    TextButton(
+                        onClick = { ExternalApps.openPorterWithDetails(ctx, o.customerName, o.phone, o.area, o.address) },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    ) {
+                        Text("🚚 Porter", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 trailingAction?.let { (label, act) ->
                     TextButton(onClick = act, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {

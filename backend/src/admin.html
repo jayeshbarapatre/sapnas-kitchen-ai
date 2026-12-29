@@ -1114,6 +1114,7 @@
     const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
     const ICO_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
     const ICO_COOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>';
+    const ICO_TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
 
     function renderShSelect(wrapId, options, currentVal, onChange, opts = {}) {
       const wrap = document.getElementById(wrapId);
@@ -1542,6 +1543,7 @@
               <div class="adv-meta">
                 <span class="badge ${statusBadgeClass(o.status)}">${esc(o.status)} · ${delStr}</span>
                 <div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
+                  ${o.status === 'READY' ? `<button class="btn btn-icon" title="Book Porter (Copy Drop & Open)" aria-label="Book Porter" onclick="openPorterForOrder(${o.id})">${ICO_TRUCK}</button>` : ''}
                   <button class="btn btn-icon" title="View Order" aria-label="View Order" onclick="viewOrder(${o.id})">${ICO_EYE}</button>
                   <button class="btn btn-icon" title="Edit Order" aria-label="Edit Order" onclick="editOrder(${o.id})">${ICO_EDIT}</button>
                   <button class="btn btn-icon btn-primary" title="${nextLbl}" aria-label="${nextLbl}" onclick="quickOrderStatus(${o.id}, '${nextSt}')">${nextIco}</button>
@@ -1578,6 +1580,7 @@
                 <span class="badge badge-bad">📅 ${del}</span>
                 <div style="display:flex;gap:5px;align-items:center;" onclick="event.stopPropagation()">
                   <span class="badge ${statusBadgeClass(o.status)}">🔔 ${remHrs}h · ${esc(o.status)}</span>
+                  ${o.status === 'READY' ? `<button class="btn btn-icon" title="Book Porter (Copy Drop & Open)" aria-label="Book Porter" onclick="openPorterForOrder(${o.id})">${ICO_TRUCK}</button>` : ''}
                   <button class="btn btn-icon" title="View Order" aria-label="View Order" onclick="viewOrder(${o.id})">${ICO_EYE}</button>
                   <button class="btn btn-icon" title="Edit Order" aria-label="Edit Order" onclick="editOrder(${o.id})">${ICO_EDIT}</button>
                   <button class="btn btn-icon btn-primary" title="${nextLbl}" aria-label="${nextLbl}" onclick="quickOrderStatus(${o.id}, '${nextSt}')">${nextIco}</button>
@@ -1871,9 +1874,12 @@
         </div>`;
       const nextSt = o.status === 'PENDING' ? 'CONFIRMED' : (o.status === 'CONFIRMED' ? 'PREPARING' : (o.status === 'PREPARING' ? 'READY' : (o.status === 'READY' ? 'DELIVERED' : null)));
       const nextLbl = nextSt === 'CONFIRMED' ? 'Accept Order' : (nextSt === 'DELIVERED' ? 'Mark Completed' : (nextSt ? `→ ${nextSt[0] + nextSt.slice(1).toLowerCase()}` : ''));
-      document.getElementById('ovQuickWrap').innerHTML = nextSt
-        ? `<button type="button" class="btn btn-sm btn-primary" onclick="quickOrderStatus(${o.id},'${nextSt}').then(()=>closeModal('orderViewModal'))">${nextLbl}</button>`
+      const porterHtml = o.status === 'READY'
+        ? `<button type="button" class="btn btn-sm" onclick="openPorterForOrder(${o.id})">🚚 Book Porter</button>`
         : '';
+      document.getElementById('ovQuickWrap').innerHTML = (porterHtml + (nextSt
+        ? `<button type="button" class="btn btn-sm btn-primary" onclick="quickOrderStatus(${o.id},'${nextSt}').then(()=>closeModal('orderViewModal'))">${nextLbl}</button>`
+        : ''));
       document.getElementById('ovEditBtn').onclick = () => { closeModal('orderViewModal'); editOrder(o.id); };
       openModal('orderViewModal');
     }
@@ -1885,6 +1891,15 @@
         toast(`Order marked ${status}`);
       }
       await loadSnapshot();
+    }
+    function openPorterForOrder(id) {
+      const o = (SNAP.orders || []).find(x => Number(x.id) === Number(id));
+      if (!o) return;
+      const dropLoc = [o.deliveryAddress, o.area].filter(Boolean).join(', ');
+      const txt = `Pickup: Sapna's Kitchen\nDrop: ${dropLoc || 'See customer'}\nCustomer: ${o.customerName} (${o.customerPhone})`;
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+      toast('Pickup: Sapna\'s Kitchen & Drop details copied! Opening Porter...');
+      window.open('https://porter.in', '_blank', 'noopener');
     }
     function toggleNotifPanel(e) {
       if (e) e.stopPropagation();
@@ -2036,7 +2051,7 @@
         const nextBtn = o.status === 'PENDING' ? `<button class="btn btn-icon" title="Confirm Order" aria-label="Confirm Order" onclick="quickOrderStatus(${o.id},'CONFIRMED')">${ICO_NEXT}</button>`
           : o.status === 'CONFIRMED' ? `<button class="btn btn-icon" title="Prepare Food" aria-label="Prepare Food" onclick="quickOrderStatus(${o.id},'PREPARING')">${ICO_COOK}</button>`
           : o.status === 'PREPARING' ? `<button class="btn btn-icon" title="Mark Ready" aria-label="Mark Ready" onclick="quickOrderStatus(${o.id},'READY')">${ICO_NEXT}</button>`
-          : o.status === 'READY' ? `<button class="btn btn-icon" title="Mark Completed" aria-label="Mark Completed" onclick="quickOrderStatus(${o.id},'DELIVERED')">${ICO_NEXT}</button>` : '';
+          : o.status === 'READY' ? `<button class="btn btn-icon" title="Book Porter (Copy Drop & Open)" aria-label="Book Porter" onclick="openPorterForOrder(${o.id})">${ICO_TRUCK}</button><button class="btn btn-icon" title="Mark Completed" aria-label="Mark Completed" onclick="quickOrderStatus(${o.id},'DELIVERED')">${ICO_NEXT}</button>` : '';
         return `<tr>
           <td><button type="button" class="btn btn-sm btn-ghost" style="padding:2px 4px;font-weight:700;color:var(--primary);" onclick="viewOrder(${o.id})">${esc(o.orderNumber)}</button></td>
           <td>${esc(o.customerName)}<br><span class="card-desc">${esc(o.customerPhone)}</span></td>
