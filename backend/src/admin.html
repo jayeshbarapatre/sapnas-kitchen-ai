@@ -9,53 +9,54 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/daisyui-themes.css" />
   <style>
-    /* Official DaisyUI v5 Theme Tokens (dynamically updated by applyPreset) */
+    /* Official daisyUI v5 Theme Aliases (light --default, dark --prefersdark, + all 35 daisyUI themes) */
     :root {
-      --background: #191e24;
-      --foreground: #ecf9ff;
-      --card: #1d232a;
-      --card-soft: #15191e;
-      --card-foreground: #ecf9ff;
-      --muted: #15191e;
-      --muted-foreground: rgba(236, 249, 255, 0.68);
-      --border: #15191e;
-      --input: #15191e;
-      --neutral: #09090b;
-      --neutral-foreground: #e4e4e7;
-      --primary: #605dff;
-      --primary-foreground: #edf1fe;
-      --primary-soft: rgba(96, 93, 255, 0.16);
-      --primary-border: rgba(96, 93, 255, 0.42);
-      --secondary: #f43098;
-      --secondary-foreground: #f9e4f0;
-      --secondary-soft: rgba(244, 48, 152, 0.16);
-      --secondary-border: rgba(244, 48, 152, 0.40);
-      --accent: #00d3bb;
-      --accent-foreground: #084d49;
-      --accent-soft: rgba(0, 211, 187, 0.16);
-      --accent-border: rgba(0, 211, 187, 0.40);
-      --info: #00bafe;
-      --info-foreground: #042e49;
-      --info-soft: rgba(0, 186, 254, 0.16);
-      --info-border: rgba(0, 186, 254, 0.40);
-      --success: #00d390;
-      --success-foreground: #004c39;
-      --success-soft: rgba(0, 211, 144, 0.16);
-      --success-border: rgba(0, 211, 144, 0.40);
-      --warning: #fcb700;
-      --warning-foreground: #793205;
-      --warning-soft: rgba(252, 183, 0, 0.16);
-      --warning-border: rgba(252, 183, 0, 0.40);
-      --destructive: #ff627d;
-      --destructive-foreground: #4d0218;
-      --destructive-soft: rgba(255, 98, 125, 0.16);
-      --destructive-border: rgba(255, 98, 125, 0.40);
-      --sidebar-bg: #1d232a;
-      --sidebar-fg: #ecf9ff;
-      --sidebar-muted: rgba(236, 249, 255, 0.68);
-      --topbar-bg: rgba(25, 30, 36, 0.92);
-      --row-hover: #15191e;
+      --background: var(--color-base-200);
+      --foreground: var(--color-base-content);
+      --card: var(--color-base-100);
+      --card-soft: var(--color-base-300);
+      --card-foreground: var(--color-base-content);
+      --muted: var(--color-base-300);
+      --muted-foreground: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+      --border: var(--color-base-300);
+      --input: var(--color-base-300);
+      --neutral: var(--color-neutral);
+      --neutral-foreground: var(--color-neutral-content);
+      --primary: var(--color-primary);
+      --primary-foreground: var(--color-primary-content);
+      --primary-soft: color-mix(in oklab, var(--color-primary) 16%, transparent);
+      --primary-border: color-mix(in oklab, var(--color-primary) 42%, transparent);
+      --secondary: var(--color-secondary);
+      --secondary-foreground: var(--color-secondary-content);
+      --secondary-soft: color-mix(in oklab, var(--color-secondary) 16%, transparent);
+      --secondary-border: color-mix(in oklab, var(--color-secondary) 40%, transparent);
+      --accent: var(--color-accent);
+      --accent-foreground: var(--color-accent-content);
+      --accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent);
+      --accent-border: color-mix(in oklab, var(--color-accent) 40%, transparent);
+      --info: var(--color-info);
+      --info-foreground: var(--color-info-content);
+      --info-soft: color-mix(in oklab, var(--color-info) 16%, transparent);
+      --info-border: color-mix(in oklab, var(--color-info) 40%, transparent);
+      --success: var(--color-success);
+      --success-foreground: var(--color-success-content);
+      --success-soft: color-mix(in oklab, var(--color-success) 16%, transparent);
+      --success-border: color-mix(in oklab, var(--color-success) 40%, transparent);
+      --warning: var(--color-warning);
+      --warning-foreground: var(--color-warning-content);
+      --warning-soft: color-mix(in oklab, var(--color-warning) 16%, transparent);
+      --warning-border: color-mix(in oklab, var(--color-warning) 40%, transparent);
+      --destructive: var(--color-error);
+      --destructive-foreground: var(--color-error-content);
+      --destructive-soft: color-mix(in oklab, var(--color-error) 16%, transparent);
+      --destructive-border: color-mix(in oklab, var(--color-error) 40%, transparent);
+      --sidebar-bg: var(--color-base-100);
+      --sidebar-fg: var(--color-base-content);
+      --sidebar-muted: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+      --topbar-bg: color-mix(in oklab, var(--color-base-200) 92%, transparent);
+      --row-hover: var(--color-base-300);
       --radius: 0.875rem;
       --header-h: 64px;
       --shadow-xs: none;
@@ -213,11 +214,25 @@
     @keyframes sh-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
     .sh-select.open .sh-select-menu { display: block; animation: sh-pop-in 0.12s ease-out; }
     .sh-select-up .sh-select-menu { top: auto; bottom: calc(100% + 4px); max-height: 310px; }
-    .daisy-swatch {
-      display: grid; grid-template-columns: repeat(2, 5px); gap: 2px;
-      padding: 3px; border-radius: 5px; border: 1px solid rgba(128,128,128,0.25); flex-shrink: 0;
+    .daisy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .daisy-card {
+      width: 100%; border-radius: 10px; overflow: hidden; padding: 0; text-align: left; cursor: pointer;
+      display: grid; grid-template-columns: 16px 1fr; border: 1px solid var(--color-base-300);
+      background: var(--color-base-100); color: var(--color-base-content);
+      transition: transform 0.12s ease, outline-color 0.12s ease;
     }
-    .daisy-swatch i { width: 5px; height: 5px; border-radius: 999px; display: block; }
+    .daisy-card:hover { transform: translateY(-1px); }
+    .daisy-card.active { outline: 2px solid var(--color-base-content); outline-offset: 1px; }
+    .daisy-strip { display: grid; grid-template-rows: 1fr 1fr; height: 100%; }
+    .daisy-strip i:first-child { background: var(--color-base-200); display: block; }
+    .daisy-strip i:last-child { background: var(--color-base-300); display: block; }
+    .daisy-body { padding: 8px 9px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .daisy-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .daisy-chips { display: flex; gap: 3px; }
+    .daisy-chip {
+      width: 18px; height: 18px; border-radius: 4px; font-size: 10px; font-weight: 700;
+      display: grid; place-items: center; line-height: 1;
+    }
     .sh-select-item {
       width: 100%; border: 0; background: transparent; color: var(--foreground);
       padding: 7px 10px; border-radius: 6px; font-size: 13px; text-align: left; cursor: pointer;
@@ -248,8 +263,6 @@
     }
 
     /* shadcn/ui Date & Time Picker Wrapper */
-    :root[data-theme="dark"] input[type="date"], :root[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark; }
-    :root[data-theme="light"] input[type="date"], :root[data-theme="light"] input[type="datetime-local"] { color-scheme: light; }
     .sh-date-wrap { position: relative; display: flex; align-items: center; }
     .sh-date-wrap svg { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; }
     .sh-date-wrap .input { padding-left: 32px; font-variant-numeric: tabular-nums; }
@@ -537,13 +550,7 @@
       </button>
 
       <div class="sidebar-foot">
-        <div style="background:var(--card-soft);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span class="nav-group" style="padding:0;">Appearance</span>
-            <button id="themeToggleBtn" class="btn btn-sm" style="height:26px;font-size:11px;padding:0 8px;gap:4px;" onclick="toggleTheme()" title="Switch Light / Dark mode"></button>
-          </div>
-          <div id="themePresetWrap" class="sh-select-up" title="DaisyUI Theme"></div>
-        </div>
+        <button type="button" id="sidebarThemeBtn" class="daisy-card" style="margin-bottom:10px;" onclick="openThemeModal()" title="Change daisyUI Theme"></button>
         <button class="nav-item" onclick="logout()" style="color:var(--destructive)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           Sign out
@@ -1065,6 +1072,26 @@
     </div>
   </div>
 
+  <!-- DAISYUI THEME GALLERY MODAL -->
+  <div id="themeGalleryModal" class="sh-modal-backdrop" onclick="if(event.target===this)closeModal('themeGalleryModal')">
+    <div class="sh-modal lg" role="dialog" aria-modal="true" aria-labelledby="daisyModalTitle">
+      <div class="sh-modal-head">
+        <div>
+          <h2 id="daisyModalTitle" class="card-title">daisyUI Themes</h2>
+          <p class="card-desc">Official daisyUI color palettes — syncs with Customer Menu &amp; Android App</p>
+        </div>
+        <button type="button" class="sh-modal-close" onclick="closeModal('themeGalleryModal')" aria-label="Close">×</button>
+      </div>
+      <div class="sh-modal-body">
+        <div class="sh-filter-bar" style="margin-bottom:12px;">
+          <div class="sh-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="daisySearchInp" class="input" placeholder="Search 35 daisyUI themes..." oninput="renderThemeGallery()" /></div>
+          <button type="button" id="daisyAutoBtn" class="btn btn-sm" onclick="selectDaisyTheme('')">Auto (light / dark)</button>
+        </div>
+        <div id="daisyGalleryGrid" class="daisy-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- RIGHT-SIDE NOTIFICATIONS CANVAS DRAWER -->
   <div id="notifDrawerBackdrop" class="notif-drawer-backdrop" onclick="closeNotifDrawer()"></div>
   <aside id="notifDrawer" class="notif-drawer" aria-label="Notifications">
@@ -1083,101 +1110,66 @@
 
   <script>
     const TOKEN_KEY = 'sk_admin_token';
-    const THEME_KEY = 'sk_admin_theme';
-    const PRESET_KEY = 'sk_theme_preset';
-    const ICO_SUN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
-    const ICO_MOON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
-    const DAISY_THEMES = {"light":{"scheme":"light","b1":"#ffffff","b2":"#f8f8f8","b3":"#eeeeee","bc":"#18181b","p":"#422ad5","pc":"#e0e7ff","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"dark":{"scheme":"dark","b1":"#1d232a","b2":"#191e24","b3":"#15191e","bc":"#ecf9ff","p":"#605dff","pc":"#edf1fe","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"cupcake":{"scheme":"light","b1":"#faf7f5","b2":"#efeae6","b3":"#e7e2df","bc":"#291334","p":"#44ebd3","pc":"#005d58","s":"#f9cbe5","sc":"#a0004a","a":"#ffd6a7","ac":"#9f2d00","n":"#262629","nc":"#e4e4e7","inf":"#00a4f2","infc":"#042e49","su":"#00ba7b","suc":"#002c21","wa":"#eeaf00","wac":"#411e03","er":"#fe1c55","erc":"#4d0218"},"bumblebee":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#e4e4e4","bc":"#161616","p":"#fdc700","pc":"#733e0a","s":"#ff8904","sc":"#7c2808","a":"#000000","ac":"#ffffff","n":"#433f3a","nc":"#e6e4e3","inf":"#00bafe","infc":"#014a70","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"emerald":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#333c4d","p":"#66cc8a","pc":"#223d30","s":"#377cfb","sc":"#ffffff","a":"#f68067","ac":"#000000","n":"#333c4d","nc":"#f9fafb","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"corporate":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#181a2a","p":"#0082ce","pc":"#ffffff","s":"#61738d","sc":"#ffffff","a":"#009689","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#0090b5","infc":"#ffffff","su":"#00a43b","suc":"#ffffff","wa":"#fdc700","wac":"#000000","er":"#ff6266","erc":"#000000"},"synthwave":{"scheme":"dark","b1":"#09002f","b2":"#120b3d","b3":"#1c184b","bc":"#a1b1ff","p":"#f861b4","pc":"#500323","s":"#71d1fe","sc":"#042e49","a":"#ff8904","ac":"#421104","n":"#422ad5","nc":"#c6d2ff","inf":"#00bafe","infc":"#042e49","su":"#00d3bb","suc":"#002d2c","wa":"#fede1c","wac":"#733e0a","er":"#ec8c78","erc":"#201047"},"retro":{"scheme":"light","b1":"#ece3ca","b2":"#e4d8b4","b3":"#dbca9b","bc":"#793205","p":"#ff9fa0","pc":"#801518","s":"#b7f6cd","sc":"#00642e","a":"#d08700","ac":"#793205","n":"#56524c","nc":"#d4d0ce","inf":"#0082ce","infc":"#fef2c6","su":"#00776f","suc":"#fef2c6","wa":"#f34700","wac":"#fef2c6","er":"#ff6266","erc":"#7c2808"},"cyberpunk":{"scheme":"light","b1":"#fff248","b2":"#f7e83a","b3":"#e3d40e","bc":"#000000","p":"#ff6596","pc":"#180408","s":"#00e8ff","sc":"#001316","a":"#ce74ff","ac":"#0f0517","n":"#111a3b","nc":"#fff248","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"valentine":{"scheme":"light","b1":"#fcf2f8","b2":"#f9e4f0","b3":"#f9cbe5","bc":"#c5005a","p":"#f43098","pc":"#ffffff","s":"#ab44ff","sc":"#f8f3fd","a":"#71d1fe","ac":"#014a70","n":"#830c41","nc":"#f9cbe5","inf":"#51e8fb","infc":"#005889","su":"#5ce8b3","suc":"#006044","wa":"#ff8904","wac":"#421104","er":"#f82834","erc":"#fef2f2"},"halloween":{"scheme":"dark","b1":"#1b1816","b2":"#0b0908","b3":"#000000","bc":"#cdcdcd","p":"#ff8f00","pc":"#131616","s":"#7a00c2","sc":"#e3d4f6","a":"#42aa00","ac":"#000000","n":"#2f1b05","nc":"#d2ccc7","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#110500","er":"#f35248","erc":"#140202"},"garden":{"scheme":"light","b1":"#e9e7e7","b2":"#d4d2d2","b3":"#bebdbd","bc":"#100f0f","p":"#fe0075","pc":"#ffffff","s":"#8e4162","sc":"#ead7de","a":"#5c7f67","ac":"#ffffff","n":"#291e00","nc":"#e9e7e7","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"forest":{"scheme":"dark","b1":"#1b1717","b2":"#161212","b3":"#110d0d","bc":"#cac9c9","p":"#1fb854","pc":"#000000","s":"#1eb88e","sc":"#000c07","a":"#1fb8ab","ac":"#010c0b","n":"#19362d","nc":"#cdd3d1","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"aqua":{"scheme":"dark","b1":"#1a368b","b2":"#162455","b3":"#091444","bc":"#b8e6fe","p":"#13ecf3","pc":"#015355","s":"#966fb3","sc":"#f2f0fc","a":"#ffe999","ac":"#161309","n":"#05176c","nc":"#90baff","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#431700","er":"#ff7265","erc":"#180403"},"lofi":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#000000","p":"#0d0d0d","pc":"#ffffff","s":"#1a1919","sc":"#ffffff","a":"#262626","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#5fcfdd","infc":"#031011","su":"#69fec3","suc":"#04160e","wa":"#ffce69","wac":"#170f04","er":"#ff9181","erc":"#180706"},"pastel":{"scheme":"light","b1":"#ffffff","b2":"#f9fafb","b3":"#e5e6e7","bc":"#161616","p":"#e9d4ff","pc":"#8000d9","s":"#feccd2","sc":"#c50035","a":"#a3f2ce","ac":"#007853","n":"#61738d","nc":"#dfe5ed","inf":"#51e8fb","infc":"#007595","su":"#7af1a7","suc":"#008033","wa":"#ffb667","wac":"#c93400","er":"#ff9fa0","erc":"#bf0004"},"fantasy":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#1f2937","p":"#6d0076","pc":"#e3cee4","s":"#0075c2","sc":"#cfe4f4","a":"#ff8600","ac":"#180600","n":"#1f2937","nc":"#cdd0d3","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"wireframe":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#161616","p":"#d4d4d4","pc":"#242424","s":"#d4d4d4","sc":"#242424","a":"#d4d4d4","ac":"#242424","n":"#d4d4d4","nc":"#242424","inf":"#005889","infc":"#b8e6fe","su":"#006044","suc":"#a3f2ce","wa":"#963b00","wac":"#fde484","er":"#9d0410","erc":"#fec8c8"},"black":{"scheme":"dark","b1":"#000000","b2":"#141414","b3":"#1b1b1b","bc":"#d6d6d6","p":"#3a3a3a","pc":"#ffffff","s":"#3a3a3a","sc":"#ffffff","a":"#3a3a3a","ac":"#ffffff","n":"#3a3a3a","nc":"#ffffff","inf":"#0000ff","infc":"#c6dbff","su":"#028002","suc":"#d3e6d0","wa":"#ffff00","wac":"#161600","er":"#ff0301","erc":"#160000"},"luxury":{"scheme":"dark","b1":"#09090b","b2":"#171618","b3":"#1e1d1f","bc":"#dca54d","p":"#ffffff","pc":"#161616","s":"#152747","sc":"#cbd0d7","a":"#513448","ac":"#dad3d7","n":"#331800","nc":"#ffe7a4","inf":"#67c6ff","infc":"#040e16","su":"#87d03a","suc":"#061001","wa":"#e2d563","wac":"#121003","er":"#ff6f6f","erc":"#160404"},"dracula":{"scheme":"dark","b1":"#282a36","b2":"#232530","b3":"#1f202a","bc":"#f8f8f3","p":"#ff79c6","pc":"#16050e","s":"#bd93f9","sc":"#0d0815","a":"#ffb86c","ac":"#160d04","n":"#414558","nc":"#d6d7db","inf":"#8be9fd","infc":"#071316","su":"#51fa7b","suc":"#021505","wa":"#f1fa8c","wac":"#141507","er":"#ff5555","erc":"#160202"},"cmyk":{"scheme":"light","b1":"#ffffff","b2":"#eeeeee","b3":"#dedede","bc":"#161616","p":"#45aeee","pc":"#020b13","s":"#e8488a","sc":"#130207","a":"#fff234","ac":"#161401","n":"#1a1a1a","nc":"#cbcbcb","inf":"#4ba8c0","infc":"#020a0d","su":"#823290","suc":"#e6d5e9","wa":"#ee8134","wac":"#130601","er":"#e93f33","erc":"#130101"},"autumn":{"scheme":"light","b1":"#f1f1f1","b2":"#dbdbdb","b3":"#c5c5c5","bc":"#141414","p":"#8c0327","pc":"#edd0d0","s":"#d85251","sc":"#110202","a":"#d59b6b","ac":"#100904","n":"#826a5c","nc":"#e5e0dd","inf":"#44adbb","infc":"#020b0d","su":"#499380","suc":"#020806","wa":"#e97f16","wac":"#130600","er":"#d40014","erc":"#ffd4d1"},"business":{"scheme":"dark","b1":"#202020","b2":"#1c1c1c","b3":"#181818","bc":"#cdcdcd","p":"#1c4e80","pc":"#d0dae5","s":"#7c909a","sc":"#050708","a":"#ea6947","ac":"#130402","n":"#23282e","nc":"#cecfd0","inf":"#0291d5","infc":"#000710","su":"#6bb187","suc":"#040b07","wa":"#dbae5a","wac":"#110b03","er":"#ac3e31","erc":"#f2d8d4"},"acid":{"scheme":"light","b1":"#f8f8f8","b2":"#eeeeee","b3":"#e1e1e1","bc":"#000000","p":"#ff00ff","pc":"#180017","s":"#ff6e00","sc":"#180400","a":"#c8ff00","ac":"#0f1600","n":"#140151","nc":"#c7cadc","inf":"#007fff","infc":"#000616","su":"#00ff8a","suc":"#001607","wa":"#ffe200","wac":"#161200","er":"#ff0000","erc":"#190000"},"lemonade":{"scheme":"light","b1":"#f8fdef","b2":"#e1e6d9","b3":"#cbcfc3","bc":"#151614","p":"#419400","pc":"#010800","s":"#bdc000","sc":"#0d0e00","a":"#edd000","ac":"#141000","n":"#343300","nc":"#d2d3c7","inf":"#b1d9e9","infc":"#0c1113","su":"#b9dbc6","suc":"#0d110e","wa":"#d7d3b0","wac":"#11100c","er":"#efc6c2","erc":"#140e0e"},"night":{"scheme":"dark","b1":"#0f172a","b2":"#0c1425","b3":"#0a1120","bc":"#c9cbd0","p":"#3abdf7","pc":"#010d15","s":"#818cf8","sc":"#060715","a":"#f471b5","ac":"#14040c","n":"#1e293b","nc":"#cdd0d4","inf":"#0ca5e9","infc":"#000000","su":"#2fd4bf","suc":"#01100d","wa":"#f4bf51","wac":"#140d02","er":"#fb7085","erc":"#150406"},"coffee":{"scheme":"dark","b1":"#261b25","b2":"#1e151d","b3":"#120a11","bc":"#c59f61","p":"#db924c","pc":"#110802","s":"#273e3f","sc":"#d0d5d5","a":"#11576d","ac":"#d0dbe0","n":"#120c12","nc":"#c9c7c9","inf":"#8ecac1","infc":"#070f0e","su":"#9db787","suc":"#090c07","wa":"#ffd260","wac":"#161003","er":"#fc9581","erc":"#150806"},"winter":{"scheme":"light","b1":"#ffffff","b2":"#f2f7fe","b3":"#e3e9f4","bc":"#394e6a","p":"#0069ff","pc":"#cee4ff","s":"#463aa2","sc":"#d5d7ee","a":"#c148ac","ac":"#0e020b","n":"#021431","nc":"#c5cbd2","inf":"#94e7fb","infc":"#081315","su":"#81cfd1","suc":"#060f10","wa":"#efd7bc","wac":"#14110d","er":"#e58b8b","erc":"#120707"},"dim":{"scheme":"dark","b1":"#2a303c","b2":"#242933","b3":"#20252e","bc":"#b2ccd6","p":"#9fe88d","pc":"#091307","s":"#ff7d5d","sc":"#160503","a":"#c792e9","ac":"#0e0813","n":"#1c212b","nc":"#b2ccd6","inf":"#28ebff","infc":"#011316","su":"#62efbd","suc":"#03140d","wa":"#efd057","wac":"#141003","er":"#ffae9b","erc":"#160b09"},"nord":{"scheme":"light","b1":"#eceff4","b2":"#e5e9f0","b3":"#d8dee9","bc":"#2e3440","p":"#5e81ac","pc":"#03060b","s":"#81a1c1","sc":"#06090d","a":"#88c0d0","ac":"#070d10","n":"#4c566a","nc":"#d8dee9","inf":"#b48ead","infc":"#0c070b","su":"#a3be8d","suc":"#0a0d07","wa":"#ebcb8b","wac":"#130f07","er":"#bf616a","erc":"#0d0304"},"sunset":{"scheme":"dark","b1":"#121c22","b2":"#0e171e","b3":"#091319","bc":"#9fb9d0","p":"#ff865b","pc":"#160603","s":"#fd6f9c","sc":"#160409","a":"#b387fa","ac":"#0c0615","n":"#1b262c","nc":"#94a0a9","inf":"#89e0eb","infc":"#071213","su":"#addfad","suc":"#0b120b","wa":"#f1c892","wac":"#140f08","er":"#ffbbbd","erc":"#160d0d"},"caramellatte":{"scheme":"light","b1":"#fff7ed","b2":"#feecd3","b3":"#ffd6a7","bc":"#7c2808","p":"#000000","pc":"#ffffff","s":"#370a00","sc":"#ffd6a7","a":"#8c3f27","ac":"#ffd6a7","n":"#c93400","nc":"#fff7ed","inf":"#193ab7","infc":"#ffd6a7","su":"#006044","suc":"#ffd6a7","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"abyss":{"scheme":"dark","b1":"#001e29","b2":"#00111d","b3":"#000611","bc":"#ffd6a7","p":"#bdff00","pc":"#427600","s":"#cebef4","sc":"#564775","a":"#505050","ac":"#f8f8f8","n":"#003843","nc":"#ffd6a7","inf":"#00bafe","infc":"#042e49","su":"#01df72","suc":"#022d14","wa":"#ffbf00","wac":"#854200","er":"#f04e4f","erc":"#690000"},"silk":{"scheme":"light","b1":"#f7f5f3","b2":"#f3ede9","b3":"#e2ddd9","bc":"#4b4743","p":"#1c1c29","pc":"#e1ff00","s":"#1c1c29","sc":"#ff7700","a":"#1c1c29","ac":"#00fff8","n":"#161616","nc":"#c2bdb9","inf":"#78c8ff","infc":"#003162","su":"#afd89e","suc":"#052800","wa":"#efc375","wac":"#714900","er":"#ff7878","erc":"#800001"}};
-    function daisySwatchHtml(t) {
-      return `<span class="daisy-swatch" style="background:${t.b1};"><i style="background:${t.bc};"></i><i style="background:${t.p};"></i><i style="background:${t.s};"></i><i style="background:${t.a};"></i></span>`;
-    }
-    const THEME_PRESETS = Object.entries(DAISY_THEMES).map(([k, t]) => [k, k, daisySwatchHtml(t)]);
+    const PRESET_KEY = 'sk_daisy_theme';
+    try { localStorage.removeItem('sk_admin_theme'); localStorage.removeItem('sk_theme_preset'); } catch {}
+    const DAISY_THEME_NAMES = ['light','dark','cupcake','bumblebee','emerald','corporate','synthwave','retro','cyberpunk','valentine','halloween','garden','forest','aqua','lofi','pastel','fantasy','wireframe','black','luxury','dracula','cmyk','autumn','business','acid','lemonade','night','coffee','winter','dim','nord','sunset','caramellatte','abyss','silk'];
     let SNAP = { menu: [], customers: [], orders: [], expenses: [] };
 
+    function daisyChipsHtml() {
+      return '<div class="daisy-chips">'
+        + '<span class="daisy-chip" style="background:var(--color-primary);color:var(--color-primary-content);">A</span>'
+        + '<span class="daisy-chip" style="background:var(--color-secondary);color:var(--color-secondary-content);">A</span>'
+        + '<span class="daisy-chip" style="background:var(--color-accent);color:var(--color-accent-content);">A</span>'
+        + '<span class="daisy-chip" style="background:var(--color-neutral);color:var(--color-neutral-content);">A</span>'
+        + '</div>';
+    }
     function applyPreset(name) {
-      const key = DAISY_THEMES[name] ? name : 'dark';
-      const d = DAISY_THEMES[key];
-      const st = document.documentElement.style;
-      const toRgba = (hex, a) => {
-        const h = hex.replace('#', '');
-        const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
-        return `rgba(${r},${g},${b},${a})`;
-      };
-      document.documentElement.setAttribute('data-theme', d.scheme);
-      document.documentElement.setAttribute('data-preset', key);
-      st.colorScheme = d.scheme;
-      localStorage.setItem(THEME_KEY, d.scheme);
-      localStorage.setItem(PRESET_KEY, key);
-      st.setProperty('--background', d.b2);
-      st.setProperty('--foreground', d.bc);
-      st.setProperty('--card', d.b1);
-      st.setProperty('--card-soft', d.b3);
-      st.setProperty('--card-foreground', d.bc);
-      st.setProperty('--muted', d.b3);
-      st.setProperty('--muted-foreground', toRgba(d.bc, 0.68));
-      st.setProperty('--border', d.b3);
-      st.setProperty('--input', d.b3);
-      st.setProperty('--neutral', d.n);
-      st.setProperty('--neutral-foreground', d.nc);
-      st.setProperty('--primary', d.p);
-      st.setProperty('--primary-foreground', d.pc);
-      st.setProperty('--primary-soft', toRgba(d.p, 0.16));
-      st.setProperty('--primary-border', toRgba(d.p, 0.42));
-      st.setProperty('--secondary', d.s);
-      st.setProperty('--secondary-foreground', d.sc);
-      st.setProperty('--secondary-soft', toRgba(d.s, 0.16));
-      st.setProperty('--secondary-border', toRgba(d.s, 0.40));
-      st.setProperty('--accent', d.a);
-      st.setProperty('--accent-foreground', d.ac);
-      st.setProperty('--accent-soft', toRgba(d.a, 0.16));
-      st.setProperty('--accent-border', toRgba(d.a, 0.40));
-      st.setProperty('--info', d.inf);
-      st.setProperty('--info-foreground', d.infc);
-      st.setProperty('--info-soft', toRgba(d.inf, 0.16));
-      st.setProperty('--info-border', toRgba(d.inf, 0.40));
-      st.setProperty('--success', d.su);
-      st.setProperty('--success-foreground', d.suc);
-      st.setProperty('--success-soft', toRgba(d.su, 0.16));
-      st.setProperty('--success-border', toRgba(d.su, 0.40));
-      st.setProperty('--warning', d.wa);
-      st.setProperty('--warning-foreground', d.wac);
-      st.setProperty('--warning-soft', toRgba(d.wa, 0.16));
-      st.setProperty('--warning-border', toRgba(d.wa, 0.40));
-      st.setProperty('--destructive', d.er);
-      st.setProperty('--destructive-foreground', d.erc);
-      st.setProperty('--destructive-soft', toRgba(d.er, 0.16));
-      st.setProperty('--destructive-border', toRgba(d.er, 0.40));
-      st.setProperty('--sidebar-bg', d.b1);
-      st.setProperty('--sidebar-fg', d.bc);
-      st.setProperty('--sidebar-muted', toRgba(d.bc, 0.68));
-      st.setProperty('--topbar-bg', toRgba(d.b2, 0.92));
-      st.setProperty('--row-hover', d.b3);
-      const btn = document.getElementById('themeToggleBtn');
-      if (btn) btn.innerHTML = d.scheme === 'dark' ? `${ICO_SUN}<span>Light</span>` : `${ICO_MOON}<span>Dark</span>`;
-    }
-    function applyTheme(t) {
-      applyPreset(t === 'light' ? 'light' : 'dark');
-    }
-    function renderPresetPicker() {
-      const raw = localStorage.getItem(PRESET_KEY);
-      const cur = DAISY_THEMES[raw] ? raw : 'dark';
-      if (typeof renderShSelect === 'function') {
-        renderShSelect('themePresetWrap', THEME_PRESETS, cur, v => {
-          applyPreset(v);
-          renderPresetPicker();
-          if (token()) api('/api/business/theme', { method: 'POST', body: JSON.stringify({ theme: v }), _silent: true }).catch(() => {});
-          toast(`Theme: ${v}`);
-        }, { searchable: true, placeholder: 'Search 35 themes...' });
+      const clean = String(name || '').trim().toLowerCase();
+      const valid = DAISY_THEME_NAMES.includes(clean) ? clean : '';
+      if (valid) {
+        document.documentElement.setAttribute('data-theme', valid);
+        localStorage.setItem(PRESET_KEY, valid);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem(PRESET_KEY, '');
       }
+      renderThemeButton();
     }
-    function toggleTheme() {
-      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-      const next = cur === 'dark' ? 'light' : 'dark';
-      applyPreset(next);
-      renderPresetPicker();
-      if (token()) api('/api/business/theme', { method: 'POST', body: JSON.stringify({ theme: next }), _silent: true }).catch(() => {});
+    function renderThemeButton() {
+      const btn = document.getElementById('sidebarThemeBtn');
+      if (!btn) return;
+      const cur = localStorage.getItem(PRESET_KEY) || '';
+      const label = cur || 'auto (light / dark)';
+      btn.innerHTML = `<div class="daisy-strip"><i></i><i></i></div><div class="daisy-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span class="daisy-name">${esc(label)}</span><span style="font-size:10px;opacity:0.68;">Theme</span></div>${daisyChipsHtml()}</div>`;
     }
-    applyPreset(localStorage.getItem(PRESET_KEY) || 'dark');
+    function openThemeModal() {
+      const inp = document.getElementById('daisySearchInp');
+      if (inp) inp.value = '';
+      renderThemeGallery();
+      openModal('themeGalleryModal');
+    }
+    function renderThemeGallery() {
+      const grid = document.getElementById('daisyGalleryGrid');
+      if (!grid) return;
+      const cur = localStorage.getItem(PRESET_KEY) || '';
+      const autoBtn = document.getElementById('daisyAutoBtn');
+      if (autoBtn) autoBtn.className = `btn btn-sm ${cur === '' ? 'btn-primary' : ''}`;
+      const q = (document.getElementById('daisySearchInp')?.value || '').trim().toLowerCase();
+      grid.innerHTML = DAISY_THEME_NAMES.filter(n => !q || n.includes(q)).map(n => `
+        <button type="button" class="daisy-card ${cur === n ? 'active' : ''}" data-theme="${n}" onclick="selectDaisyTheme('${n}')">
+          <div class="daisy-strip"><i></i><i></i></div>
+          <div class="daisy-body"><div class="daisy-name">${n}</div>${daisyChipsHtml()}</div>
+        </button>`).join('');
+    }
+    function selectDaisyTheme(name) {
+      applyPreset(name);
+      renderThemeGallery();
+      const savedVal = localStorage.getItem(PRESET_KEY) || '';
+      if (token()) api('/api/business/theme', { method: 'POST', body: JSON.stringify({ theme: savedVal }), _silent: true }).catch(() => {});
+      closeModal('themeGalleryModal');
+      toast(savedVal ? `daisyUI theme: ${savedVal}` : 'daisyUI theme: Auto (light / dark)');
+    }
+    applyPreset(localStorage.getItem(PRESET_KEY) || '');
     let ORDER_LINES = [];
     let DASH_PERIOD = 'THIS_MONTH';
     let REP_PERIOD = 'THIS_MONTH';
@@ -1495,8 +1487,10 @@
       }
       KNOWN_ORDER_IDS = ids;
       SNAP = data;
-      if (data.daisyTheme && DAISY_THEMES[data.daisyTheme] && data.daisyTheme !== localStorage.getItem(PRESET_KEY)) {
-        applyPreset(data.daisyTheme);
+      const serverTheme = String(data.daisyTheme || '').trim().toLowerCase();
+      const curLocal = localStorage.getItem(PRESET_KEY) || '';
+      if (serverTheme !== curLocal && (serverTheme === '' || DAISY_THEME_NAMES.includes(serverTheme))) {
+        applyPreset(serverTheme);
       }
       renderAll();
       if (notify) toast('Synced with server');
@@ -1526,7 +1520,7 @@
     function getRange() { return getRangeFor(DASH_PERIOD, 'dashFrom', 'dashTo'); }
 
     function renderAll() {
-      renderPresetPicker(); renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
+      renderThemeButton(); renderDashFilters(); renderDashboard(); renderMenu(); renderOrders(); renderCustomers(); renderExpenses(); renderReports();
     }
     function renderDashFilters() {
       renderShSelect('dashPeriodSelectWrap', PERIODS, DASH_PERIOD, setPeriod);
@@ -1773,22 +1767,34 @@
       const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
       try {
         const [qrImg, logoImg] = await Promise.all([loadImg(qrSrc), loadImg('/logo.svg')]);
-        const qrKey = localStorage.getItem(PRESET_KEY);
-        const dt = DAISY_THEMES[qrKey] || DAISY_THEMES.dark;
+        const cssColor = (v, fb) => {
+          const el = document.createElement('span');
+          el.style.color = `var(${v})`; el.style.display = 'none';
+          document.body.appendChild(el);
+          const col = getComputedStyle(el).color || fb;
+          el.remove();
+          return col;
+        };
+        const cBg = cssColor('--color-base-200', '#191e24');
+        const cCard = cssColor('--color-base-100', '#1d232a');
+        const cFg = cssColor('--color-base-content', '#ecf9ff');
+        const cPri = cssColor('--color-primary', '#605dff');
+        const cPriFg = cssColor('--color-primary-content', '#edf1fe');
+        const cSec = cssColor('--color-secondary', '#f43098');
         const c = document.createElement('canvas'); c.width = 640; c.height = 820;
         const g = c.getContext('2d');
-        g.fillStyle = dt.b2; g.fillRect(0, 0, 640, 820);
-        g.strokeStyle = dt.p; g.lineWidth = 6; g.beginPath(); g.roundRect(24, 24, 592, 772, 32); g.stroke();
-        g.fillStyle = dt.b1; g.fill();
+        g.fillStyle = cBg; g.fillRect(0, 0, 640, 820);
+        g.strokeStyle = cPri; g.lineWidth = 6; g.beginPath(); g.roundRect(24, 24, 592, 772, 32); g.stroke();
+        g.fillStyle = cCard; g.fill();
         g.drawImage(logoImg, 64, 56, 84, 84);
-        g.fillStyle = dt.bc; g.font = 'bold 34px "DM Sans", sans-serif'; g.fillText("Sapna's Kitchen", 168, 96);
-        g.fillStyle = dt.s; g.font = '600 20px "DM Sans", sans-serif'; g.fillText('Fresh Home-Style Non-Veg', 168, 130);
+        g.fillStyle = cFg; g.font = 'bold 34px "DM Sans", sans-serif'; g.fillText("Sapna's Kitchen", 168, 96);
+        g.fillStyle = cSec; g.font = '600 20px "DM Sans", sans-serif'; g.fillText('Fresh Home-Style Non-Veg', 168, 130);
         g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(80, 176, 480, 480, 24); g.fill();
         g.drawImage(qrImg, 100, 196, 440, 440);
-        g.fillStyle = dt.b1; g.beginPath(); g.roundRect(272, 368, 96, 96, 20); g.fill();
+        g.fillStyle = cCard; g.beginPath(); g.roundRect(272, 368, 96, 96, 20); g.fill();
         g.drawImage(logoImg, 280, 376, 80, 80);
-        g.fillStyle = dt.p; g.beginPath(); g.roundRect(120, 690, 400, 58, 29); g.fill();
-        g.fillStyle = dt.pc; g.font = 'bold 24px "DM Sans", sans-serif'; g.textAlign = 'center';
+        g.fillStyle = cPri; g.beginPath(); g.roundRect(120, 690, 400, 58, 29); g.fill();
+        g.fillStyle = cPriFg; g.font = 'bold 24px "DM Sans", sans-serif'; g.textAlign = 'center';
         g.fillText('Scan to View Menu & Order', 320, 728);
         const a = document.createElement('a'); a.download = 'sapnas-kitchen-branded-qr.png'; a.href = c.toDataURL('image/png'); a.click();
       } catch { document.getElementById('qrDownloadLink').click(); }
@@ -1880,7 +1886,7 @@
       });
     }
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') ['menuModal','orderModal','orderViewModal','custModal','expModal','confirmDeleteModal','qrModal'].forEach(closeModal);
+      if (e.key === 'Escape') ['menuModal','orderModal','orderViewModal','custModal','expModal','confirmDeleteModal','qrModal','themeGalleryModal'].forEach(closeModal);
     });
 
     // ORDERS

@@ -302,8 +302,8 @@ class BusinessRepository @Inject constructor(
     // ============================================================================================ settings
     val settings: Flow<BizSettings> = dao.observeSettings().map { list -> list.associate { it.key to it.value }.toBizSettings() }
         .distinctUntilChanged()
-    val daisyTheme: Flow<String> = dao.observeSettings().map { list ->
-        list.firstOrNull { it.key == SettingKeys.DAISY_THEME }?.value?.ifBlank { null } ?: "dark"
+    val daisyTheme: Flow<String?> = dao.observeSettings().map { list ->
+        list.firstOrNull { it.key == SettingKeys.DAISY_THEME }?.value?.trim()?.lowercase()?.ifBlank { null }
     }.distinctUntilChanged()
     suspend fun setDaisyTheme(name: String) = putSetting(SettingKeys.DAISY_THEME, name.trim().lowercase())
 

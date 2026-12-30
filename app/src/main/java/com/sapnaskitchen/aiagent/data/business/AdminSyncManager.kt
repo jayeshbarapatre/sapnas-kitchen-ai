@@ -445,8 +445,9 @@ class AdminSyncManager @Inject constructor(
                 )
             }
 
-            val cloudTheme = root.str("daisyTheme").trim()
-            if (cloudTheme.isNotBlank()) repo.setDaisyTheme(cloudTheme)
+            if (root.containsKey("daisyTheme")) {
+                repo.setDaisyTheme(root.str("daisyTheme").trim())
+            }
 
             repo.putSetting(SettingKeys.ADMIN_LAST_SYNC_AT, now.toString())
             reminderScheduler.rescheduleAll()

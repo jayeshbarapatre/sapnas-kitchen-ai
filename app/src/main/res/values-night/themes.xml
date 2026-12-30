@@ -4,4 +4,9 @@
         <item name="android:windowBackground">@color/brand_background_dark</item>
         <item name="android:fontFamily">@font/space_grotesk</item>
     </style>
+    <style name="Theme.SapnasKitchen.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_background_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.SapnasKitchen</item>
+    </style>
 </resources>

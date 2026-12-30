@@ -9,14 +9,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/daisyui-themes.css" />
   <style>
     :root {
-      --bg: #191e24; --card: #1d232a; --card-soft: #15191e; --fg: #ecf9ff; --muted: rgba(236,249,255,0.68);
-      --border: #15191e; --primary: #605dff; --primary-fg: #edf1fe; --primary-soft: rgba(96,93,255,0.16);
-      --secondary: #f43098; --secondary-fg: #f9e4f0; --secondary-soft: rgba(244,48,152,0.16);
-      --accent: #00d3bb; --ok: #00d390; --ok-fg: #004c39; --ok-soft: rgba(0,211,144,0.16);
-      --er: #ff627d; --er-soft: rgba(255,98,125,0.16);
-      --header-bg: rgba(25,30,36,0.94); --bar-bg: rgba(25,30,36,0.96); --radius: 14px;
+      --bg: var(--color-base-200);
+      --card: var(--color-base-100);
+      --card-soft: var(--color-base-300);
+      --fg: var(--color-base-content);
+      --muted: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+      --border: var(--color-base-300);
+      --primary: var(--color-primary);
+      --primary-fg: var(--color-primary-content);
+      --primary-soft: color-mix(in oklab, var(--color-primary) 16%, transparent);
+      --secondary: var(--color-secondary);
+      --secondary-fg: var(--color-secondary-content);
+      --secondary-soft: color-mix(in oklab, var(--color-secondary) 16%, transparent);
+      --accent: var(--color-accent);
+      --ok: var(--color-success);
+      --ok-fg: var(--color-success-content);
+      --ok-soft: color-mix(in oklab, var(--color-success) 16%, transparent);
+      --er: var(--color-error);
+      --er-soft: color-mix(in oklab, var(--color-error) 16%, transparent);
+      --header-bg: color-mix(in oklab, var(--color-base-200) 94%, transparent);
+      --bar-bg: color-mix(in oklab, var(--color-base-200) 96%, transparent);
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
@@ -344,44 +360,21 @@
       return 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80';
     }
 
-    const INITIAL_DAISY_THEME = 'dark';
-    const DAISY_THEMES = {"light":{"scheme":"light","b1":"#ffffff","b2":"#f8f8f8","b3":"#eeeeee","bc":"#18181b","p":"#422ad5","pc":"#e0e7ff","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"dark":{"scheme":"dark","b1":"#1d232a","b2":"#191e24","b3":"#15191e","bc":"#ecf9ff","p":"#605dff","pc":"#edf1fe","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"cupcake":{"scheme":"light","b1":"#faf7f5","b2":"#efeae6","b3":"#e7e2df","bc":"#291334","p":"#44ebd3","pc":"#005d58","s":"#f9cbe5","sc":"#a0004a","a":"#ffd6a7","ac":"#9f2d00","n":"#262629","nc":"#e4e4e7","inf":"#00a4f2","infc":"#042e49","su":"#00ba7b","suc":"#002c21","wa":"#eeaf00","wac":"#411e03","er":"#fe1c55","erc":"#4d0218"},"bumblebee":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#e4e4e4","bc":"#161616","p":"#fdc700","pc":"#733e0a","s":"#ff8904","sc":"#7c2808","a":"#000000","ac":"#ffffff","n":"#433f3a","nc":"#e6e4e3","inf":"#00bafe","infc":"#014a70","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"emerald":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#333c4d","p":"#66cc8a","pc":"#223d30","s":"#377cfb","sc":"#ffffff","a":"#f68067","ac":"#000000","n":"#333c4d","nc":"#f9fafb","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"corporate":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#181a2a","p":"#0082ce","pc":"#ffffff","s":"#61738d","sc":"#ffffff","a":"#009689","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#0090b5","infc":"#ffffff","su":"#00a43b","suc":"#ffffff","wa":"#fdc700","wac":"#000000","er":"#ff6266","erc":"#000000"},"synthwave":{"scheme":"dark","b1":"#09002f","b2":"#120b3d","b3":"#1c184b","bc":"#a1b1ff","p":"#f861b4","pc":"#500323","s":"#71d1fe","sc":"#042e49","a":"#ff8904","ac":"#421104","n":"#422ad5","nc":"#c6d2ff","inf":"#00bafe","infc":"#042e49","su":"#00d3bb","suc":"#002d2c","wa":"#fede1c","wac":"#733e0a","er":"#ec8c78","erc":"#201047"},"retro":{"scheme":"light","b1":"#ece3ca","b2":"#e4d8b4","b3":"#dbca9b","bc":"#793205","p":"#ff9fa0","pc":"#801518","s":"#b7f6cd","sc":"#00642e","a":"#d08700","ac":"#793205","n":"#56524c","nc":"#d4d0ce","inf":"#0082ce","infc":"#fef2c6","su":"#00776f","suc":"#fef2c6","wa":"#f34700","wac":"#fef2c6","er":"#ff6266","erc":"#7c2808"},"cyberpunk":{"scheme":"light","b1":"#fff248","b2":"#f7e83a","b3":"#e3d40e","bc":"#000000","p":"#ff6596","pc":"#180408","s":"#00e8ff","sc":"#001316","a":"#ce74ff","ac":"#0f0517","n":"#111a3b","nc":"#fff248","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"valentine":{"scheme":"light","b1":"#fcf2f8","b2":"#f9e4f0","b3":"#f9cbe5","bc":"#c5005a","p":"#f43098","pc":"#ffffff","s":"#ab44ff","sc":"#f8f3fd","a":"#71d1fe","ac":"#014a70","n":"#830c41","nc":"#f9cbe5","inf":"#51e8fb","infc":"#005889","su":"#5ce8b3","suc":"#006044","wa":"#ff8904","wac":"#421104","er":"#f82834","erc":"#fef2f2"},"halloween":{"scheme":"dark","b1":"#1b1816","b2":"#0b0908","b3":"#000000","bc":"#cdcdcd","p":"#ff8f00","pc":"#131616","s":"#7a00c2","sc":"#e3d4f6","a":"#42aa00","ac":"#000000","n":"#2f1b05","nc":"#d2ccc7","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#110500","er":"#f35248","erc":"#140202"},"garden":{"scheme":"light","b1":"#e9e7e7","b2":"#d4d2d2","b3":"#bebdbd","bc":"#100f0f","p":"#fe0075","pc":"#ffffff","s":"#8e4162","sc":"#ead7de","a":"#5c7f67","ac":"#ffffff","n":"#291e00","nc":"#e9e7e7","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"forest":{"scheme":"dark","b1":"#1b1717","b2":"#161212","b3":"#110d0d","bc":"#cac9c9","p":"#1fb854","pc":"#000000","s":"#1eb88e","sc":"#000c07","a":"#1fb8ab","ac":"#010c0b","n":"#19362d","nc":"#cdd3d1","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"aqua":{"scheme":"dark","b1":"#1a368b","b2":"#162455","b3":"#091444","bc":"#b8e6fe","p":"#13ecf3","pc":"#015355","s":"#966fb3","sc":"#f2f0fc","a":"#ffe999","ac":"#161309","n":"#05176c","nc":"#90baff","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#431700","er":"#ff7265","erc":"#180403"},"lofi":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#000000","p":"#0d0d0d","pc":"#ffffff","s":"#1a1919","sc":"#ffffff","a":"#262626","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#5fcfdd","infc":"#031011","su":"#69fec3","suc":"#04160e","wa":"#ffce69","wac":"#170f04","er":"#ff9181","erc":"#180706"},"pastel":{"scheme":"light","b1":"#ffffff","b2":"#f9fafb","b3":"#e5e6e7","bc":"#161616","p":"#e9d4ff","pc":"#8000d9","s":"#feccd2","sc":"#c50035","a":"#a3f2ce","ac":"#007853","n":"#61738d","nc":"#dfe5ed","inf":"#51e8fb","infc":"#007595","su":"#7af1a7","suc":"#008033","wa":"#ffb667","wac":"#c93400","er":"#ff9fa0","erc":"#bf0004"},"fantasy":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#1f2937","p":"#6d0076","pc":"#e3cee4","s":"#0075c2","sc":"#cfe4f4","a":"#ff8600","ac":"#180600","n":"#1f2937","nc":"#cdd0d3","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"wireframe":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#161616","p":"#d4d4d4","pc":"#242424","s":"#d4d4d4","sc":"#242424","a":"#d4d4d4","ac":"#242424","n":"#d4d4d4","nc":"#242424","inf":"#005889","infc":"#b8e6fe","su":"#006044","suc":"#a3f2ce","wa":"#963b00","wac":"#fde484","er":"#9d0410","erc":"#fec8c8"},"black":{"scheme":"dark","b1":"#000000","b2":"#141414","b3":"#1b1b1b","bc":"#d6d6d6","p":"#3a3a3a","pc":"#ffffff","s":"#3a3a3a","sc":"#ffffff","a":"#3a3a3a","ac":"#ffffff","n":"#3a3a3a","nc":"#ffffff","inf":"#0000ff","infc":"#c6dbff","su":"#028002","suc":"#d3e6d0","wa":"#ffff00","wac":"#161600","er":"#ff0301","erc":"#160000"},"luxury":{"scheme":"dark","b1":"#09090b","b2":"#171618","b3":"#1e1d1f","bc":"#dca54d","p":"#ffffff","pc":"#161616","s":"#152747","sc":"#cbd0d7","a":"#513448","ac":"#dad3d7","n":"#331800","nc":"#ffe7a4","inf":"#67c6ff","infc":"#040e16","su":"#87d03a","suc":"#061001","wa":"#e2d563","wac":"#121003","er":"#ff6f6f","erc":"#160404"},"dracula":{"scheme":"dark","b1":"#282a36","b2":"#232530","b3":"#1f202a","bc":"#f8f8f3","p":"#ff79c6","pc":"#16050e","s":"#bd93f9","sc":"#0d0815","a":"#ffb86c","ac":"#160d04","n":"#414558","nc":"#d6d7db","inf":"#8be9fd","infc":"#071316","su":"#51fa7b","suc":"#021505","wa":"#f1fa8c","wac":"#141507","er":"#ff5555","erc":"#160202"},"cmyk":{"scheme":"light","b1":"#ffffff","b2":"#eeeeee","b3":"#dedede","bc":"#161616","p":"#45aeee","pc":"#020b13","s":"#e8488a","sc":"#130207","a":"#fff234","ac":"#161401","n":"#1a1a1a","nc":"#cbcbcb","inf":"#4ba8c0","infc":"#020a0d","su":"#823290","suc":"#e6d5e9","wa":"#ee8134","wac":"#130601","er":"#e93f33","erc":"#130101"},"autumn":{"scheme":"light","b1":"#f1f1f1","b2":"#dbdbdb","b3":"#c5c5c5","bc":"#141414","p":"#8c0327","pc":"#edd0d0","s":"#d85251","sc":"#110202","a":"#d59b6b","ac":"#100904","n":"#826a5c","nc":"#e5e0dd","inf":"#44adbb","infc":"#020b0d","su":"#499380","suc":"#020806","wa":"#e97f16","wac":"#130600","er":"#d40014","erc":"#ffd4d1"},"business":{"scheme":"dark","b1":"#202020","b2":"#1c1c1c","b3":"#181818","bc":"#cdcdcd","p":"#1c4e80","pc":"#d0dae5","s":"#7c909a","sc":"#050708","a":"#ea6947","ac":"#130402","n":"#23282e","nc":"#cecfd0","inf":"#0291d5","infc":"#000710","su":"#6bb187","suc":"#040b07","wa":"#dbae5a","wac":"#110b03","er":"#ac3e31","erc":"#f2d8d4"},"acid":{"scheme":"light","b1":"#f8f8f8","b2":"#eeeeee","b3":"#e1e1e1","bc":"#000000","p":"#ff00ff","pc":"#180017","s":"#ff6e00","sc":"#180400","a":"#c8ff00","ac":"#0f1600","n":"#140151","nc":"#c7cadc","inf":"#007fff","infc":"#000616","su":"#00ff8a","suc":"#001607","wa":"#ffe200","wac":"#161200","er":"#ff0000","erc":"#190000"},"lemonade":{"scheme":"light","b1":"#f8fdef","b2":"#e1e6d9","b3":"#cbcfc3","bc":"#151614","p":"#419400","pc":"#010800","s":"#bdc000","sc":"#0d0e00","a":"#edd000","ac":"#141000","n":"#343300","nc":"#d2d3c7","inf":"#b1d9e9","infc":"#0c1113","su":"#b9dbc6","suc":"#0d110e","wa":"#d7d3b0","wac":"#11100c","er":"#efc6c2","erc":"#140e0e"},"night":{"scheme":"dark","b1":"#0f172a","b2":"#0c1425","b3":"#0a1120","bc":"#c9cbd0","p":"#3abdf7","pc":"#010d15","s":"#818cf8","sc":"#060715","a":"#f471b5","ac":"#14040c","n":"#1e293b","nc":"#cdd0d4","inf":"#0ca5e9","infc":"#000000","su":"#2fd4bf","suc":"#01100d","wa":"#f4bf51","wac":"#140d02","er":"#fb7085","erc":"#150406"},"coffee":{"scheme":"dark","b1":"#261b25","b2":"#1e151d","b3":"#120a11","bc":"#c59f61","p":"#db924c","pc":"#110802","s":"#273e3f","sc":"#d0d5d5","a":"#11576d","ac":"#d0dbe0","n":"#120c12","nc":"#c9c7c9","inf":"#8ecac1","infc":"#070f0e","su":"#9db787","suc":"#090c07","wa":"#ffd260","wac":"#161003","er":"#fc9581","erc":"#150806"},"winter":{"scheme":"light","b1":"#ffffff","b2":"#f2f7fe","b3":"#e3e9f4","bc":"#394e6a","p":"#0069ff","pc":"#cee4ff","s":"#463aa2","sc":"#d5d7ee","a":"#c148ac","ac":"#0e020b","n":"#021431","nc":"#c5cbd2","inf":"#94e7fb","infc":"#081315","su":"#81cfd1","suc":"#060f10","wa":"#efd7bc","wac":"#14110d","er":"#e58b8b","erc":"#120707"},"dim":{"scheme":"dark","b1":"#2a303c","b2":"#242933","b3":"#20252e","bc":"#b2ccd6","p":"#9fe88d","pc":"#091307","s":"#ff7d5d","sc":"#160503","a":"#c792e9","ac":"#0e0813","n":"#1c212b","nc":"#b2ccd6","inf":"#28ebff","infc":"#011316","su":"#62efbd","suc":"#03140d","wa":"#efd057","wac":"#141003","er":"#ffae9b","erc":"#160b09"},"nord":{"scheme":"light","b1":"#eceff4","b2":"#e5e9f0","b3":"#d8dee9","bc":"#2e3440","p":"#5e81ac","pc":"#03060b","s":"#81a1c1","sc":"#06090d","a":"#88c0d0","ac":"#070d10","n":"#4c566a","nc":"#d8dee9","inf":"#b48ead","infc":"#0c070b","su":"#a3be8d","suc":"#0a0d07","wa":"#ebcb8b","wac":"#130f07","er":"#bf616a","erc":"#0d0304"},"sunset":{"scheme":"dark","b1":"#121c22","b2":"#0e171e","b3":"#091319","bc":"#9fb9d0","p":"#ff865b","pc":"#160603","s":"#fd6f9c","sc":"#160409","a":"#b387fa","ac":"#0c0615","n":"#1b262c","nc":"#94a0a9","inf":"#89e0eb","infc":"#071213","su":"#addfad","suc":"#0b120b","wa":"#f1c892","wac":"#140f08","er":"#ffbbbd","erc":"#160d0d"},"caramellatte":{"scheme":"light","b1":"#fff7ed","b2":"#feecd3","b3":"#ffd6a7","bc":"#7c2808","p":"#000000","pc":"#ffffff","s":"#370a00","sc":"#ffd6a7","a":"#8c3f27","ac":"#ffd6a7","n":"#c93400","nc":"#fff7ed","inf":"#193ab7","infc":"#ffd6a7","su":"#006044","suc":"#ffd6a7","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"abyss":{"scheme":"dark","b1":"#001e29","b2":"#00111d","b3":"#000611","bc":"#ffd6a7","p":"#bdff00","pc":"#427600","s":"#cebef4","sc":"#564775","a":"#505050","ac":"#f8f8f8","n":"#003843","nc":"#ffd6a7","inf":"#00bafe","infc":"#042e49","su":"#01df72","suc":"#022d14","wa":"#ffbf00","wac":"#854200","er":"#f04e4f","erc":"#690000"},"silk":{"scheme":"light","b1":"#f7f5f3","b2":"#f3ede9","b3":"#e2ddd9","bc":"#4b4743","p":"#1c1c29","pc":"#e1ff00","s":"#1c1c29","sc":"#ff7700","a":"#1c1c29","ac":"#00fff8","n":"#161616","nc":"#c2bdb9","inf":"#78c8ff","infc":"#003162","su":"#afd89e","suc":"#052800","wa":"#efc375","wac":"#714900","er":"#ff7878","erc":"#800001"}};
+    const INITIAL_DAISY_THEME = '';
     function applyDaisyMenuTheme(name) {
-      const d = DAISY_THEMES[name] || DAISY_THEMES.dark;
-      const toRgba = (hex, a) => {
-        const h = hex.replace('#', '');
-        const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
-        return `rgba(${r},${g},${b},${a})`;
-      };
-      const st = document.documentElement.style;
-      st.colorScheme = d.scheme;
-      st.setProperty('--bg', d.b2);
-      st.setProperty('--card', d.b1);
-      st.setProperty('--card-soft', d.b3);
-      st.setProperty('--fg', d.bc);
-      st.setProperty('--muted', toRgba(d.bc, 0.72));
-      st.setProperty('--border', d.b3);
-      st.setProperty('--primary', d.p);
-      st.setProperty('--primary-fg', d.pc);
-      st.setProperty('--primary-soft', toRgba(d.p, 0.16));
-      st.setProperty('--secondary', d.s);
-      st.setProperty('--secondary-fg', d.sc);
-      st.setProperty('--secondary-soft', toRgba(d.s, 0.16));
-      st.setProperty('--accent', d.a);
-      st.setProperty('--ok', d.su);
-      st.setProperty('--ok-fg', d.suc);
-      st.setProperty('--ok-soft', toRgba(d.su, 0.16));
-      st.setProperty('--er', d.er);
-      st.setProperty('--er-soft', toRgba(d.er, 0.16));
-      st.setProperty('--header-bg', toRgba(d.b2, 0.94));
-      st.setProperty('--bar-bg', toRgba(d.b2, 0.96));
+      const clean = String(name || '').trim().toLowerCase();
+      if (clean && clean !== 'auto') {
+        document.documentElement.setAttribute('data-theme', clean);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
     }
     applyDaisyMenuTheme(INITIAL_DAISY_THEME);
 
     async function loadMenu() {
       const res = await fetch('/api/public/menu');
       const data = await res.json();
-      if (data.daisyTheme) applyDaisyMenuTheme(data.daisyTheme);
+      applyDaisyMenuTheme(data.daisyTheme || INITIAL_DAISY_THEME);
       MENU = data.menu || [];
       document.getElementById('itemCountBadge').textContent = `${MENU.length} dishes`;
       renderCats(); renderMenu();

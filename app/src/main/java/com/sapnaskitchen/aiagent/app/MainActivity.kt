@@ -45,7 +45,7 @@ class MainViewModel @Inject constructor(
     val themeMode = settingsRepository.settings.map<_, ThemeMode?> { it.themeMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val daisyTheme = businessRepository.daisyTheme
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "dark")
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _openOrderId = MutableStateFlow<Long?>(null)
     val openOrderId = _openOrderId.asStateFlow()

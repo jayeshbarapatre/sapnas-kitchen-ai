@@ -103,13 +103,22 @@ export async function createAppServer(envOverride = null) {
         return;
       }
 
+      // 1a-1b. Official DaisyUI v5.8.3 Theme Tokens (light --default, dark --prefersdark, + all 35 themes)
+      if (method === 'GET' && pathname === '/daisyui-themes.css') {
+        const cssPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'daisyui-themes.css');
+        const css = fs.readFileSync(cssPath, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+        res.end(css);
+        return;
+      }
+
       // 1a-2. Public Customer Menu & Order Page (NO login required, NO cost/profit exposed)
       if (method === 'GET' && pathname === '/menu') {
         const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'customer-menu.html');
         const thRow = await db.get("SELECT value FROM kv_settings WHERE key = 'ui.daisyTheme'");
-        const initialTheme = String(thRow?.value || 'dark').replace(/[^a-z0-9_-]/gi, '');
+        const initialTheme = String(thRow?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/gi, '');
         const html = fs.readFileSync(htmlPath, 'utf8')
-          .replace("const INITIAL_DAISY_THEME = 'dark';", `const INITIAL_DAISY_THEME = '${initialTheme}';`);
+          .replace("const INITIAL_DAISY_THEME = '';", `const INITIAL_DAISY_THEME = '${initialTheme}';`);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(html);
         return;
@@ -121,7 +130,7 @@ export async function createAppServer(envOverride = null) {
           'SELECT id, name, description, category, unit, "pricePaise", "isAvailable", "photoUrl" FROM menu_items WHERE "isArchived" = 0 AND "isAvailable" = 1 ORDER BY category ASC, name ASC',
         );
         const thRow = await db.get("SELECT value FROM kv_settings WHERE key = 'ui.daisyTheme'");
-        return sendJson(res, 200, { menu: rows, daisyTheme: thRow?.value || 'dark' });
+        return sendJson(res, 200, { menu: rows, daisyTheme: String(thRow?.value || '').trim().toLowerCase() });
       }
 
       // 1a-4. Menu QR Code SVG / PNG Generator
@@ -566,11 +575,11 @@ export async function createAppServer(envOverride = null) {
           const notifications = await db.all('SELECT * FROM owner_notifications ORDER BY "createdAt" DESC LIMIT 50');
           const kvRows = await db.all("SELECT key, value FROM kv_settings WHERE key = 'porter.pickupAddress' OR key = 'ui.daisyTheme' OR key LIKE 'porter.status.%'");
           let porterPickupAddress = "Sapna's Kitchen";
-          let daisyTheme = 'dark';
+          let daisyTheme = '';
           const porterStatusMap = {};
           for (const r of kvRows) {
             if (r.key === 'porter.pickupAddress' && r.value) porterPickupAddress = r.value;
-            else if (r.key === 'ui.daisyTheme' && r.value) daisyTheme = r.value;
+            else if (r.key === 'ui.daisyTheme') daisyTheme = String(r.value || '').trim().toLowerCase();
             else if (r.key.startsWith('porter.status.')) porterStatusMap[r.key.slice('porter.status.'.length)] = r.value;
           }
           return sendJson(res, 200, { menu, customers, orders, expenses, notifications, porterPickupAddress, porterStatusMap, daisyTheme });
@@ -579,7 +588,8 @@ export async function createAppServer(envOverride = null) {
         if (method === 'POST' && pathname === '/api/business/theme') {
           const raw = await readRawBody(req);
           const body = JSON.parse(raw.toString('utf8') || '{}');
-          const theme = String(body.theme || 'dark').trim().toLowerCase();
+          const rawTheme = String(body.theme ?? '').trim().toLowerCase();
+          const theme = rawTheme === 'auto' ? '' : rawTheme;
           await db.upsert('kv_settings', { key: 'ui.daisyTheme', value: theme }, 'key');
           return sendJson(res, 200, { ok: true, theme });
         }

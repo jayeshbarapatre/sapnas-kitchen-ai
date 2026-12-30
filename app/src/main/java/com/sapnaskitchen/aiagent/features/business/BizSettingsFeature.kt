@@ -92,7 +92,7 @@ class BizSettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
 ) : ViewModel() {
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val daisyTheme = repo.daisyTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "dark")
+    val daisyTheme = repo.daisyTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val themeMode = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lockConfig = MutableStateFlow(LockConfig())
     val syncUrl = MutableStateFlow(AdminSyncManager.DEFAULT_BACKEND_URL)
@@ -143,20 +143,18 @@ class BizSettingsViewModel @Inject constructor(
 
     fun setProfitMode(m: ProfitMode) = viewModelScope.launch { repo.setProfitMode(m) }
     fun setRecognition(r: SaleRecognition) = viewModelScope.launch { repo.setRecognition(r) }
-    fun setThemeMode(m: ThemeMode) = viewModelScope.launch {
-        settingsRepo.update { it.copy(themeMode = m) }
-        val targetDaisy = when (m) {
-            ThemeMode.LIGHT -> "light"
-            ThemeMode.DARK -> "dark"
-            ThemeMode.SYSTEM -> return@launch
-        }
-        adminSync.saveDaisyTheme(targetDaisy)
-    }
     fun setDaisyTheme(name: String) = viewModelScope.launch {
-        val d = com.sapnaskitchen.aiagent.coreui.theme.findDaisyTheme(name)
-        settingsRepo.update { it.copy(themeMode = if (d.isDark) ThemeMode.DARK else ThemeMode.LIGHT) }
-        adminSync.saveDaisyTheme(d.name)
-        msg.send("Theme: ${d.name}")
+        val clean = name.trim().lowercase()
+        if (clean.isBlank()) {
+            settingsRepo.update { it.copy(themeMode = ThemeMode.SYSTEM) }
+            adminSync.saveDaisyTheme("")
+            msg.send("Theme: System (light / dark)")
+        } else {
+            val d = com.sapnaskitchen.aiagent.coreui.theme.findDaisyTheme(clean)
+            settingsRepo.update { it.copy(themeMode = if (d.isDark) ThemeMode.DARK else ThemeMode.LIGHT) }
+            adminSync.saveDaisyTheme(d.name)
+            msg.send("Theme: ${d.name}")
+        }
     }
 
     fun setPin(pin: String) = viewModelScope.launch {
@@ -343,44 +341,84 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
             item {
                 val curDaisy by vm.daisyTheme.collectAsStateWithLifecycle()
                 @OptIn(ExperimentalLayoutApi::class)
-                Panel(title = "DaisyUI Theme (${DAISY_THEMES.size} themes)") {
-                    Text("Selected: $curDaisy · Syncs with Admin Panel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Panel(title = "daisyUI Theme (${DAISY_THEMES.size} themes)") {
+                    val autoSelected = curDaisy.isNullOrBlank()
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (autoSelected) "Active: System (light / dark)" else "Active: $curDaisy · Syncs with Admin",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (autoSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                .border(1.dp, if (autoSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                                .clickable { vm.setDaisyTheme("") }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                "Auto (System)",
+                                fontSize = 11.sp,
+                                fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (autoSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         DAISY_THEMES.forEach { t ->
-                            val selected = curDaisy.equals(t.name, ignoreCase = true)
-                            val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            val selected = !autoSelected && curDaisy.equals(t.name, ignoreCase = true)
+                            val borderColor = if (selected) t.baseContent else MaterialTheme.colorScheme.outline
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(t.base100)
                                     .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
-                                    .clickable { vm.setDaisyTheme(t.name) }
-                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                    .clickable { vm.setDaisyTheme(t.name) },
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
+                                Column(Modifier.width(12.dp).height(48.dp)) {
+                                    Box(Modifier.fillMaxWidth().weight(1f).background(t.base200))
+                                    Box(Modifier.fillMaxWidth().weight(1f).background(t.base300))
+                                }
                                 Column(
-                                    Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(t.base200)
-                                        .border(1.dp, t.baseContent.copy(alpha = 0.15f), RoundedCornerShape(5.dp))
-                                        .padding(3.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.baseContent))
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.primary))
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.secondary))
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.accent))
+                                    Text(
+                                        t.name,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = t.baseContent,
+                                        maxLines = 1,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        listOf(
+                                            t.primary to t.primaryContent,
+                                            t.secondary to t.secondaryContent,
+                                            t.accent to t.accentContent,
+                                            t.neutral to t.neutralContent,
+                                        ).forEach { (bg, fg) ->
+                                            Box(
+                                                Modifier
+                                                    .size(16.dp)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(bg),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text("A", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = 10.sp)
+                                            }
+                                        }
                                     }
                                 }
-                                Text(t.name, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = t.baseContent)
                             }
                         }
                     }
