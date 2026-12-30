@@ -6,9 +6,14 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.CancellationSignal
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
@@ -55,7 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset
+import com.sapnaskitchen.aiagent.coreui.theme.DAISY_THEMES
 import com.sapnaskitchen.aiagent.data.business.AdminSyncManager
 import com.sapnaskitchen.aiagent.data.business.AppLock
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
@@ -86,7 +92,7 @@ class BizSettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
 ) : ViewModel() {
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val colorPreset = repo.colorPreset.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppColorPreset.SIGNATURE)
+    val daisyTheme = repo.daisyTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "dark")
     val themeMode = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lockConfig = MutableStateFlow(LockConfig())
     val syncUrl = MutableStateFlow(AdminSyncManager.DEFAULT_BACKEND_URL)
@@ -137,8 +143,21 @@ class BizSettingsViewModel @Inject constructor(
 
     fun setProfitMode(m: ProfitMode) = viewModelScope.launch { repo.setProfitMode(m) }
     fun setRecognition(r: SaleRecognition) = viewModelScope.launch { repo.setRecognition(r) }
-    fun setThemeMode(m: ThemeMode) = viewModelScope.launch { settingsRepo.update { it.copy(themeMode = m) } }
-    fun setColorPreset(p: AppColorPreset) = viewModelScope.launch { repo.setColorPreset(p); msg.send("Theme: ${p.label}") }
+    fun setThemeMode(m: ThemeMode) = viewModelScope.launch {
+        settingsRepo.update { it.copy(themeMode = m) }
+        val targetDaisy = when (m) {
+            ThemeMode.LIGHT -> "light"
+            ThemeMode.DARK -> "dark"
+            ThemeMode.SYSTEM -> return@launch
+        }
+        adminSync.saveDaisyTheme(targetDaisy)
+    }
+    fun setDaisyTheme(name: String) = viewModelScope.launch {
+        val d = com.sapnaskitchen.aiagent.coreui.theme.findDaisyTheme(name)
+        settingsRepo.update { it.copy(themeMode = if (d.isDark) ThemeMode.DARK else ThemeMode.LIGHT) }
+        adminSync.saveDaisyTheme(d.name)
+        msg.send("Theme: ${d.name}")
+    }
 
     fun setPin(pin: String) = viewModelScope.launch {
         withContext(Dispatchers.Default) { lock.setPin(pin) }
@@ -322,26 +341,49 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
                 }
             }
             item {
-                val curTheme = ownerSettings?.themeMode ?: ThemeMode.SYSTEM
-                val curPreset by vm.colorPreset.collectAsStateWithLifecycle()
-                Panel(title = "Appearance & Color Theme") {
-                    Segmented(ThemeMode.entries, curTheme, {
-                        when (it) {
-                            ThemeMode.SYSTEM -> "System"
-                            ThemeMode.LIGHT -> "Light"
-                            ThemeMode.DARK -> "Dark"
-                        }
-                    }, vm::setThemeMode)
-                    Spacer(Modifier.height(10.dp))
-                    Text("Color Theme", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    ChipRow {
-                        AppColorPreset.entries.forEach { p ->
-                            Chip(p.label, curPreset == p, { vm.setColorPreset(p) })
+                val curDaisy by vm.daisyTheme.collectAsStateWithLifecycle()
+                @OptIn(ExperimentalLayoutApi::class)
+                Panel(title = "DaisyUI Theme (${DAISY_THEMES.size} themes)") {
+                    Text("Selected: $curDaisy · Syncs with Admin Panel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DAISY_THEMES.forEach { t ->
+                            val selected = curDaisy.equals(t.name, ignoreCase = true)
+                            val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(t.base100)
+                                    .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+                                    .clickable { vm.setDaisyTheme(t.name) }
+                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Column(
+                                    Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(t.base200)
+                                        .border(1.dp, t.baseContent.copy(alpha = 0.15f), RoundedCornerShape(5.dp))
+                                        .padding(3.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.baseContent))
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.primary))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.secondary))
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(t.accent))
+                                    }
+                                }
+                                Text(t.name, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = t.baseContent)
+                            }
                         }
                     }
-                    Text("Choose Sapna Signature, Champagne Gold, Midnight Emerald, or Royal Ruby.", fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }

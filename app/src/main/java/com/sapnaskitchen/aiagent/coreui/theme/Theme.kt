@@ -24,12 +24,63 @@ import androidx.compose.ui.unit.sp
 import com.sapnaskitchen.aiagent.R
 import com.sapnaskitchen.aiagent.domain.model.ThemeMode
 
-enum class AppColorPreset(val label: String) {
-    SIGNATURE("Sapna Signature"),
-    GOLD("Champagne Gold"),
-    EMERALD("Midnight Emerald"),
-    RUBY("Royal Ruby"),
-}
+@Immutable
+data class DaisyTheme(
+    val name: String,
+    val isDark: Boolean,
+    val base100: Color,
+    val base200: Color,
+    val base300: Color,
+    val baseContent: Color,
+    val primary: Color,
+    val primaryContent: Color,
+    val secondary: Color,
+    val accent: Color,
+    val success: Color,
+    val warning: Color,
+    val error: Color,
+)
+
+val DAISY_THEMES: List<DaisyTheme> = listOf(
+    DaisyTheme("light", false, Color(0xFFFFFFFF), Color(0xFFF8F8F8), Color(0xFFEEEEEE), Color(0xFF18181B), Color(0xFF422AD5), Color(0xFFE0E7FF), Color(0xFFF43098), Color(0xFF00D3BB), Color(0xFF00D390), Color(0xFFFCB700), Color(0xFFFF627D)),
+    DaisyTheme("dark", true, Color(0xFF1D232A), Color(0xFF191E24), Color(0xFF15191E), Color(0xFFECF9FF), Color(0xFF605DFF), Color(0xFFEDF1FE), Color(0xFFF43098), Color(0xFF00D3BB), Color(0xFF00D390), Color(0xFFFCB700), Color(0xFFFF627D)),
+    DaisyTheme("cupcake", false, Color(0xFFFAF7F5), Color(0xFFEFEAE6), Color(0xFFE7E2DF), Color(0xFF291334), Color(0xFF44EBD3), Color(0xFF005D58), Color(0xFFF9CBE5), Color(0xFFFFD6A7), Color(0xFF00BA7B), Color(0xFFEEAF00), Color(0xFFFE1C55)),
+    DaisyTheme("bumblebee", false, Color(0xFFFFFFFF), Color(0xFFF5F5F5), Color(0xFFE4E4E4), Color(0xFF161616), Color(0xFFFDC700), Color(0xFF733E0A), Color(0xFFFF8904), Color(0xFF000000), Color(0xFF00D390), Color(0xFFFCB700), Color(0xFFFF6266)),
+    DaisyTheme("emerald", false, Color(0xFFFFFFFF), Color(0xFFE8E8E8), Color(0xFFD1D1D1), Color(0xFF333C4D), Color(0xFF66CC8A), Color(0xFF223D30), Color(0xFF377CFB), Color(0xFFF68067), Color(0xFF00A96E), Color(0xFFFFBE00), Color(0xFFFF5861)),
+    DaisyTheme("corporate", false, Color(0xFFFFFFFF), Color(0xFFE8E8E8), Color(0xFFD1D1D1), Color(0xFF181A2A), Color(0xFF0082CE), Color(0xFFFFFFFF), Color(0xFF61738D), Color(0xFF009689), Color(0xFF00A43B), Color(0xFFFDC700), Color(0xFFFF6266)),
+    DaisyTheme("synthwave", true, Color(0xFF09002F), Color(0xFF120B3D), Color(0xFF1C184B), Color(0xFFA1B1FF), Color(0xFFF861B4), Color(0xFF500323), Color(0xFF71D1FE), Color(0xFFFF8904), Color(0xFF00D3BB), Color(0xFFFEDE1C), Color(0xFFEC8C78)),
+    DaisyTheme("retro", false, Color(0xFFECE3CA), Color(0xFFE4D8B4), Color(0xFFDBCA9B), Color(0xFF793205), Color(0xFFFF9FA0), Color(0xFF801518), Color(0xFFB7F6CD), Color(0xFFD08700), Color(0xFF00776F), Color(0xFFF34700), Color(0xFFFF6266)),
+    DaisyTheme("cyberpunk", false, Color(0xFFFFF248), Color(0xFFF7E83A), Color(0xFFE3D40E), Color(0xFF000000), Color(0xFFFF6596), Color(0xFF180408), Color(0xFF00E8FF), Color(0xFFCE74FF), Color(0xFF00A96E), Color(0xFFFFBE00), Color(0xFFFF5861)),
+    DaisyTheme("valentine", false, Color(0xFFFCF2F8), Color(0xFFF9E4F0), Color(0xFFF9CBE5), Color(0xFFC5005A), Color(0xFFF43098), Color(0xFFFFFFFF), Color(0xFFAB44FF), Color(0xFF71D1FE), Color(0xFF5CE8B3), Color(0xFFFF8904), Color(0xFFF82834)),
+    DaisyTheme("halloween", true, Color(0xFF1B1816), Color(0xFF0B0908), Color(0xFF000000), Color(0xFFCDCDCD), Color(0xFFFF8F00), Color(0xFF131616), Color(0xFF7A00C2), Color(0xFF42AA00), Color(0xFF18A34A), Color(0xFFD97708), Color(0xFFF35248)),
+    DaisyTheme("garden", false, Color(0xFFE9E7E7), Color(0xFFD4D2D2), Color(0xFFBEBDBD), Color(0xFF100F0F), Color(0xFFFE0075), Color(0xFFFFFFFF), Color(0xFF8E4162), Color(0xFF5C7F67), Color(0xFF00A96E), Color(0xFFFFBE00), Color(0xFFFF5861)),
+    DaisyTheme("forest", true, Color(0xFF1B1717), Color(0xFF161212), Color(0xFF110D0D), Color(0xFFCAC9C9), Color(0xFF1FB854), Color(0xFF000000), Color(0xFF1EB88E), Color(0xFF1FB8AB), Color(0xFF00A96E), Color(0xFFFFBE00), Color(0xFFFF5861)),
+    DaisyTheme("aqua", true, Color(0xFF1A368B), Color(0xFF162455), Color(0xFF091444), Color(0xFFB8E6FE), Color(0xFF13ECF3), Color(0xFF015355), Color(0xFF966FB3), Color(0xFFFFE999), Color(0xFF18A34A), Color(0xFFD97708), Color(0xFFFF7265)),
+    DaisyTheme("lofi", false, Color(0xFFFFFFFF), Color(0xFFF5F5F5), Color(0xFFEBEBEB), Color(0xFF000000), Color(0xFF0D0D0D), Color(0xFFFFFFFF), Color(0xFF1A1919), Color(0xFF262626), Color(0xFF69FEC3), Color(0xFFFFCE69), Color(0xFFFF9181)),
+    DaisyTheme("pastel", false, Color(0xFFFFFFFF), Color(0xFFF9FAFB), Color(0xFFE5E6E7), Color(0xFF161616), Color(0xFFE9D4FF), Color(0xFF8000D9), Color(0xFFFECCD2), Color(0xFFA3F2CE), Color(0xFF7AF1A7), Color(0xFFFFB667), Color(0xFFFF9FA0)),
+    DaisyTheme("fantasy", false, Color(0xFFFFFFFF), Color(0xFFE8E8E8), Color(0xFFD1D1D1), Color(0xFF1F2937), Color(0xFF6D0076), Color(0xFFE3CEE4), Color(0xFF0075C2), Color(0xFFFF8600), Color(0xFF00A96E), Color(0xFFFFBE00), Color(0xFFFF5861)),
+    DaisyTheme("wireframe", false, Color(0xFFFFFFFF), Color(0xFFF5F5F5), Color(0xFFEBEBEB), Color(0xFF161616), Color(0xFFD4D4D4), Color(0xFF242424), Color(0xFFD4D4D4), Color(0xFFD4D4D4), Color(0xFF006044), Color(0xFF963B00), Color(0xFF9D0410)),
+    DaisyTheme("black", true, Color(0xFF000000), Color(0xFF141414), Color(0xFF1B1B1B), Color(0xFFD6D6D6), Color(0xFF3A3A3A), Color(0xFFFFFFFF), Color(0xFF3A3A3A), Color(0xFF3A3A3A), Color(0xFF028002), Color(0xFFFFFF00), Color(0xFFFF0301)),
+    DaisyTheme("luxury", true, Color(0xFF09090B), Color(0xFF171618), Color(0xFF1E1D1F), Color(0xFFDCA54D), Color(0xFFFFFFFF), Color(0xFF161616), Color(0xFF152747), Color(0xFF513448), Color(0xFF87D03A), Color(0xFFE2D563), Color(0xFFFF6F6F)),
+    DaisyTheme("dracula", true, Color(0xFF282A36), Color(0xFF232530), Color(0xFF1F202A), Color(0xFFF8F8F3), Color(0xFFFF79C6), Color(0xFF16050E), Color(0xFFBD93F9), Color(0xFFFFB86C), Color(0xFF51FA7B), Color(0xFFF1FA8C), Color(0xFFFF5555)),
+    DaisyTheme("cmyk", false, Color(0xFFFFFFFF), Color(0xFFEEEEEE), Color(0xFFDEDEDE), Color(0xFF161616), Color(0xFF45AEEE), Color(0xFF020B13), Color(0xFFE8488A), Color(0xFFFFF234), Color(0xFF823290), Color(0xFFEE8134), Color(0xFFE93F33)),
+    DaisyTheme("autumn", false, Color(0xFFF1F1F1), Color(0xFFDBDBDB), Color(0xFFC5C5C5), Color(0xFF141414), Color(0xFF8C0327), Color(0xFFEDD0D0), Color(0xFFD85251), Color(0xFFD59B6B), Color(0xFF499380), Color(0xFFE97F16), Color(0xFFD40014)),
+    DaisyTheme("business", true, Color(0xFF202020), Color(0xFF1C1C1C), Color(0xFF181818), Color(0xFFCDCDCD), Color(0xFF1C4E80), Color(0xFFD0DAE5), Color(0xFF7C909A), Color(0xFFEA6947), Color(0xFF6BB187), Color(0xFFDBAE5A), Color(0xFFAC3E31)),
+    DaisyTheme("acid", false, Color(0xFFF8F8F8), Color(0xFFEEEEEE), Color(0xFFE1E1E1), Color(0xFF000000), Color(0xFFFF00FF), Color(0xFF180017), Color(0xFFFF6E00), Color(0xFFC8FF00), Color(0xFF00FF8A), Color(0xFFFFE200), Color(0xFFFF0000)),
+    DaisyTheme("lemonade", false, Color(0xFFF8FDEF), Color(0xFFE1E6D9), Color(0xFFCBCFC3), Color(0xFF151614), Color(0xFF419400), Color(0xFF010800), Color(0xFFBDC000), Color(0xFFEDD000), Color(0xFFB9DBC6), Color(0xFFD7D3B0), Color(0xFFEFC6C2)),
+    DaisyTheme("night", true, Color(0xFF0F172A), Color(0xFF0C1425), Color(0xFF0A1120), Color(0xFFC9CBD0), Color(0xFF3ABDF7), Color(0xFF010D15), Color(0xFF818CF8), Color(0xFFF471B5), Color(0xFF2FD4BF), Color(0xFFF4BF51), Color(0xFFFB7085)),
+    DaisyTheme("coffee", true, Color(0xFF261B25), Color(0xFF1E151D), Color(0xFF120A11), Color(0xFFC59F61), Color(0xFFDB924C), Color(0xFF110802), Color(0xFF273E3F), Color(0xFF11576D), Color(0xFF9DB787), Color(0xFFFFD260), Color(0xFFFC9581)),
+    DaisyTheme("winter", false, Color(0xFFFFFFFF), Color(0xFFF2F7FE), Color(0xFFE3E9F4), Color(0xFF394E6A), Color(0xFF0069FF), Color(0xFFCEE4FF), Color(0xFF463AA2), Color(0xFFC148AC), Color(0xFF81CFD1), Color(0xFFEFD7BC), Color(0xFFE58B8B)),
+    DaisyTheme("dim", true, Color(0xFF2A303C), Color(0xFF242933), Color(0xFF20252E), Color(0xFFB2CCD6), Color(0xFF9FE88D), Color(0xFF091307), Color(0xFFFF7D5D), Color(0xFFC792E9), Color(0xFF62EFBD), Color(0xFFEFD057), Color(0xFFFFAE9B)),
+    DaisyTheme("nord", false, Color(0xFFECEFF4), Color(0xFFE5E9F0), Color(0xFFD8DEE9), Color(0xFF2E3440), Color(0xFF5E81AC), Color(0xFF03060B), Color(0xFF81A1C1), Color(0xFF88C0D0), Color(0xFFA3BE8D), Color(0xFFEBCB8B), Color(0xFFBF616A)),
+    DaisyTheme("sunset", true, Color(0xFF121C22), Color(0xFF0E171E), Color(0xFF091319), Color(0xFF9FB9D0), Color(0xFFFF865B), Color(0xFF160603), Color(0xFFFD6F9C), Color(0xFFB387FA), Color(0xFFADDFAD), Color(0xFFF1C892), Color(0xFFFFBBBD)),
+    DaisyTheme("caramellatte", false, Color(0xFFFFF7ED), Color(0xFFFEECD3), Color(0xFFFFD6A7), Color(0xFF7C2808), Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF370A00), Color(0xFF8C3F27), Color(0xFF006044), Color(0xFFFCB700), Color(0xFFFF6266)),
+    DaisyTheme("abyss", true, Color(0xFF001E29), Color(0xFF00111D), Color(0xFF000611), Color(0xFFFFD6A7), Color(0xFFBDFF00), Color(0xFF427600), Color(0xFFCEBEF4), Color(0xFF505050), Color(0xFF01DF72), Color(0xFFFFBF00), Color(0xFFF04E4F)),
+    DaisyTheme("silk", false, Color(0xFFF7F5F3), Color(0xFFF3EDE9), Color(0xFFE2DDD9), Color(0xFF4B4743), Color(0xFF1C1C29), Color(0xFFE1FF00), Color(0xFF1C1C29), Color(0xFF1C1C29), Color(0xFFAFD89E), Color(0xFFEFC375), Color(0xFFFF7878)),
+)
+
+fun findDaisyTheme(name: String?): DaisyTheme =
+    DAISY_THEMES.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: DAISY_THEMES[1]
 
 // =====================================================================================================================
 // Design tokens: Sapna's Kitchen — 4 Curated Restaurant & Luxury Palettes. Every colour in the app comes from here.
@@ -291,57 +342,75 @@ object Radius {
 /** Tabular figures for money and counts. */
 val MonoNumberStyle = TextStyle(fontFeatureSettings = "tnum", fontFamily = SpaceGrotesk)
 
-private data class PresetColors(
-    val primary: Color, val onPrimary: Color, val secondary: Color,
-    val bg: Color, val card: Color, val border: Color,
-)
-
 @Composable
 fun SkTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    colorPreset: AppColorPreset = AppColorPreset.SIGNATURE,
+    daisyThemeName: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (themeMode) {
+    val chosen = daisyThemeName?.takeIf { it.isNotBlank() }?.let { findDaisyTheme(it) }
+    val dark = chosen?.isDark ?: when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val (pPrimary, pOnPrimary, pSecondary, pBg, pCard, pBorder) = when (colorPreset) {
-        AppColorPreset.SIGNATURE -> PresetColors(Color(0xFFF26B3A), Color.White, Color(0xFFFBBF24), Color(0xFF0D0B0A), Color(0xFF161312), Color(0xFF26211F))
-        AppColorPreset.GOLD -> PresetColors(Color(0xFFD4AF37), Color(0xFF0B0D10), Color(0xFFF3E5AB), Color(0xFF0B0D10), Color(0xFF15181E), Color(0xFF22262F))
-        AppColorPreset.EMERALD -> PresetColors(Color(0xFF10B981), Color(0xFF090E0C), Color(0xFFA7F3D0), Color(0xFF090E0C), Color(0xFF111A16), Color(0xFF1E2D26))
-        AppColorPreset.RUBY -> PresetColors(Color(0xFFE11D48), Color.White, Color(0xFFFDA4AF), Color(0xFF0E0A0C), Color(0xFF191216), Color(0xFF2A1E24))
-    }
-    val scheme = if (dark) {
-        DarkColors.copy(
-            primary = pPrimary, onPrimary = pOnPrimary,
-            secondary = pSecondary,
-            background = pBg, surface = pCard,
-            surfaceVariant = pBorder, outline = pBorder, outlineVariant = pBorder,
-            surfaceContainerLowest = pBg, surfaceContainerLow = pCard, surfaceContainer = pCard,
-            surfaceContainerHighest = pBorder,
-        )
-    } else {
-        LightColors.copy(primary = pPrimary, onPrimary = pOnPrimary, secondary = pSecondary)
-    }
-    val brand = if (dark) {
-        DarkBrand.copy(
-            hero = Brush.linearGradient(listOf(pCard, pBorder)),
-            heroMuted = pSecondary,
-            cardBorder = pBorder,
-            chart = listOf(pPrimary, pSecondary, Palette.Warning, Palette.Success, Palette.NightInkSoft),
-            navBar = pCard,
-            navIndicator = pPrimary.copy(alpha = 0.16f),
-        )
-    } else {
-        LightBrand.copy(
-            chart = listOf(pPrimary, pSecondary, Palette.Warning, Palette.Success, Palette.InkSoft),
-            navIndicator = pPrimary.copy(alpha = 0.14f),
-        )
-    }
+    val d = chosen ?: if (dark) findDaisyTheme("dark") else findDaisyTheme("light")
+    val mutedFg = d.baseContent.copy(alpha = 0.68f)
+    val bgMain = if (d.isDark) d.base200 else d.base200
+    val cardBg = d.base100
+    val borderCol = d.base300
+    val baseScheme = if (d.isDark) DarkColors else LightColors
+    val scheme = baseScheme.copy(
+        primary = d.primary,
+        onPrimary = d.primaryContent,
+        primaryContainer = d.primary.copy(alpha = 0.16f),
+        onPrimaryContainer = d.primary,
+        secondary = d.secondary,
+        onSecondary = d.primaryContent,
+        tertiary = d.accent,
+        error = d.error,
+        background = bgMain,
+        onBackground = d.baseContent,
+        surface = cardBg,
+        onSurface = d.baseContent,
+        surfaceVariant = d.base300,
+        onSurfaceVariant = mutedFg,
+        outline = borderCol,
+        outlineVariant = borderCol,
+        surfaceContainerLowest = bgMain,
+        surfaceContainerLow = cardBg,
+        surfaceContainer = cardBg,
+        surfaceContainerHigh = d.base300,
+        surfaceContainerHighest = d.base300,
+    )
+    val status = StatusColors(
+        successContainer = d.success.copy(alpha = 0.15f),
+        onSuccessContainer = d.success,
+        warningContainer = d.warning.copy(alpha = 0.15f),
+        onWarningContainer = d.warning,
+        dangerContainer = d.error.copy(alpha = 0.15f),
+        onDangerContainer = d.error,
+        infoContainer = d.accent.copy(alpha = 0.15f),
+        onInfoContainer = d.accent,
+        neutralContainer = d.base300,
+        onNeutralContainer = mutedFg,
+        success = d.success,
+        warning = d.warning,
+        danger = d.error,
+    )
+    val brand = (if (d.isDark) DarkBrand else LightBrand).copy(
+        hero = Brush.linearGradient(listOf(d.base100, d.base300)),
+        heroOn = d.baseContent,
+        heroMuted = mutedFg,
+        warm = Brush.linearGradient(listOf(d.primary, d.secondary)),
+        cardBorder = borderCol,
+        chart = listOf(d.primary, d.secondary, d.accent, d.success, mutedFg),
+        navBar = d.base100,
+        navIndicator = d.primary.copy(alpha = 0.16f),
+        isDark = d.isDark,
+    )
     CompositionLocalProvider(
-        LocalStatusColors provides if (dark) DarkStatus else LightStatus,
+        LocalStatusColors provides status,
         LocalBrand provides brand,
     ) {
         MaterialTheme(

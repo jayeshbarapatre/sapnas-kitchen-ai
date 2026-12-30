@@ -274,7 +274,7 @@ object SettingKeys {
     const val ADMIN_AUTO_SYNC = "admin.autoSync"
     const val ADMIN_LAST_SYNC_AT = "admin.lastSyncAt"
     const val PORTER_PICKUP_ADDRESS = "porter.pickupAddress"
-    const val COLOR_PRESET = "ui.colorPreset"
+    const val DAISY_THEME = "ui.daisyTheme"
     fun porterStatusKey(orderNumber: String) = "porter.status.$orderNumber"
 }
 
@@ -302,13 +302,10 @@ class BusinessRepository @Inject constructor(
     // ============================================================================================ settings
     val settings: Flow<BizSettings> = dao.observeSettings().map { list -> list.associate { it.key to it.value }.toBizSettings() }
         .distinctUntilChanged()
-    val colorPreset: Flow<com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset> = dao.observeSettings().map { list ->
-        val raw = list.firstOrNull { it.key == SettingKeys.COLOR_PRESET }?.value
-        com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset.entries.firstOrNull { it.name == raw }
-            ?: com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset.SIGNATURE
-    }
-    suspend fun setColorPreset(preset: com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset) =
-        putSetting(SettingKeys.COLOR_PRESET, preset.name)
+    val daisyTheme: Flow<String> = dao.observeSettings().map { list ->
+        list.firstOrNull { it.key == SettingKeys.DAISY_THEME }?.value?.ifBlank { null } ?: "dark"
+    }.distinctUntilChanged()
+    suspend fun setDaisyTheme(name: String) = putSetting(SettingKeys.DAISY_THEME, name.trim().lowercase())
 
     private fun Map<String, String>.toBizSettings() = BizSettings(
         monthlyTarget = this[SettingKeys.MONTHLY_TARGET]?.toIntOrNull() ?: BizSettings.DEFAULT_MONTHLY_TARGET,

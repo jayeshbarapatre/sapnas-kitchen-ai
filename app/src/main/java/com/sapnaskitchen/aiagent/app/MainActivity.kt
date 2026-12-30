@@ -18,7 +18,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.app.navigation.SkNavHost
-import com.sapnaskitchen.aiagent.coreui.theme.AppColorPreset
 import com.sapnaskitchen.aiagent.coreui.theme.SkTheme
 import com.sapnaskitchen.aiagent.data.business.AdvanceReminderLogic
 import com.sapnaskitchen.aiagent.data.business.BusinessRepository
@@ -42,8 +41,8 @@ class MainViewModel @Inject constructor(
     /** null until settings are read, so the theme never flashes. */
     val themeMode = settingsRepository.settings.map<_, ThemeMode?> { it.themeMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val colorPreset = businessRepository.colorPreset
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppColorPreset.SIGNATURE)
+    val daisyTheme = businessRepository.daisyTheme
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "dark")
 
     private val _openOrderId = MutableStateFlow<Long?>(null)
     val openOrderId = _openOrderId.asStateFlow()
@@ -80,10 +79,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val mode by vm.themeMode.collectAsStateWithLifecycle()
-            val preset by vm.colorPreset.collectAsStateWithLifecycle()
+            val daisy by vm.daisyTheme.collectAsStateWithLifecycle()
             val locked by appLock.locked.collectAsStateWithLifecycle()
             val openOrderId by vm.openOrderId.collectAsStateWithLifecycle()
-            SkTheme(themeMode = mode ?: ThemeMode.SYSTEM, colorPreset = preset) {
+            SkTheme(themeMode = mode ?: ThemeMode.SYSTEM, daisyThemeName = daisy) {
                 androidx.compose.foundation.layout.Box {
                     SkNavHost(openOrderId = openOrderId, onConsumeOpenOrder = vm::consumeOpenOrder)
                     if (locked != false) com.sapnaskitchen.aiagent.features.business.LockScreen()

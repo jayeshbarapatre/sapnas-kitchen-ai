@@ -445,12 +445,31 @@ class AdminSyncManager @Inject constructor(
                 )
             }
 
+            val cloudTheme = root.str("daisyTheme").trim()
+            if (cloudTheme.isNotBlank()) repo.setDaisyTheme(cloudTheme)
+
             repo.putSetting(SettingKeys.ADMIN_LAST_SYNC_AT, now.toString())
             reminderScheduler.rescheduleAll()
             if (hadSyncedBefore && newOrderAlerts.isNotEmpty()) {
                 newOrderAlerts.forEach { (id, title, body) -> notifyNewOrder(id, title, body) }
             }
             "Synced ${menuArr.size} items, ${custArr.size} customers, ${orderArr.size} orders, ${expArr.size} expenses"
+        }
+    }
+
+    suspend fun saveDaisyTheme(themeName: String) = withContext(Dispatchers.IO) {
+        repo.setDaisyTheme(themeName)
+        runCatching {
+            val baseUrl = (repo.getSetting(SettingKeys.ADMIN_BACKEND_URL)?.trim()?.ifBlank { DEFAULT_BACKEND_URL } ?: DEFAULT_BACKEND_URL).trimEnd('/')
+            val token = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty().trim()
+            if (token.isBlank()) return@runCatching
+            val payload = buildJsonObject { put("theme", themeName.trim().lowercase()) }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/api/business/theme")
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().close()
         }
     }
 

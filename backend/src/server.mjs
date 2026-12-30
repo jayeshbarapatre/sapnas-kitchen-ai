@@ -117,7 +117,8 @@ export async function createAppServer(envOverride = null) {
         const rows = await db.all(
           'SELECT id, name, description, category, unit, "pricePaise", "isAvailable", "photoUrl" FROM menu_items WHERE "isArchived" = 0 AND "isAvailable" = 1 ORDER BY category ASC, name ASC',
         );
-        return sendJson(res, 200, { menu: rows });
+        const thRow = await db.get("SELECT value FROM kv_settings WHERE key = 'ui.daisyTheme'");
+        return sendJson(res, 200, { menu: rows, daisyTheme: thRow?.value || 'dark' });
       }
 
       // 1a-4. Menu QR Code SVG / PNG Generator
@@ -560,14 +561,24 @@ export async function createAppServer(envOverride = null) {
           const orders = await db.all('SELECT * FROM orders ORDER BY COALESCE("orderAt", "createdAt") DESC, id DESC');
           const expenses = await db.all('SELECT * FROM expenses ORDER BY "spentAt" DESC, id DESC');
           const notifications = await db.all('SELECT * FROM owner_notifications ORDER BY "createdAt" DESC LIMIT 50');
-          const kvRows = await db.all("SELECT key, value FROM kv_settings WHERE key = 'porter.pickupAddress' OR key LIKE 'porter.status.%'");
+          const kvRows = await db.all("SELECT key, value FROM kv_settings WHERE key = 'porter.pickupAddress' OR key = 'ui.daisyTheme' OR key LIKE 'porter.status.%'");
           let porterPickupAddress = "Sapna's Kitchen";
+          let daisyTheme = 'dark';
           const porterStatusMap = {};
           for (const r of kvRows) {
             if (r.key === 'porter.pickupAddress' && r.value) porterPickupAddress = r.value;
+            else if (r.key === 'ui.daisyTheme' && r.value) daisyTheme = r.value;
             else if (r.key.startsWith('porter.status.')) porterStatusMap[r.key.slice('porter.status.'.length)] = r.value;
           }
-          return sendJson(res, 200, { menu, customers, orders, expenses, notifications, porterPickupAddress, porterStatusMap });
+          return sendJson(res, 200, { menu, customers, orders, expenses, notifications, porterPickupAddress, porterStatusMap, daisyTheme });
+        }
+
+        if (method === 'POST' && pathname === '/api/business/theme') {
+          const raw = await readRawBody(req);
+          const body = JSON.parse(raw.toString('utf8') || '{}');
+          const theme = String(body.theme || 'dark').trim().toLowerCase();
+          await db.upsert('kv_settings', { key: 'ui.daisyTheme', value: theme }, 'key');
+          return sendJson(res, 200, { ok: true, theme });
         }
 
         if (method === 'POST' && pathname === '/api/business/porter-config') {
