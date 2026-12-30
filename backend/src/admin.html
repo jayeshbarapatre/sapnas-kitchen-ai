@@ -496,7 +496,7 @@
           </div>
           <button class="btn btn-primary" style="width:100%;" onclick="loginWithToken()">Sign in with Token</button>
         </div>
-        <p id="loginErr" style="color:var(--primary);font-size:12px;margin:8px 0 0;"></p>
+        <p id="loginErr" style="color:var(--destructive);font-size:12.5px;font-weight:500;margin:8px 0 0;"></p>
         <div style="margin-top:12px;text-align:center;">
           <button type="button" class="btn btn-sm btn-ghost" id="loginModeSwitch" onclick="toggleLoginMode()" style="font-size:12px;color:var(--muted-foreground);">Or sign in with API Token</button>
         </div>
@@ -1087,9 +1087,61 @@
   <script>
     const TOKEN_KEY = 'sk_admin_token';
     const PRESET_KEY = 'sk_daisy_theme';
-    try { localStorage.removeItem('sk_admin_theme'); localStorage.removeItem('sk_theme_preset'); } catch {}
     const DAISY_THEME_NAMES = ['light','dark','cupcake','bumblebee','emerald','corporate','synthwave','retro','cyberpunk','valentine','halloween','garden','forest','aqua','lofi','pastel','fantasy','wireframe','black','luxury','dracula','cmyk','autumn','business','acid','lemonade','night','coffee','winter','dim','nord','sunset','caramellatte','abyss','silk'];
+    try {
+      localStorage.removeItem('sk_admin_theme');
+      localStorage.removeItem('sk_theme_preset');
+      const savedTheme = (localStorage.getItem(PRESET_KEY) || '').trim().toLowerCase();
+      if (DAISY_THEME_NAMES.includes(savedTheme)) document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch {}
     let SNAP = { menu: [], customers: [], orders: [], expenses: [] };
+    let ORDER_LINES = [];
+    let DASH_PERIOD = 'THIS_MONTH';
+    let REP_PERIOD = 'THIS_MONTH';
+    let MENU_CAT_FILTER = 'ALL';
+    let ORDER_STATUS_FILTER = 'ALL';
+    let LOAD_COUNT = 0;
+    let KNOWN_ORDER_IDS = null;
+    let QR_MODE = 'CLOUD';
+    let PENDING_DELETE = null;
+    const TAB_TITLES = {
+      dashboard: 'Dashboard', orders: 'Orders & Advance Bookings', menu: 'Menu Items',
+      customers: 'Customers', expenses: 'Expenses', reports: 'Reports & P&L',
+    };
+    const PERIODS = [
+      ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST_7', 'Last 7 Days'], ['LAST_30', 'Last 30 Days'],
+      ['THIS_WEEK', 'This Week'], ['LAST_WEEK', 'Last Week'], ['THIS_MONTH', 'This Month'],
+      ['LAST_MONTH', 'Last Month'], ['THIS_YEAR', 'This Year'], ['ALL', 'All Time'], ['CUSTOM', 'Custom'],
+    ];
+    const AVAIL_OPTS = [['1', 'Available'], ['0', 'Unavailable']];
+    const ORDER_STATUS_OPTS = [
+      ['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['PREPARING', 'Preparing'],
+      ['READY', 'Ready'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled'],
+    ];
+    const EXP_CAT_OPTS = [
+      ['Chicken', 'Chicken'], ['Mutton', 'Mutton'], ['Material', 'Material'],
+      ['Bag', 'Bag'], ['Plastic Container', 'Plastic Container'], ['Petrol Expense', 'Petrol Expense'],
+      ['Vegetables', 'Vegetables'], ['Masala & Ingredients', 'Masala & Ingredients'], ['Packaging', 'Packaging'],
+      ['Delivery Charges', 'Delivery Charges'], ['Gas', 'Gas'], ['Electricity', 'Electricity'],
+      ['Other Expenses', 'Other Expenses'],
+    ];
+    const PAY_STATUS_OPTS = [['UNPAID', 'Unpaid'], ['PARTIAL', 'Partial'], ['PAID', 'Paid']];
+    const PAY_METHOD_OPTS = [['UPI', 'UPI'], ['CASH', 'Cash'], ['CARD', 'Card']];
+    const REMINDER_OPTS = [
+      ['60', '1 hour before'], ['120', '2 hours before'], ['180', '3 hours before (Default)'],
+      ['240', '4 hours before'], ['360', '6 hours before'], ['720', '12 hours before'], ['1440', '1 day before'],
+    ];
+    const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+    const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
+    // Official Lucide (shadcn/ui) 24px icons
+    const ICO_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICO_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+    const ICO_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>';
+    const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+    const ICO_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+    const ICO_COOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>';
+    const ICO_TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+    const ICO_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 
     function daisySwatchHtml(theme) {
       const attr = theme ? ` data-theme="${theme}"` : '';
@@ -1122,48 +1174,6 @@
         }, { searchable: true, placeholder: 'Search 35 daisyUI themes...' });
       }
     }
-    applyPreset(localStorage.getItem(PRESET_KEY) || '');
-    let ORDER_LINES = [];
-    let DASH_PERIOD = 'THIS_MONTH';
-    let REP_PERIOD = 'THIS_MONTH';
-    let MENU_CAT_FILTER = 'ALL';
-    let ORDER_STATUS_FILTER = 'ALL';
-
-    const PERIODS = [
-      ['TODAY', 'Today'], ['YESTERDAY', 'Yesterday'], ['LAST_7', 'Last 7 Days'], ['LAST_30', 'Last 30 Days'],
-      ['THIS_WEEK', 'This Week'], ['LAST_WEEK', 'Last Week'], ['THIS_MONTH', 'This Month'],
-      ['LAST_MONTH', 'Last Month'], ['THIS_YEAR', 'This Year'], ['ALL', 'All Time'], ['CUSTOM', 'Custom'],
-    ];
-    const AVAIL_OPTS = [['1', 'Available'], ['0', 'Unavailable']];
-    const ORDER_STATUS_OPTS = [
-      ['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['PREPARING', 'Preparing'],
-      ['READY', 'Ready'], ['DELIVERED', 'Completed'], ['CANCELLED', 'Cancelled'],
-    ];
-    const EXP_CAT_OPTS = [
-      ['Chicken', 'Chicken'], ['Mutton', 'Mutton'], ['Material', 'Material'],
-      ['Bag', 'Bag'], ['Plastic Container', 'Plastic Container'], ['Petrol Expense', 'Petrol Expense'],
-      ['Vegetables', 'Vegetables'], ['Masala & Ingredients', 'Masala & Ingredients'], ['Packaging', 'Packaging'],
-      ['Delivery Charges', 'Delivery Charges'], ['Gas', 'Gas'], ['Electricity', 'Electricity'],
-      ['Other Expenses', 'Other Expenses'],
-    ];
-    const PAY_STATUS_OPTS = [['UNPAID', 'Unpaid'], ['PARTIAL', 'Partial'], ['PAID', 'Paid']];
-    const PAY_METHOD_OPTS = [['UPI', 'UPI'], ['CASH', 'Cash'], ['CARD', 'Card']];
-    const REMINDER_OPTS = [
-      ['60', '1 hour before'], ['120', '2 hours before'], ['180', '3 hours before (Default)'],
-      ['240', '4 hours before'], ['360', '6 hours before'], ['720', '12 hours before'], ['1440', '1 day before'],
-    ];
-
-    const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
-    const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
-    // Official Lucide (shadcn/ui) 24px icons
-    const ICO_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
-    const ICO_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
-    const ICO_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>';
-    const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
-    const ICO_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
-    const ICO_COOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>';
-    const ICO_TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
-    const ICO_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
     function copyAddrText(txt) {
       if (!txt) return;
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
@@ -1237,10 +1247,6 @@
     document.addEventListener('click', () => {
       document.querySelectorAll('.sh-select.open').forEach(el => el.classList.remove('open'));
     });
-    const TAB_TITLES = {
-      dashboard: 'Dashboard', orders: 'Orders & Advance Bookings', menu: 'Menu Items',
-      customers: 'Customers', expenses: 'Expenses', reports: 'Reports & P&L',
-    };
 
     function rupees(paise) { return '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
@@ -1296,7 +1302,6 @@
         }
       });
     })();
-    let LOAD_COUNT = 0;
     function setLoading(on, overlayText) {
       LOAD_COUNT = Math.max(0, LOAD_COUNT + (on ? 1 : -1));
       document.getElementById('topLoader')?.classList.toggle('active', LOAD_COUNT > 0);
@@ -1369,7 +1374,10 @@
     }
     async function loginWithToken() {
       const val = document.getElementById('tokenInput').value.trim();
-      if (!val) return;
+      if (!val) {
+        document.getElementById('loginErr').textContent = 'Please enter your API token';
+        return;
+      }
       localStorage.setItem(TOKEN_KEY, val);
       try {
         await loadSnapshot(false);
@@ -1419,7 +1427,6 @@
         });
       } catch {}
     }
-    let KNOWN_ORDER_IDS = null;
     async function loadSnapshot(notify = false, silent = false) {
       const data = await api('/api/business/snapshot', silent ? { _silent: true } : {});
       const ids = new Set((data.orders || []).map(o => o.id));
@@ -1692,7 +1699,6 @@
       const setPick = v => { pickEl.value = v; renderShSelect('oMenuPickWrap', opts, v, setPick, { searchable: true, placeholder: 'Search dish or price...' }); };
       setPick(curPick);
     }
-    let QR_MODE = 'CLOUD';
     function setQrTarget(mode) {
       QR_MODE = mode;
       const targetUrl = mode === 'CLOUD'
@@ -1753,7 +1759,6 @@
       } catch { document.getElementById('qrDownloadLink').click(); }
     }
 
-    let PENDING_DELETE = null;
     function openModal(id) { document.getElementById(id)?.classList.add('open'); }
     function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
     function openDeleteModal(title, msgHtml, fn) {
@@ -2384,6 +2389,7 @@
       a.download = `sapnas-kitchen-report-${new Date().toISOString().slice(0,10)}.csv`; a.click();
     }
 
+    applyPreset(localStorage.getItem(PRESET_KEY) || '');
     resetMenuForm(); resetOrderForm(); resetExpForm(); renderDashFilters(); updateAlertsBtn();
     if (token()) {
       setLoading(true, "Loading Sapna's Kitchen...");
