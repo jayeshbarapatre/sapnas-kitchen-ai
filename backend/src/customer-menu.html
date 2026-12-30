@@ -11,9 +11,12 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0D0B0A; --card: #161312; --card-soft: #221D1B; --fg: #F8FAFC; --muted: #A8A29E;
-      --border: #26211F; --primary: #F26B3A; --primary-fg: #FFFFFF; --primary-soft: rgba(242,107,58,0.16);
-      --secondary: #FBBF24; --ok: #10B981; --ok-soft: rgba(16,185,129,0.15); --radius: 14px;
+      --bg: #191e24; --card: #1d232a; --card-soft: #15191e; --fg: #ecf9ff; --muted: rgba(236,249,255,0.68);
+      --border: #15191e; --primary: #605dff; --primary-fg: #edf1fe; --primary-soft: rgba(96,93,255,0.16);
+      --secondary: #f43098; --secondary-fg: #f9e4f0; --secondary-soft: rgba(244,48,152,0.16);
+      --accent: #00d3bb; --ok: #00d390; --ok-fg: #004c39; --ok-soft: rgba(0,211,144,0.16);
+      --er: #ff627d; --er-soft: rgba(255,98,125,0.16);
+      --header-bg: rgba(25,30,36,0.94); --bar-bg: rgba(25,30,36,0.96); --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,7 +27,7 @@
     button, input, textarea { font-family: inherit; }
     .hidden { display: none !important; }
     .header {
-      position: sticky; top: 0; z-index: 20; background: rgba(13,11,10,0.94);
+      position: sticky; top: 0; z-index: 20; background: var(--header-bg);
       backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding: 11px 16px;
     }
     .header-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -36,7 +39,7 @@
     .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .ig-pill {
       display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(225,48,108,0.12); border: 1px solid rgba(225,48,108,0.32);
+      background: var(--secondary-soft); border: 1px solid var(--border);
       color: var(--fg); text-decoration: none; font-size: 11.5px; font-weight: 600;
       padding: 6px 10px; border-radius: 999px; white-space: nowrap;
     }
@@ -66,7 +69,7 @@
       width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 12px;
       padding: 0 14px; font-size: 14px; background: var(--card); color: var(--fg); outline: none; margin-bottom: 10px;
     }
-    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(242,107,58,0.2); }
+    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
     .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
     .cat-pill {
       border: 1px solid var(--border); background: var(--card); color: var(--fg);
@@ -87,10 +90,10 @@
     .diet-box {
       width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center; flex-shrink: 0;
     }
-    .diet-box.nonveg { border: 1.5px solid #ef4444; }
-    .diet-box.nonveg::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #ef4444; }
-    .diet-box.veg { border: 1.5px solid #22c55e; }
-    .diet-box.veg::after { content: ''; width: 7px; height: 7px; border-radius: 999px; background: #22c55e; }
+    .diet-box.nonveg { border: 1.5px solid var(--er); }
+    .diet-box.nonveg::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid var(--er); }
+    .diet-box.veg { border: 1.5px solid var(--ok); }
+    .diet-box.veg::after { content: ''; width: 7px; height: 7px; border-radius: 999px; background: var(--ok); }
     .best-tag { font-size: 11px; font-weight: 700; color: var(--primary); }
     .sw-name { font-size: 15.5px; font-weight: 700; margin: 0 0 3px; letter-spacing: -0.01em; }
     .sw-price { font-size: 14.5px; font-weight: 700; color: var(--fg); margin-bottom: 5px; }
@@ -117,10 +120,10 @@
 
     .cart-bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-      background: rgba(13,11,10,0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
+      background: var(--bar-bg); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
     }
     .cart-inner {
-      max-width: 760px; margin: 0 auto; background: var(--ok); color: #FFFFFF;
+      max-width: 760px; margin: 0 auto; background: var(--primary); color: var(--primary-fg);
       border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
       cursor: pointer;
     }
@@ -149,7 +152,7 @@
     }
     .meal-chip img { width: 100%; height: 58px; border-radius: 7px; object-fit: cover; }
     .meal-chip button {
-      border: 1px solid #22c55e; background: transparent; color: #22c55e; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--primary); background: transparent; color: var(--primary); font-size: 11.5px; font-weight: 700;
       border-radius: 6px; padding: 4px 8px; cursor: pointer;
     }
     .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
@@ -172,7 +175,7 @@
       background: transparent; color: var(--fg); padding: 9px 12px; cursor: pointer; display: block;
     }
     .loc-opt:last-child { border-bottom: 0; }
-    .loc-opt:hover { background: rgba(242,107,58,0.16); }
+    .loc-opt:hover { background: var(--primary-soft); }
     .submit-btn {
       width: 100%; height: 46px; border: 0; border-radius: 11px; background: var(--primary); color: var(--primary-fg);
       font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px;
@@ -180,12 +183,12 @@
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .wa-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      background: #16a34a; color: #fff; font-weight: 700; font-size: 14px; padding: 11px 18px;
+      background: var(--ok); color: var(--ok-fg); font-weight: 700; font-size: 14px; padding: 11px 18px;
       border-radius: 10px; text-decoration: none; margin: 6px;
     }
-    .err { color: #f87171; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
+    .err { color: var(--er); font-size: 12.5px; font-weight: 600; margin: 6px 0; }
     .success-card {
-      background: var(--card); border: 1px solid rgba(34,197,94,0.4); border-radius: var(--radius);
+      background: var(--card); border: 1px solid var(--ok); border-radius: var(--radius);
       padding: 24px 18px; text-align: center; margin-top: 12px;
     }
     .success-badge {
@@ -222,14 +225,14 @@
       <div><span id="okStatusBadge" class="success-badge">✓ Order Sent to Kitchen</span></div>
       <h2 id="okOrderNum" style="margin:4px 0 4px;"></h2>
       <p id="okThankYou" style="color:var(--fg);font-weight:600;margin:0 0 8px;"></p>
-      <div id="okLiveAlert" class="hidden" style="background:rgba(34,197,94,0.16);border:1px solid rgba(34,197,94,0.45);color:#86efac;border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;font-weight:600;"></div>
+      <div id="okLiveAlert" class="hidden" style="background:var(--ok-soft);border:1px solid var(--ok);color:var(--ok);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:13px;font-weight:600;"></div>
       <div id="okDetails" class="ok-details"></div>
       <div>
         <a id="okWaBtn" class="wa-btn hidden" target="_blank" rel="noopener">📲 Send Order on WhatsApp</a>
         <button class="add-btn" style="color:var(--primary);border-color:var(--primary);" onclick="resetAfterSuccess()">Order More</button>
       </div>
       <div style="margin-top:14px;">
-        <a href="https://www.instagram.com/sapna_s_kitchen_ahmedabad/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;background:rgba(225,48,108,0.12);border:1px solid rgba(225,48,108,0.35);color:#f9a8d4;font-size:13px;font-weight:600;padding:8px 16px;border-radius:999px;text-decoration:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e1306c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg> Follow @sapna_s_kitchen_ahmedabad</a>
+        <a href="https://www.instagram.com/sapna_s_kitchen_ahmedabad/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;background:var(--secondary-soft);border:1px solid var(--border);color:var(--fg);font-size:13px;font-weight:600;padding:8px 16px;border-radius:999px;text-decoration:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg> Follow @sapna_s_kitchen_ahmedabad</a>
       </div>
     </div>
 
@@ -239,8 +242,8 @@
         <div class="hero-overlay">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
             <span class="hero-tag" style="margin-bottom:0;">FRESHLY COOKED ON ORDER</span>
-            <a href="https://www.instagram.com/sapna_s_kitchen_ahmedabad/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;background:rgba(10,10,10,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);color:#fff;text-decoration:none;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+            <a href="https://www.instagram.com/sapna_s_kitchen_ahmedabad/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;background:var(--card-soft);backdrop-filter:blur(6px);border:1px solid var(--border);color:var(--fg);text-decoration:none;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
               @sapna_s_kitchen_ahmedabad
             </a>
           </div>
@@ -341,26 +344,39 @@
       return 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80';
     }
 
-    const DAISY_THEMES = {"light":{"scheme":"light","b1":"#ffffff","b2":"#f8f8f8","b3":"#eeeeee","bc":"#18181b","p":"#422ad5","pc":"#e0e7ff","s":"#f43098","a":"#00d3bb","su":"#00d390","wa":"#fcb700","er":"#ff627d"},"dark":{"scheme":"dark","b1":"#1d232a","b2":"#191e24","b3":"#15191e","bc":"#ecf9ff","p":"#605dff","pc":"#edf1fe","s":"#f43098","a":"#00d3bb","su":"#00d390","wa":"#fcb700","er":"#ff627d"},"cupcake":{"scheme":"light","b1":"#faf7f5","b2":"#efeae6","b3":"#e7e2df","bc":"#291334","p":"#44ebd3","pc":"#005d58","s":"#f9cbe5","a":"#ffd6a7","su":"#00ba7b","wa":"#eeaf00","er":"#fe1c55"},"bumblebee":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#e4e4e4","bc":"#161616","p":"#fdc700","pc":"#733e0a","s":"#ff8904","a":"#000000","su":"#00d390","wa":"#fcb700","er":"#ff6266"},"emerald":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#333c4d","p":"#66cc8a","pc":"#223d30","s":"#377cfb","a":"#f68067","su":"#00a96e","wa":"#ffbe00","er":"#ff5861"},"corporate":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#181a2a","p":"#0082ce","pc":"#ffffff","s":"#61738d","a":"#009689","su":"#00a43b","wa":"#fdc700","er":"#ff6266"},"synthwave":{"scheme":"dark","b1":"#09002f","b2":"#120b3d","b3":"#1c184b","bc":"#a1b1ff","p":"#f861b4","pc":"#500323","s":"#71d1fe","a":"#ff8904","su":"#00d3bb","wa":"#fede1c","er":"#ec8c78"},"retro":{"scheme":"light","b1":"#ece3ca","b2":"#e4d8b4","b3":"#dbca9b","bc":"#793205","p":"#ff9fa0","pc":"#801518","s":"#b7f6cd","a":"#d08700","su":"#00776f","wa":"#f34700","er":"#ff6266"},"cyberpunk":{"scheme":"light","b1":"#fff248","b2":"#f7e83a","b3":"#e3d40e","bc":"#000000","p":"#ff6596","pc":"#180408","s":"#00e8ff","a":"#ce74ff","su":"#00a96e","wa":"#ffbe00","er":"#ff5861"},"valentine":{"scheme":"light","b1":"#fcf2f8","b2":"#f9e4f0","b3":"#f9cbe5","bc":"#c5005a","p":"#f43098","pc":"#ffffff","s":"#ab44ff","a":"#71d1fe","su":"#5ce8b3","wa":"#ff8904","er":"#f82834"},"halloween":{"scheme":"dark","b1":"#1b1816","b2":"#0b0908","b3":"#000000","bc":"#cdcdcd","p":"#ff8f00","pc":"#131616","s":"#7a00c2","a":"#42aa00","su":"#18a34a","wa":"#d97708","er":"#f35248"},"garden":{"scheme":"light","b1":"#e9e7e7","b2":"#d4d2d2","b3":"#bebdbd","bc":"#100f0f","p":"#fe0075","pc":"#ffffff","s":"#8e4162","a":"#5c7f67","su":"#00a96e","wa":"#ffbe00","er":"#ff5861"},"forest":{"scheme":"dark","b1":"#1b1717","b2":"#161212","b3":"#110d0d","bc":"#cac9c9","p":"#1fb854","pc":"#000000","s":"#1eb88e","a":"#1fb8ab","su":"#00a96e","wa":"#ffbe00","er":"#ff5861"},"aqua":{"scheme":"dark","b1":"#1a368b","b2":"#162455","b3":"#091444","bc":"#b8e6fe","p":"#13ecf3","pc":"#015355","s":"#966fb3","a":"#ffe999","su":"#18a34a","wa":"#d97708","er":"#ff7265"},"lofi":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#000000","p":"#0d0d0d","pc":"#ffffff","s":"#1a1919","a":"#262626","su":"#69fec3","wa":"#ffce69","er":"#ff9181"},"pastel":{"scheme":"light","b1":"#ffffff","b2":"#f9fafb","b3":"#e5e6e7","bc":"#161616","p":"#e9d4ff","pc":"#8000d9","s":"#feccd2","a":"#a3f2ce","su":"#7af1a7","wa":"#ffb667","er":"#ff9fa0"},"fantasy":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#1f2937","p":"#6d0076","pc":"#e3cee4","s":"#0075c2","a":"#ff8600","su":"#00a96e","wa":"#ffbe00","er":"#ff5861"},"wireframe":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#161616","p":"#d4d4d4","pc":"#242424","s":"#d4d4d4","a":"#d4d4d4","su":"#006044","wa":"#963b00","er":"#9d0410"},"black":{"scheme":"dark","b1":"#000000","b2":"#141414","b3":"#1b1b1b","bc":"#d6d6d6","p":"#3a3a3a","pc":"#ffffff","s":"#3a3a3a","a":"#3a3a3a","su":"#028002","wa":"#ffff00","er":"#ff0301"},"luxury":{"scheme":"dark","b1":"#09090b","b2":"#171618","b3":"#1e1d1f","bc":"#dca54d","p":"#ffffff","pc":"#161616","s":"#152747","a":"#513448","su":"#87d03a","wa":"#e2d563","er":"#ff6f6f"},"dracula":{"scheme":"dark","b1":"#282a36","b2":"#232530","b3":"#1f202a","bc":"#f8f8f3","p":"#ff79c6","pc":"#16050e","s":"#bd93f9","a":"#ffb86c","su":"#51fa7b","wa":"#f1fa8c","er":"#ff5555"},"cmyk":{"scheme":"light","b1":"#ffffff","b2":"#eeeeee","b3":"#dedede","bc":"#161616","p":"#45aeee","pc":"#020b13","s":"#e8488a","a":"#fff234","su":"#823290","wa":"#ee8134","er":"#e93f33"},"autumn":{"scheme":"light","b1":"#f1f1f1","b2":"#dbdbdb","b3":"#c5c5c5","bc":"#141414","p":"#8c0327","pc":"#edd0d0","s":"#d85251","a":"#d59b6b","su":"#499380","wa":"#e97f16","er":"#d40014"},"business":{"scheme":"dark","b1":"#202020","b2":"#1c1c1c","b3":"#181818","bc":"#cdcdcd","p":"#1c4e80","pc":"#d0dae5","s":"#7c909a","a":"#ea6947","su":"#6bb187","wa":"#dbae5a","er":"#ac3e31"},"acid":{"scheme":"light","b1":"#f8f8f8","b2":"#eeeeee","b3":"#e1e1e1","bc":"#000000","p":"#ff00ff","pc":"#180017","s":"#ff6e00","a":"#c8ff00","su":"#00ff8a","wa":"#ffe200","er":"#ff0000"},"lemonade":{"scheme":"light","b1":"#f8fdef","b2":"#e1e6d9","b3":"#cbcfc3","bc":"#151614","p":"#419400","pc":"#010800","s":"#bdc000","a":"#edd000","su":"#b9dbc6","wa":"#d7d3b0","er":"#efc6c2"},"night":{"scheme":"dark","b1":"#0f172a","b2":"#0c1425","b3":"#0a1120","bc":"#c9cbd0","p":"#3abdf7","pc":"#010d15","s":"#818cf8","a":"#f471b5","su":"#2fd4bf","wa":"#f4bf51","er":"#fb7085"},"coffee":{"scheme":"dark","b1":"#261b25","b2":"#1e151d","b3":"#120a11","bc":"#c59f61","p":"#db924c","pc":"#110802","s":"#273e3f","a":"#11576d","su":"#9db787","wa":"#ffd260","er":"#fc9581"},"winter":{"scheme":"light","b1":"#ffffff","b2":"#f2f7fe","b3":"#e3e9f4","bc":"#394e6a","p":"#0069ff","pc":"#cee4ff","s":"#463aa2","a":"#c148ac","su":"#81cfd1","wa":"#efd7bc","er":"#e58b8b"},"dim":{"scheme":"dark","b1":"#2a303c","b2":"#242933","b3":"#20252e","bc":"#b2ccd6","p":"#9fe88d","pc":"#091307","s":"#ff7d5d","a":"#c792e9","su":"#62efbd","wa":"#efd057","er":"#ffae9b"},"nord":{"scheme":"light","b1":"#eceff4","b2":"#e5e9f0","b3":"#d8dee9","bc":"#2e3440","p":"#5e81ac","pc":"#03060b","s":"#81a1c1","a":"#88c0d0","su":"#a3be8d","wa":"#ebcb8b","er":"#bf616a"},"sunset":{"scheme":"dark","b1":"#121c22","b2":"#0e171e","b3":"#091319","bc":"#9fb9d0","p":"#ff865b","pc":"#160603","s":"#fd6f9c","a":"#b387fa","su":"#addfad","wa":"#f1c892","er":"#ffbbbd"},"caramellatte":{"scheme":"light","b1":"#fff7ed","b2":"#feecd3","b3":"#ffd6a7","bc":"#7c2808","p":"#000000","pc":"#ffffff","s":"#370a00","a":"#8c3f27","su":"#006044","wa":"#fcb700","er":"#ff6266"},"abyss":{"scheme":"dark","b1":"#001e29","b2":"#00111d","b3":"#000611","bc":"#ffd6a7","p":"#bdff00","pc":"#427600","s":"#cebef4","a":"#505050","su":"#01df72","wa":"#ffbf00","er":"#f04e4f"},"silk":{"scheme":"light","b1":"#f7f5f3","b2":"#f3ede9","b3":"#e2ddd9","bc":"#4b4743","p":"#1c1c29","pc":"#e1ff00","s":"#1c1c29","a":"#1c1c29","su":"#afd89e","wa":"#efc375","er":"#ff7878"}};
+    const INITIAL_DAISY_THEME = 'dark';
+    const DAISY_THEMES = {"light":{"scheme":"light","b1":"#ffffff","b2":"#f8f8f8","b3":"#eeeeee","bc":"#18181b","p":"#422ad5","pc":"#e0e7ff","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"dark":{"scheme":"dark","b1":"#1d232a","b2":"#191e24","b3":"#15191e","bc":"#ecf9ff","p":"#605dff","pc":"#edf1fe","s":"#f43098","sc":"#f9e4f0","a":"#00d3bb","ac":"#084d49","n":"#09090b","nc":"#e4e4e7","inf":"#00bafe","infc":"#042e49","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff627d","erc":"#4d0218"},"cupcake":{"scheme":"light","b1":"#faf7f5","b2":"#efeae6","b3":"#e7e2df","bc":"#291334","p":"#44ebd3","pc":"#005d58","s":"#f9cbe5","sc":"#a0004a","a":"#ffd6a7","ac":"#9f2d00","n":"#262629","nc":"#e4e4e7","inf":"#00a4f2","infc":"#042e49","su":"#00ba7b","suc":"#002c21","wa":"#eeaf00","wac":"#411e03","er":"#fe1c55","erc":"#4d0218"},"bumblebee":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#e4e4e4","bc":"#161616","p":"#fdc700","pc":"#733e0a","s":"#ff8904","sc":"#7c2808","a":"#000000","ac":"#ffffff","n":"#433f3a","nc":"#e6e4e3","inf":"#00bafe","infc":"#014a70","su":"#00d390","suc":"#004c39","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"emerald":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#333c4d","p":"#66cc8a","pc":"#223d30","s":"#377cfb","sc":"#ffffff","a":"#f68067","ac":"#000000","n":"#333c4d","nc":"#f9fafb","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"corporate":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#181a2a","p":"#0082ce","pc":"#ffffff","s":"#61738d","sc":"#ffffff","a":"#009689","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#0090b5","infc":"#ffffff","su":"#00a43b","suc":"#ffffff","wa":"#fdc700","wac":"#000000","er":"#ff6266","erc":"#000000"},"synthwave":{"scheme":"dark","b1":"#09002f","b2":"#120b3d","b3":"#1c184b","bc":"#a1b1ff","p":"#f861b4","pc":"#500323","s":"#71d1fe","sc":"#042e49","a":"#ff8904","ac":"#421104","n":"#422ad5","nc":"#c6d2ff","inf":"#00bafe","infc":"#042e49","su":"#00d3bb","suc":"#002d2c","wa":"#fede1c","wac":"#733e0a","er":"#ec8c78","erc":"#201047"},"retro":{"scheme":"light","b1":"#ece3ca","b2":"#e4d8b4","b3":"#dbca9b","bc":"#793205","p":"#ff9fa0","pc":"#801518","s":"#b7f6cd","sc":"#00642e","a":"#d08700","ac":"#793205","n":"#56524c","nc":"#d4d0ce","inf":"#0082ce","infc":"#fef2c6","su":"#00776f","suc":"#fef2c6","wa":"#f34700","wac":"#fef2c6","er":"#ff6266","erc":"#7c2808"},"cyberpunk":{"scheme":"light","b1":"#fff248","b2":"#f7e83a","b3":"#e3d40e","bc":"#000000","p":"#ff6596","pc":"#180408","s":"#00e8ff","sc":"#001316","a":"#ce74ff","ac":"#0f0517","n":"#111a3b","nc":"#fff248","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"valentine":{"scheme":"light","b1":"#fcf2f8","b2":"#f9e4f0","b3":"#f9cbe5","bc":"#c5005a","p":"#f43098","pc":"#ffffff","s":"#ab44ff","sc":"#f8f3fd","a":"#71d1fe","ac":"#014a70","n":"#830c41","nc":"#f9cbe5","inf":"#51e8fb","infc":"#005889","su":"#5ce8b3","suc":"#006044","wa":"#ff8904","wac":"#421104","er":"#f82834","erc":"#fef2f2"},"halloween":{"scheme":"dark","b1":"#1b1816","b2":"#0b0908","b3":"#000000","bc":"#cdcdcd","p":"#ff8f00","pc":"#131616","s":"#7a00c2","sc":"#e3d4f6","a":"#42aa00","ac":"#000000","n":"#2f1b05","nc":"#d2ccc7","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#110500","er":"#f35248","erc":"#140202"},"garden":{"scheme":"light","b1":"#e9e7e7","b2":"#d4d2d2","b3":"#bebdbd","bc":"#100f0f","p":"#fe0075","pc":"#ffffff","s":"#8e4162","sc":"#ead7de","a":"#5c7f67","ac":"#ffffff","n":"#291e00","nc":"#e9e7e7","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"forest":{"scheme":"dark","b1":"#1b1717","b2":"#161212","b3":"#110d0d","bc":"#cac9c9","p":"#1fb854","pc":"#000000","s":"#1eb88e","sc":"#000c07","a":"#1fb8ab","ac":"#010c0b","n":"#19362d","nc":"#cdd3d1","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"aqua":{"scheme":"dark","b1":"#1a368b","b2":"#162455","b3":"#091444","bc":"#b8e6fe","p":"#13ecf3","pc":"#015355","s":"#966fb3","sc":"#f2f0fc","a":"#ffe999","ac":"#161309","n":"#05176c","nc":"#90baff","inf":"#2563eb","infc":"#d2e2ff","su":"#18a34a","suc":"#000a02","wa":"#d97708","wac":"#431700","er":"#ff7265","erc":"#180403"},"lofi":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#000000","p":"#0d0d0d","pc":"#ffffff","s":"#1a1919","sc":"#ffffff","a":"#262626","ac":"#ffffff","n":"#000000","nc":"#ffffff","inf":"#5fcfdd","infc":"#031011","su":"#69fec3","suc":"#04160e","wa":"#ffce69","wac":"#170f04","er":"#ff9181","erc":"#180706"},"pastel":{"scheme":"light","b1":"#ffffff","b2":"#f9fafb","b3":"#e5e6e7","bc":"#161616","p":"#e9d4ff","pc":"#8000d9","s":"#feccd2","sc":"#c50035","a":"#a3f2ce","ac":"#007853","n":"#61738d","nc":"#dfe5ed","inf":"#51e8fb","infc":"#007595","su":"#7af1a7","suc":"#008033","wa":"#ffb667","wac":"#c93400","er":"#ff9fa0","erc":"#bf0004"},"fantasy":{"scheme":"light","b1":"#ffffff","b2":"#e8e8e8","b3":"#d1d1d1","bc":"#1f2937","p":"#6d0076","pc":"#e3cee4","s":"#0075c2","sc":"#cfe4f4","a":"#ff8600","ac":"#180600","n":"#1f2937","nc":"#cdd0d3","inf":"#00b5ff","infc":"#000000","su":"#00a96e","suc":"#000000","wa":"#ffbe00","wac":"#000000","er":"#ff5861","erc":"#000000"},"wireframe":{"scheme":"light","b1":"#ffffff","b2":"#f5f5f5","b3":"#ebebeb","bc":"#161616","p":"#d4d4d4","pc":"#242424","s":"#d4d4d4","sc":"#242424","a":"#d4d4d4","ac":"#242424","n":"#d4d4d4","nc":"#242424","inf":"#005889","infc":"#b8e6fe","su":"#006044","suc":"#a3f2ce","wa":"#963b00","wac":"#fde484","er":"#9d0410","erc":"#fec8c8"},"black":{"scheme":"dark","b1":"#000000","b2":"#141414","b3":"#1b1b1b","bc":"#d6d6d6","p":"#3a3a3a","pc":"#ffffff","s":"#3a3a3a","sc":"#ffffff","a":"#3a3a3a","ac":"#ffffff","n":"#3a3a3a","nc":"#ffffff","inf":"#0000ff","infc":"#c6dbff","su":"#028002","suc":"#d3e6d0","wa":"#ffff00","wac":"#161600","er":"#ff0301","erc":"#160000"},"luxury":{"scheme":"dark","b1":"#09090b","b2":"#171618","b3":"#1e1d1f","bc":"#dca54d","p":"#ffffff","pc":"#161616","s":"#152747","sc":"#cbd0d7","a":"#513448","ac":"#dad3d7","n":"#331800","nc":"#ffe7a4","inf":"#67c6ff","infc":"#040e16","su":"#87d03a","suc":"#061001","wa":"#e2d563","wac":"#121003","er":"#ff6f6f","erc":"#160404"},"dracula":{"scheme":"dark","b1":"#282a36","b2":"#232530","b3":"#1f202a","bc":"#f8f8f3","p":"#ff79c6","pc":"#16050e","s":"#bd93f9","sc":"#0d0815","a":"#ffb86c","ac":"#160d04","n":"#414558","nc":"#d6d7db","inf":"#8be9fd","infc":"#071316","su":"#51fa7b","suc":"#021505","wa":"#f1fa8c","wac":"#141507","er":"#ff5555","erc":"#160202"},"cmyk":{"scheme":"light","b1":"#ffffff","b2":"#eeeeee","b3":"#dedede","bc":"#161616","p":"#45aeee","pc":"#020b13","s":"#e8488a","sc":"#130207","a":"#fff234","ac":"#161401","n":"#1a1a1a","nc":"#cbcbcb","inf":"#4ba8c0","infc":"#020a0d","su":"#823290","suc":"#e6d5e9","wa":"#ee8134","wac":"#130601","er":"#e93f33","erc":"#130101"},"autumn":{"scheme":"light","b1":"#f1f1f1","b2":"#dbdbdb","b3":"#c5c5c5","bc":"#141414","p":"#8c0327","pc":"#edd0d0","s":"#d85251","sc":"#110202","a":"#d59b6b","ac":"#100904","n":"#826a5c","nc":"#e5e0dd","inf":"#44adbb","infc":"#020b0d","su":"#499380","suc":"#020806","wa":"#e97f16","wac":"#130600","er":"#d40014","erc":"#ffd4d1"},"business":{"scheme":"dark","b1":"#202020","b2":"#1c1c1c","b3":"#181818","bc":"#cdcdcd","p":"#1c4e80","pc":"#d0dae5","s":"#7c909a","sc":"#050708","a":"#ea6947","ac":"#130402","n":"#23282e","nc":"#cecfd0","inf":"#0291d5","infc":"#000710","su":"#6bb187","suc":"#040b07","wa":"#dbae5a","wac":"#110b03","er":"#ac3e31","erc":"#f2d8d4"},"acid":{"scheme":"light","b1":"#f8f8f8","b2":"#eeeeee","b3":"#e1e1e1","bc":"#000000","p":"#ff00ff","pc":"#180017","s":"#ff6e00","sc":"#180400","a":"#c8ff00","ac":"#0f1600","n":"#140151","nc":"#c7cadc","inf":"#007fff","infc":"#000616","su":"#00ff8a","suc":"#001607","wa":"#ffe200","wac":"#161200","er":"#ff0000","erc":"#190000"},"lemonade":{"scheme":"light","b1":"#f8fdef","b2":"#e1e6d9","b3":"#cbcfc3","bc":"#151614","p":"#419400","pc":"#010800","s":"#bdc000","sc":"#0d0e00","a":"#edd000","ac":"#141000","n":"#343300","nc":"#d2d3c7","inf":"#b1d9e9","infc":"#0c1113","su":"#b9dbc6","suc":"#0d110e","wa":"#d7d3b0","wac":"#11100c","er":"#efc6c2","erc":"#140e0e"},"night":{"scheme":"dark","b1":"#0f172a","b2":"#0c1425","b3":"#0a1120","bc":"#c9cbd0","p":"#3abdf7","pc":"#010d15","s":"#818cf8","sc":"#060715","a":"#f471b5","ac":"#14040c","n":"#1e293b","nc":"#cdd0d4","inf":"#0ca5e9","infc":"#000000","su":"#2fd4bf","suc":"#01100d","wa":"#f4bf51","wac":"#140d02","er":"#fb7085","erc":"#150406"},"coffee":{"scheme":"dark","b1":"#261b25","b2":"#1e151d","b3":"#120a11","bc":"#c59f61","p":"#db924c","pc":"#110802","s":"#273e3f","sc":"#d0d5d5","a":"#11576d","ac":"#d0dbe0","n":"#120c12","nc":"#c9c7c9","inf":"#8ecac1","infc":"#070f0e","su":"#9db787","suc":"#090c07","wa":"#ffd260","wac":"#161003","er":"#fc9581","erc":"#150806"},"winter":{"scheme":"light","b1":"#ffffff","b2":"#f2f7fe","b3":"#e3e9f4","bc":"#394e6a","p":"#0069ff","pc":"#cee4ff","s":"#463aa2","sc":"#d5d7ee","a":"#c148ac","ac":"#0e020b","n":"#021431","nc":"#c5cbd2","inf":"#94e7fb","infc":"#081315","su":"#81cfd1","suc":"#060f10","wa":"#efd7bc","wac":"#14110d","er":"#e58b8b","erc":"#120707"},"dim":{"scheme":"dark","b1":"#2a303c","b2":"#242933","b3":"#20252e","bc":"#b2ccd6","p":"#9fe88d","pc":"#091307","s":"#ff7d5d","sc":"#160503","a":"#c792e9","ac":"#0e0813","n":"#1c212b","nc":"#b2ccd6","inf":"#28ebff","infc":"#011316","su":"#62efbd","suc":"#03140d","wa":"#efd057","wac":"#141003","er":"#ffae9b","erc":"#160b09"},"nord":{"scheme":"light","b1":"#eceff4","b2":"#e5e9f0","b3":"#d8dee9","bc":"#2e3440","p":"#5e81ac","pc":"#03060b","s":"#81a1c1","sc":"#06090d","a":"#88c0d0","ac":"#070d10","n":"#4c566a","nc":"#d8dee9","inf":"#b48ead","infc":"#0c070b","su":"#a3be8d","suc":"#0a0d07","wa":"#ebcb8b","wac":"#130f07","er":"#bf616a","erc":"#0d0304"},"sunset":{"scheme":"dark","b1":"#121c22","b2":"#0e171e","b3":"#091319","bc":"#9fb9d0","p":"#ff865b","pc":"#160603","s":"#fd6f9c","sc":"#160409","a":"#b387fa","ac":"#0c0615","n":"#1b262c","nc":"#94a0a9","inf":"#89e0eb","infc":"#071213","su":"#addfad","suc":"#0b120b","wa":"#f1c892","wac":"#140f08","er":"#ffbbbd","erc":"#160d0d"},"caramellatte":{"scheme":"light","b1":"#fff7ed","b2":"#feecd3","b3":"#ffd6a7","bc":"#7c2808","p":"#000000","pc":"#ffffff","s":"#370a00","sc":"#ffd6a7","a":"#8c3f27","ac":"#ffd6a7","n":"#c93400","nc":"#fff7ed","inf":"#193ab7","infc":"#ffd6a7","su":"#006044","suc":"#ffd6a7","wa":"#fcb700","wac":"#793205","er":"#ff6266","erc":"#801518"},"abyss":{"scheme":"dark","b1":"#001e29","b2":"#00111d","b3":"#000611","bc":"#ffd6a7","p":"#bdff00","pc":"#427600","s":"#cebef4","sc":"#564775","a":"#505050","ac":"#f8f8f8","n":"#003843","nc":"#ffd6a7","inf":"#00bafe","infc":"#042e49","su":"#01df72","suc":"#022d14","wa":"#ffbf00","wac":"#854200","er":"#f04e4f","erc":"#690000"},"silk":{"scheme":"light","b1":"#f7f5f3","b2":"#f3ede9","b3":"#e2ddd9","bc":"#4b4743","p":"#1c1c29","pc":"#e1ff00","s":"#1c1c29","sc":"#ff7700","a":"#1c1c29","ac":"#00fff8","n":"#161616","nc":"#c2bdb9","inf":"#78c8ff","infc":"#003162","su":"#afd89e","suc":"#052800","wa":"#efc375","wac":"#714900","er":"#ff7878","erc":"#800001"}};
     function applyDaisyMenuTheme(name) {
-      const d = DAISY_THEMES[name];
-      if (!d) return;
+      const d = DAISY_THEMES[name] || DAISY_THEMES.dark;
+      const toRgba = (hex, a) => {
+        const h = hex.replace('#', '');
+        const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+        return `rgba(${r},${g},${b},${a})`;
+      };
       const st = document.documentElement.style;
+      st.colorScheme = d.scheme;
       st.setProperty('--bg', d.b2);
       st.setProperty('--card', d.b1);
       st.setProperty('--card-soft', d.b3);
       st.setProperty('--fg', d.bc);
-      st.setProperty('--muted', d.bc);
+      st.setProperty('--muted', toRgba(d.bc, 0.72));
       st.setProperty('--border', d.b3);
       st.setProperty('--primary', d.p);
       st.setProperty('--primary-fg', d.pc);
+      st.setProperty('--primary-soft', toRgba(d.p, 0.16));
       st.setProperty('--secondary', d.s);
+      st.setProperty('--secondary-fg', d.sc);
+      st.setProperty('--secondary-soft', toRgba(d.s, 0.16));
+      st.setProperty('--accent', d.a);
       st.setProperty('--ok', d.su);
-      const hdr = document.querySelector('.header');
-      if (hdr) hdr.style.background = d.b2;
-      const cb = document.querySelector('.cart-bar');
-      if (cb) cb.style.background = d.b2;
+      st.setProperty('--ok-fg', d.suc);
+      st.setProperty('--ok-soft', toRgba(d.su, 0.16));
+      st.setProperty('--er', d.er);
+      st.setProperty('--er-soft', toRgba(d.er, 0.16));
+      st.setProperty('--header-bg', toRgba(d.b2, 0.94));
+      st.setProperty('--bar-bg', toRgba(d.b2, 0.96));
     }
+    applyDaisyMenuTheme(INITIAL_DAISY_THEME);
 
     async function loadMenu() {
       const res = await fetch('/api/public/menu');
@@ -461,7 +477,7 @@
       ).join('');
       document.getElementById('billBox').innerHTML = `
         <div class="chk-line"><span>Item Total</span><strong>${rupees(totalPaise)}</strong></div>
-        <div class="chk-line" style="font-size:15px;"><strong>To Pay</strong><strong style="color:#22c55e;">${rupees(totalPaise)}</strong></div>`;
+        <div class="chk-line" style="font-size:15px;"><strong>To Pay</strong><strong style="color:var(--ok);">${rupees(totalPaise)}</strong></div>`;
       document.getElementById('submitBtn').textContent = `Place Order · ${rupees(totalPaise)}`;
     }
 

@@ -106,7 +106,10 @@ export async function createAppServer(envOverride = null) {
       // 1a-2. Public Customer Menu & Order Page (NO login required, NO cost/profit exposed)
       if (method === 'GET' && pathname === '/menu') {
         const htmlPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'customer-menu.html');
-        const html = fs.readFileSync(htmlPath, 'utf8');
+        const thRow = await db.get("SELECT value FROM kv_settings WHERE key = 'ui.daisyTheme'");
+        const initialTheme = String(thRow?.value || 'dark').replace(/[^a-z0-9_-]/gi, '');
+        const html = fs.readFileSync(htmlPath, 'utf8')
+          .replace("const INITIAL_DAISY_THEME = 'dark';", `const INITIAL_DAISY_THEME = '${initialTheme}';`);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(html);
         return;

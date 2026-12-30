@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Mirrors coreui/theme Palette (Chili & Cream). Used only by XML resources (splash, launcher). -->
-    <color name="brand_primary">#C62828</color>
-    <color name="brand_background">#FFF8F0</color>
-    <color name="brand_background_dark">#171412</color>
+    <!-- Mirrors DaisyUI base / primary tokens for cold launch resources. -->
+    <color name="brand_primary">#605DFF</color>
+    <color name="brand_background">#F8F8F8</color>
+    <color name="brand_background_dark">#191E24</color>
     <color name="ic_launcher_background">#C62828</color>
 </resources>

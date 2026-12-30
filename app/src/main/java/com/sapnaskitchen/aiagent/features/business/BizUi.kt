@@ -603,7 +603,7 @@ fun Bars(
 ) {
     val cs = MaterialTheme.colorScheme
     val main = cs.primary
-    val second = SkBrand.status.success
+    val second = cs.secondary
     val neg = SkBrand.status.danger
     val grid = cs.outlineVariant
     var selected by remember(values) { mutableIntStateOf(-1) }

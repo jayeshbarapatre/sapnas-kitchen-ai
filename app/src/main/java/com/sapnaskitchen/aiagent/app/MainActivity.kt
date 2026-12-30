@@ -10,9 +10,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -83,6 +86,16 @@ class MainActivity : ComponentActivity() {
             val locked by appLock.locked.collectAsStateWithLifecycle()
             val openOrderId by vm.openOrderId.collectAsStateWithLifecycle()
             SkTheme(themeMode = mode ?: ThemeMode.SYSTEM, daisyThemeName = daisy) {
+                val view = LocalView.current
+                val isDark = com.sapnaskitchen.aiagent.coreui.theme.SkBrand.tokens.isDark
+                if (!view.isInEditMode) {
+                    SideEffect {
+                        WindowCompat.getInsetsController(window, view).apply {
+                            isAppearanceLightStatusBars = !isDark
+                            isAppearanceLightNavigationBars = !isDark
+                        }
+                    }
+                }
                 androidx.compose.foundation.layout.Box {
                     SkNavHost(openOrderId = openOrderId, onConsumeOpenOrder = vm::consumeOpenOrder)
                     if (locked != false) com.sapnaskitchen.aiagent.features.business.LockScreen()

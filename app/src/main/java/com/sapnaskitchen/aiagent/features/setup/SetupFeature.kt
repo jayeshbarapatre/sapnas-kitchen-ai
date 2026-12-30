@@ -37,7 +37,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sapnaskitchen.aiagent.coreui.icons.SkIcons
-import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
 import com.sapnaskitchen.aiagent.coreui.theme.Spacing
 import com.sapnaskitchen.aiagent.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -64,14 +63,14 @@ class SplashViewModel @Inject constructor(settingsRepository: SettingsRepository
 fun SplashScreen(onReady: (needsSetup: Boolean) -> Unit, vm: SplashViewModel = hiltViewModel()) {
     val needsSetup by vm.needsSetup.collectAsStateWithLifecycle()
     LaunchedEffect(needsSetup) { needsSetup?.let(onReady) }
-    val b = SkBrand.tokens
+    val cs = MaterialTheme.colorScheme
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val scale by animateFloatAsState(if (shown) 1f else 0.6f, spring(dampingRatio = 0.55f, stiffness = 220f), label = "logo")
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(600), label = "fade")
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0A0A0A))) {
+    Box(Modifier.fillMaxSize().background(cs.background)) {
         Icon(
-            SkIcons.Drumstick, null, tint = androidx.compose.ui.graphics.Color(0xFFF26B3A).copy(alpha = 0.08f),
+            SkIcons.Drumstick, null, tint = cs.primary.copy(alpha = 0.08f),
             modifier = Modifier.size(420.dp).align(Alignment.BottomEnd)
                 .graphicsLayer { translationX = 120f; translationY = 80f; rotationZ = -18f },
         )
@@ -82,28 +81,28 @@ fun SplashScreen(onReady: (needsSetup: Boolean) -> Unit, vm: SplashViewModel = h
         ) {
             Box(
                 Modifier.size(112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(RoundedCornerShape(34.dp)).background(androidx.compose.ui.graphics.Color(0xFFF26B3A)),
+                    .clip(RoundedCornerShape(34.dp)).background(cs.primary),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(SkIcons.Drumstick, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(64.dp))
+                Icon(SkIcons.Drumstick, null, tint = cs.onPrimary, modifier = Modifier.size(64.dp))
             }
             Spacer(Modifier.height(Spacing.xl))
             Column(Modifier.graphicsLayer { this.alpha = alpha }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Sapna's Kitchen", style = MaterialTheme.typography.displaySmall, color = androidx.compose.ui.graphics.Color.White)
+                Text("Sapna's Kitchen", style = MaterialTheme.typography.displaySmall, color = cs.onBackground)
                 Spacer(Modifier.height(Spacing.xs))
-                Text("RESTAURANT BUSINESS MANAGER", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp), color = androidx.compose.ui.graphics.Color(0xFFF26B3A))
+                Text("RESTAURANT BUSINESS MANAGER", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp), color = cs.primary)
             }
             Spacer(Modifier.height(Spacing.xxxl))
             LinearProgressIndicator(
                 modifier = Modifier.padding(horizontal = 120.dp).fillMaxWidth().clip(CircleShape),
-                color = androidx.compose.ui.graphics.Color(0xFFF26B3A),
-                trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+                color = cs.primary,
+                trackColor = cs.surfaceVariant,
             )
         }
         Text(
             "Ghar jaisa swaad, smartly managed",
             style = MaterialTheme.typography.bodyMedium,
-            color = androidx.compose.ui.graphics.Color(0xFFA1A1AA),
+            color = cs.onSurfaceVariant,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Spacing.xxl).graphicsLayer { this.alpha = alpha },
         )
     }

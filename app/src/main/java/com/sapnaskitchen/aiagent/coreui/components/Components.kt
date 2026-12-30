@@ -266,7 +266,7 @@ fun HeroCard(modifier: Modifier = Modifier, brush: Brush = SkBrand.tokens.hero, 
     val shape = RoundedCornerShape(28.dp)
     Box(modifier.fillMaxWidth().shadow(18.dp, shape, ambientColor = SkBrand.tokens.shadow, spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.33f)).clip(shape).background(brush)) {
         // Decorative drumstick watermark
-        Icon(SkIcons.Drumstick, null, tint = Color.White.copy(alpha = 0.08f),
+        Icon(SkIcons.Drumstick, null, tint = SkBrand.tokens.heroOn.copy(alpha = 0.08f),
             modifier = Modifier.size(180.dp).align(Alignment.TopEnd).padding(top = 8.dp).graphicsLayer { translationX = 40f; rotationZ = -12f })
         Column(Modifier.padding(Spacing.xl), content = content)
     }
@@ -728,6 +728,7 @@ fun BarChart(values: List<Float>, labels: List<String>, modifier: Modifier = Mod
 @Composable
 fun AreaChart(values: List<Float>, modifier: Modifier = Modifier, height: Dp = 120.dp) {
     val line = MaterialTheme.colorScheme.primary
+    val dotCenter = MaterialTheme.colorScheme.surface
     Canvas(modifier.fillMaxWidth().height(height)) {
         if (values.size < 2) return@Canvas
         val max = (values.maxOrNull() ?: 0f).coerceAtLeast(1f)
@@ -742,7 +743,7 @@ fun AreaChart(values: List<Float>, modifier: Modifier = Modifier, height: Dp = 1
         val fill = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
         drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.28f), line.copy(alpha = 0f))))
         drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        drawCircle(line, 5.dp.toPx(), pts.last()); drawCircle(Color.White, 2.5.dp.toPx(), pts.last())
+        drawCircle(line, 5.dp.toPx(), pts.last()); drawCircle(dotCenter, 2.5.dp.toPx(), pts.last())
     }
 }
 
