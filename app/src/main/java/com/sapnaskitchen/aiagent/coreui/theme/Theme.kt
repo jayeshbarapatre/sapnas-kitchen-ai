@@ -106,21 +106,45 @@ data class StatusColors(
     val success: Color, val warning: Color, val danger: Color,
 )
 
-private fun daisyStatusColors(d: DaisyTheme) = StatusColors(
-    successContainer = d.success.copy(alpha = 0.16f),
-    onSuccessContainer = d.success,
-    warningContainer = d.warning.copy(alpha = 0.16f),
-    onWarningContainer = d.warning,
-    dangerContainer = d.error.copy(alpha = 0.16f),
-    onDangerContainer = d.error,
-    infoContainer = d.info.copy(alpha = 0.16f),
-    onInfoContainer = d.info,
-    neutralContainer = d.base300,
-    onNeutralContainer = d.baseContent.copy(alpha = 0.68f),
-    success = d.success,
-    warning = d.warning,
-    danger = d.error,
-)
+private fun luminance(c: Color): Float {
+    fun lin(v: Float): Float = if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * lin(c.red) + 0.7152f * lin(c.green) + 0.0722f * lin(c.blue)
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val l1 = luminance(a)
+    val l2 = luminance(b)
+    val hi = maxOf(l1, l2)
+    val lo = minOf(l1, l2)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
+
+private fun ensureReadable(fg: Color, bg: Color, fallback: Color, baseFallback: Color): Color {
+    if (contrastRatio(fg, bg) >= 3.0f) return fg
+    return if (contrastRatio(fallback, bg) >= contrastRatio(baseFallback, bg)) fallback else baseFallback
+}
+
+private fun daisyStatusColors(d: DaisyTheme): StatusColors {
+    val okFg = ensureReadable(d.success, d.base100, d.successContent, d.baseContent)
+    val warnFg = ensureReadable(d.warning, d.base100, d.warningContent, d.baseContent)
+    val errFg = ensureReadable(d.error, d.base100, d.errorContent, d.baseContent)
+    val infoFg = ensureReadable(d.info, d.base100, d.infoContent, d.baseContent)
+    return StatusColors(
+        successContainer = d.success.copy(alpha = 0.16f),
+        onSuccessContainer = okFg,
+        warningContainer = d.warning.copy(alpha = 0.16f),
+        onWarningContainer = warnFg,
+        dangerContainer = d.error.copy(alpha = 0.16f),
+        onDangerContainer = errFg,
+        infoContainer = d.info.copy(alpha = 0.16f),
+        onInfoContainer = infoFg,
+        neutralContainer = d.base300,
+        onNeutralContainer = d.baseContent.copy(alpha = 0.78f),
+        success = okFg,
+        warning = warnFg,
+        danger = errFg,
+    )
+}
 
 val LocalStatusColors = staticCompositionLocalOf { daisyStatusColors(DAISY_THEMES[1]) }
 
@@ -253,25 +277,29 @@ fun SkTheme(
         ThemeMode.DARK -> true
     }
     val d = chosen ?: if (dark) findDaisyTheme("dark") else findDaisyTheme("light")
-    val mutedFg = d.baseContent.copy(alpha = 0.68f)
+    val mutedFg = d.baseContent.copy(alpha = 0.72f)
+    val onPriCont = ensureReadable(d.primary, d.base100, d.primaryContent, d.baseContent)
+    val onSecCont = ensureReadable(d.secondary, d.base100, d.secondaryContent, d.baseContent)
+    val onTerCont = ensureReadable(d.accent, d.base100, d.accentContent, d.baseContent)
+    val onErrCont = ensureReadable(d.error, d.base100, d.errorContent, d.baseContent)
     val scheme = if (d.isDark) {
         darkColorScheme(
             primary = d.primary,
             onPrimary = d.primaryContent,
             primaryContainer = d.primary.copy(alpha = 0.16f),
-            onPrimaryContainer = d.primary,
+            onPrimaryContainer = onPriCont,
             secondary = d.secondary,
             onSecondary = d.secondaryContent,
             secondaryContainer = d.secondary.copy(alpha = 0.16f),
-            onSecondaryContainer = d.secondary,
+            onSecondaryContainer = onSecCont,
             tertiary = d.accent,
             onTertiary = d.accentContent,
             tertiaryContainer = d.accent.copy(alpha = 0.16f),
-            onTertiaryContainer = d.accent,
+            onTertiaryContainer = onTerCont,
             error = d.error,
             onError = d.errorContent,
             errorContainer = d.error.copy(alpha = 0.16f),
-            onErrorContainer = d.error,
+            onErrorContainer = onErrCont,
             background = d.base200,
             onBackground = d.baseContent,
             surface = d.base100,
@@ -295,19 +323,19 @@ fun SkTheme(
             primary = d.primary,
             onPrimary = d.primaryContent,
             primaryContainer = d.primary.copy(alpha = 0.16f),
-            onPrimaryContainer = d.primary,
+            onPrimaryContainer = onPriCont,
             secondary = d.secondary,
             onSecondary = d.secondaryContent,
             secondaryContainer = d.secondary.copy(alpha = 0.16f),
-            onSecondaryContainer = d.secondary,
+            onSecondaryContainer = onSecCont,
             tertiary = d.accent,
             onTertiary = d.accentContent,
             tertiaryContainer = d.accent.copy(alpha = 0.16f),
-            onTertiaryContainer = d.accent,
+            onTertiaryContainer = onTerCont,
             error = d.error,
             onError = d.errorContent,
             errorContainer = d.error.copy(alpha = 0.16f),
-            onErrorContainer = d.error,
+            onErrorContainer = onErrCont,
             background = d.base200,
             onBackground = d.baseContent,
             surface = d.base100,

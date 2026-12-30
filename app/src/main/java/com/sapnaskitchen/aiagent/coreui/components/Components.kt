@@ -451,7 +451,11 @@ fun PrimaryButton(
         contentPadding = contentPadding,
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            CircularProgressIndicator(
+                Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+            )
             Spacer(Modifier.width(Spacing.sm))
         } else if (icon != null) {
             Icon(icon, null, Modifier.size(20.dp))

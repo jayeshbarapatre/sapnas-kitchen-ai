@@ -458,6 +458,42 @@ class AdminSyncManager @Inject constructor(
         }
     }
 
+    suspend fun loginWithCredentials(
+        backendUrl: String,
+        username: String,
+        password: String,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val cleanUrl = backendUrl.trim().ifBlank { DEFAULT_BACKEND_URL }.trimEnd('/')
+        val cleanUser = username.trim()
+        if (cleanUser.isBlank() || password.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("Enter both User ID and Password"))
+        }
+        val payload = buildJsonObject {
+            put("username", cleanUser)
+            put("password", password)
+        }.toString()
+        val loginRes = runCatching {
+            val req = Request.Builder()
+                .url("$cleanUrl/api/admin/login")
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                if (!resp.isSuccessful) {
+                    error(obj?.str("error")?.ifBlank { null } ?: "Invalid User ID or Password (HTTP ${resp.code})")
+                }
+                obj?.str("token")?.trim().orEmpty().also { tok ->
+                    if (tok.isBlank()) error("Server did not return an API token")
+                }
+            }
+        }
+        val tok = loginRes.getOrElse { return@withContext Result.failure(it) }
+        repo.putSetting(SettingKeys.ADMIN_BACKEND_URL, cleanUrl)
+        repo.putSetting(SettingKeys.ADMIN_API_TOKEN, tok)
+        syncNow()
+    }
+
     suspend fun saveDaisyTheme(themeName: String) = withContext(Dispatchers.IO) {
         repo.setDaisyTheme(themeName)
         runCatching {

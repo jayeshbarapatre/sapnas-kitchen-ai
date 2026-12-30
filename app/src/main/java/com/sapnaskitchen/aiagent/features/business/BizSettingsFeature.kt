@@ -20,26 +20,40 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.VisualTransformation
+import com.sapnaskitchen.aiagent.coreui.theme.DaisyTheme
+import com.sapnaskitchen.aiagent.coreui.theme.SkBrand
+import com.sapnaskitchen.aiagent.coreui.theme.findDaisyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -125,6 +139,19 @@ class BizSettingsViewModel @Inject constructor(
         if (cleanToken.isNotBlank()) syncNow() else msg.send("Admin sync settings saved")
     }
 
+    fun loginAdminSync(url: String, username: String, password: String, auto: Boolean) = viewModelScope.launch {
+        syncing.value = true
+        val cleanUrl = url.trim().ifBlank { AdminSyncManager.DEFAULT_BACKEND_URL }.trimEnd('/')
+        repo.putSetting(SettingKeys.ADMIN_AUTO_SYNC, auto.toString())
+        autoSync.value = auto
+        val res = adminSync.loginWithCredentials(cleanUrl, username, password)
+        syncing.value = false
+        syncUrl.value = repo.getSetting(SettingKeys.ADMIN_BACKEND_URL)?.ifBlank { AdminSyncManager.DEFAULT_BACKEND_URL } ?: cleanUrl
+        syncToken.value = repo.getSetting(SettingKeys.ADMIN_API_TOKEN).orEmpty()
+        lastSyncAt.value = repo.getSetting(SettingKeys.ADMIN_LAST_SYNC_AT)?.toLongOrNull()
+        res.onSuccess { msg.send("Signed in · $it") }.onFailure { msg.send("Sign-in failed: ${it.message}") }
+    }
+
     fun syncNow() = viewModelScope.launch {
         syncing.value = true
         val res = adminSync.syncNow()
@@ -208,6 +235,10 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
         var target by rememberText(s.monthlyTarget, s.monthlyTarget.toString())
         var urlInput by rememberText(syncUrl, syncUrl)
         var tokenInput by rememberText(syncToken, syncToken)
+        var useCredLogin by remember { mutableStateOf(false) }
+        var userInput by remember { mutableStateOf("sapna") }
+        var passInput by remember { mutableStateOf("") }
+        var showPass by remember { mutableStateOf(false) }
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(Biz.pad, 4.dp, Biz.pad, 32.dp),
             verticalArrangement = Arrangement.spacedBy(Biz.gap)) {
             item {
@@ -221,7 +252,30 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
                     Spacer(Modifier.height(6.dp))
                     Field(urlInput, { urlInput = it }, "Dashboard Server URL")
                     Spacer(Modifier.height(4.dp))
-                    Field(tokenInput, { tokenInput = it }, "Admin API Token (BACKEND_API_TOKEN)")
+                    if (useCredLogin) {
+                        Field(userInput, { userInput = it }, "User ID")
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedTextField(
+                            value = passInput,
+                            onValueChange = { passInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Password", fontSize = 13.sp) },
+                            singleLine = true,
+                            visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { showPass = !showPass }) {
+                                    Icon(
+                                        if (showPass) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        if (showPass) "Hide" else "Show",
+                                    )
+                                }
+                            },
+                            shape = Biz.small,
+                        )
+                    } else {
+                        Field(tokenInput, { tokenInput = it }, "Admin API Token (BACKEND_API_TOKEN)")
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Auto-sync every 60s", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -231,8 +285,25 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
                         Switch(autoSync, { on -> vm.saveAdminSync(urlInput, tokenInput, on) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionButton("Save & Sync", { vm.saveAdminSync(urlInput, tokenInput, autoSync) }, Modifier.weight(1f), enabled = !syncing)
+                        if (useCredLogin) {
+                            ActionButton(
+                                if (syncing) "Signing in…" else "Sign in & Sync",
+                                { vm.loginAdminSync(urlInput, userInput, passInput, autoSync) },
+                                Modifier.weight(1f),
+                                enabled = !syncing && userInput.isNotBlank() && passInput.isNotEmpty(),
+                            )
+                        } else {
+                            ActionButton("Save & Sync", { vm.saveAdminSync(urlInput, tokenInput, autoSync) }, Modifier.weight(1f), enabled = !syncing)
+                        }
                         ActionButton(if (syncing) "Syncing…" else "Sync Now", vm::syncNow, Modifier.weight(1f), primary = false, enabled = !syncing)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = { useCredLogin = !useCredLogin }) {
+                            Text(
+                                if (useCredLogin) "Or connect with API Token" else "Sign in with User ID & Password",
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
                 }
             }
@@ -340,84 +411,128 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
             }
             item {
                 val curDaisy by vm.daisyTheme.collectAsStateWithLifecycle()
-                @OptIn(ExperimentalLayoutApi::class)
-                Panel(title = "daisyUI Theme (${DAISY_THEMES.size} themes)") {
-                    val autoSelected = curDaisy.isNullOrBlank()
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (autoSelected) "Active: System (light / dark)" else "Active: $curDaisy · Syncs with Admin",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                val autoSelected = curDaisy.isNullOrBlank()
+                val isSysDark = androidx.compose.foundation.isSystemInDarkTheme()
+                val activeTheme: DaisyTheme = if (autoSelected) {
+                    findDaisyTheme(if (isSysDark) "dark" else "light")
+                } else {
+                    findDaisyTheme(curDaisy)
+                }
+                var themeMenuOpen by remember { mutableStateOf(false) }
+                var themeSearch by remember { mutableStateOf("") }
+                Panel(title = "Color Theme (daisyUI · ${DAISY_THEMES.size} themes)") {
+                    Text(
+                        if (autoSelected) "Active: Auto (light / dark) · Syncs with Admin" else "Active: ${activeTheme.name} · Syncs with Admin",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (autoSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.dp, if (autoSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                                .clickable { vm.setDaisyTheme("") }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, SkBrand.tokens.cardBorder, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    themeSearch = ""
+                                    themeMenuOpen = true
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            DaisyThemeSwatchRow(activeTheme)
+                            Spacer(Modifier.width(10.dp))
                             Text(
-                                "Auto (System)",
-                                fontSize = 11.sp,
-                                fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (autoSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                if (autoSelected) "auto (light / dark)" else activeTheme.name,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                Icons.Filled.KeyboardArrowDown,
+                                contentDescription = "Choose Theme",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        DAISY_THEMES.forEach { t ->
-                            val selected = !autoSelected && curDaisy.equals(t.name, ignoreCase = true)
-                            val borderColor = if (selected) t.baseContent else MaterialTheme.colorScheme.outline
-                            Row(
+                        DropdownMenu(
+                            expanded = themeMenuOpen,
+                            onDismissRequest = { themeMenuOpen = false },
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .width(292.dp)
+                                .border(1.dp, SkBrand.tokens.cardBorder, RoundedCornerShape(12.dp)),
+                        ) {
+                            Column(
                                 Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(t.base100)
-                                    .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
-                                    .clickable { vm.setDaisyTheme(t.name) },
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
-                                Column(Modifier.width(12.dp).height(48.dp)) {
-                                    Box(Modifier.fillMaxWidth().weight(1f).background(t.base200))
-                                    Box(Modifier.fillMaxWidth().weight(1f).background(t.base300))
-                                }
-                                Column(
-                                    Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        t.name,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = t.baseContent,
-                                        maxLines = 1,
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        listOf(
-                                            t.primary to t.primaryContent,
-                                            t.secondary to t.secondaryContent,
-                                            t.accent to t.accentContent,
-                                            t.neutral to t.neutralContent,
-                                        ).forEach { (bg, fg) ->
-                                            Box(
-                                                Modifier
-                                                    .size(16.dp)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(bg),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text("A", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = 10.sp)
+                                OutlinedTextField(
+                                    value = themeSearch,
+                                    onValueChange = { themeSearch = it },
+                                    placeholder = { Text("Search 35 daisyUI themes...", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    shape = Biz.small,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 280.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                val q = themeSearch.trim().lowercase()
+                                if (q.isEmpty() || "auto light dark system".contains(q)) {
+                                    val autoPreview = findDaisyTheme(if (isSysDark) "dark" else "light")
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                DaisyThemeSwatchRow(autoPreview)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    "auto (light / dark)",
+                                                    modifier = Modifier.weight(1f),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Medium,
+                                                )
+                                                if (autoSelected) {
+                                                    Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                                }
                                             }
-                                        }
-                                    }
+                                        },
+                                        onClick = {
+                                            vm.setDaisyTheme("")
+                                            themeMenuOpen = false
+                                        },
+                                    )
+                                }
+                                DAISY_THEMES.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }.forEach { t ->
+                                    val selected = !autoSelected && curDaisy.equals(t.name, ignoreCase = true)
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                DaisyThemeSwatchRow(t)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    t.name,
+                                                    modifier = Modifier.weight(1f),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                )
+                                                if (selected) {
+                                                    Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            vm.setDaisyTheme(t.name)
+                                            themeMenuOpen = false
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -427,6 +542,40 @@ fun BizSettingsScreen(onBack: () -> Unit, onTheme: () -> Unit, vm: BizSettingsVi
         }
     }
     if (pinDialog) SetPinDialog({ pinDialog = false }) { vm.setPin(it); pinDialog = false }
+}
+
+@Composable
+private fun DaisyThemeSwatchRow(t: DaisyTheme) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(t.base100)
+            .border(1.dp, t.base300, RoundedCornerShape(6.dp))
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.width(5.dp).height(14.dp).clip(RoundedCornerShape(2.dp))) {
+            Box(Modifier.fillMaxWidth().weight(1f).background(t.base200))
+            Box(Modifier.fillMaxWidth().weight(1f).background(t.base300))
+        }
+        listOf(
+            t.primary to t.primaryContent,
+            t.secondary to t.secondaryContent,
+            t.accent to t.accentContent,
+            t.neutral to t.neutralContent,
+        ).forEach { (bg, fg) ->
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("A", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = fg, lineHeight = 9.sp)
+            }
+        }
+    }
 }
 
 @Composable

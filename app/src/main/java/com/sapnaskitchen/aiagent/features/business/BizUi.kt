@@ -492,6 +492,7 @@ fun ActionButton(
     }
     val fg = when {
         !enabled -> cs.onSurfaceVariant
+        danger && primary -> cs.onError
         danger && !primary -> cs.error
         primary -> cs.onPrimary
         else -> cs.onSurface
