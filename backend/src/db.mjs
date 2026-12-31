@@ -467,7 +467,13 @@ export async function openDatabase({ databaseUrl = '', dbPath = './data/sapnas_k
       max: Number(process.env.PG_POOL_MAX || 5),
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       ssl: !isLocal && !sslDisabled ? { rejectUnauthorized: false } : false,
+    });
+    // Prevent serverless PostgreSQL (Neon) idle socket resets (ECONNRESET) from crashing Node
+    pool.on('error', (err) => {
+      console.warn('[pg-pool] idle client error:', err?.code || err?.message || err);
     });
 
     // Apply idempotent DDL & seed defaults
